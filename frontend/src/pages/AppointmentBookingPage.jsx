@@ -44,6 +44,17 @@ function getDoctorInitials(name) {
   return clean.slice(0, 2).toUpperCase();
 }
 
+function formatLocalDate(dateObj) {
+  const year = dateObj.getFullYear();
+  const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const day = String(dateObj.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function isSlotOpen(slot) {
+  return Boolean(slot?.is_available ?? slot?.available);
+}
+
 export function AppointmentBookingPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -77,7 +88,7 @@ export function AppointmentBookingPage() {
   const [selectedDate, setSelectedDate] = useState(() => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    return tomorrow.toISOString().split('T')[0];
+    return formatLocalDate(tomorrow);
   });
   const [slots, setSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState(null);
@@ -154,7 +165,7 @@ export function AppointmentBookingPage() {
     setLoadingSlots(true);
     getAppointmentSlots(selectedDoctor.id, selectedDate)
       .then((data) => {
-        setSlots(data);
+        setSlots(Array.isArray(data) ? data : []);
         setSelectedSlot(null);
       })
       .catch((err) => {
@@ -480,7 +491,7 @@ export function AppointmentBookingPage() {
               <input
                 type="date"
                 value={selectedDate}
-                min={new Date().toISOString().split('T')[0]}
+                min={formatLocalDate(new Date())}
                 onChange={(e) => setSelectedDate(e.target.value)}
                 className="w-full sm:w-64 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500"
               />
@@ -493,7 +504,7 @@ export function AppointmentBookingPage() {
                   Available Slots for {selectedDate} <span className="text-rose-500">*</span>
                 </label>
                 <span className="text-[11px] text-slate-500">
-                  {slots.filter((s) => s.available).length} slots open
+                  {slots.filter(isSlotOpen).length} slots open
                 </span>
               </div>
 
@@ -508,26 +519,29 @@ export function AppointmentBookingPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
-                  {slots.map((slot, idx) => (
-                    <button
-                      type="button"
-                      key={idx}
-                      disabled={!slot.available}
-                      onClick={() => setSelectedSlot(slot)}
-                      className={`p-2.5 rounded-xl text-center text-xs font-bold transition flex flex-col items-center justify-center touch-target ${
-                        !slot.available
-                          ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-60'
-                          : selectedSlot?.time === slot.time
-                          ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30 ring-2 ring-teal-500'
-                          : 'bg-white text-slate-800 border border-slate-200 hover:border-teal-500 hover:bg-teal-50'
-                      }`}
-                    >
-                      <span>{slot.time}</span>
-                      <span className="text-[9px] font-normal mt-0.5">
-                        {slot.available ? 'Available' : 'Booked'}
-                      </span>
-                    </button>
-                  ))}
+                  {slots.map((slot, idx) => {
+                    const open = isSlotOpen(slot);
+                    return (
+                      <button
+                        type="button"
+                        key={idx}
+                        disabled={!open}
+                        onClick={() => setSelectedSlot(slot)}
+                        className={`p-2.5 rounded-xl text-center text-xs font-bold transition flex flex-col items-center justify-center touch-target ${
+                          !open
+                            ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-60'
+                            : selectedSlot?.time === slot.time
+                            ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30 ring-2 ring-teal-500'
+                            : 'bg-white text-slate-800 border border-slate-200 hover:border-teal-500 hover:bg-teal-50'
+                        }`}
+                      >
+                        <span>{slot.time}</span>
+                        <span className="text-[9px] font-normal mt-0.5">
+                          {open ? 'Available' : 'Booked'}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
               {errors.slot && <p className="text-xs text-rose-600 font-medium">{errors.slot}</p>}
