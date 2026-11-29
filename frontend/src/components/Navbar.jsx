@@ -68,33 +68,33 @@ export function Navbar() {
       )}
 
       {/* Top Clinical Utility Bar (Apollo-inspired) */}
-      <div className="bg-slate-900 text-slate-300 text-xs py-1.5 px-4 sm:px-6 lg:px-8 border-b border-slate-800">
+      <div className="bg-[#003B4D] text-slate-200 text-xs py-1.5 px-4 sm:px-6 lg:px-8 border-b border-[#005A75]">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center space-x-4">
-            <span className="hidden sm:flex items-center space-x-1.5 text-slate-300">
-              <MapPin className="w-3.5 h-3.5 text-teal-400" />
+            <span className="hidden sm:flex items-center space-x-1.5 text-slate-200">
+              <MapPin className="w-3.5 h-3.5 text-[#FDB931]" />
               <span>Sanjeevan Hospital & Research Institute, Yavatmal (445001)</span>
             </span>
-            <span className="flex items-center space-x-1.5 text-rose-300 font-semibold">
-              <PhoneCall className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
-              <span>Emergency 24/7: <strong>+91 95526 25262</strong></span>
+            <span className="flex items-center space-x-1.5 text-[#FEF6DF] font-semibold">
+              <PhoneCall className="w-3.5 h-3.5 text-[#FDB931] animate-pulse" />
+              <span>Emergency 24/7: <strong className="text-[#FDB931]">+91 95526 25262</strong></span>
             </span>
           </div>
 
           <div className="flex items-center space-x-3">
             {/* OPD Timings */}
-            <span className="hidden md:flex items-center space-x-1 text-slate-400">
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
+            <span className="hidden md:flex items-center space-x-1 text-teal-200">
+              <Clock className="w-3.5 h-3.5 text-[#FDB931]" />
               <span>OPD: Mon–Sat 9:00 AM – 6:00 PM</span>
             </span>
 
             {/* Language Switcher */}
-            <div className="flex items-center bg-slate-800 rounded-md p-0.5 border border-slate-700">
+            <div className="flex items-center bg-[#002633] rounded-md p-0.5 border border-[#005A75]">
               <button
                 type="button"
                 onClick={() => setLang('en')}
                 className={`px-2 py-0.5 rounded text-[11px] font-semibold transition ${
-                  lang === 'en' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
+                  lang === 'en' ? 'bg-[#007C9E] text-white' : 'text-slate-300 hover:text-white'
                 }`}
                 title="English"
               >
@@ -104,7 +104,7 @@ export function Navbar() {
                 type="button"
                 onClick={() => setLang('hi')}
                 className={`px-2 py-0.5 rounded text-[11px] font-semibold transition ${
-                  lang === 'hi' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
+                  lang === 'hi' ? 'bg-[#007C9E] text-white' : 'text-slate-300 hover:text-white'
                 }`}
                 title="Hindi"
               >
@@ -114,7 +114,7 @@ export function Navbar() {
                 type="button"
                 onClick={() => setLang('mr')}
                 className={`px-2 py-0.5 rounded text-[11px] font-semibold transition ${
-                  lang === 'mr' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
+                  lang === 'mr' ? 'bg-[#007C9E] text-white' : 'text-slate-300 hover:text-white'
                 }`}
                 title="Marathi"
               >
@@ -130,15 +130,15 @@ export function Navbar() {
         <div className="flex items-center justify-between h-20">
           {/* Hospital Logo & Identity */}
           <Link to="/" className="flex items-center space-x-3 group">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-600 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-teal-500/20 group-hover:scale-105 transition-transform">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#007C9E] to-[#2582A1] flex items-center justify-center text-white shadow-md shadow-[#007C9E]/25 group-hover:scale-105 transition-transform">
               <Activity className="w-6 h-6 stroke-[2.5]" />
             </div>
             <div>
               <div className="flex items-center space-x-1.5">
-                <span className="text-xl font-extrabold text-slate-900 tracking-tight">
-                  Sanjeevan<span className="text-teal-600">Care</span>
+                <span className="text-xl font-extrabold text-[#003B4D] tracking-tight">
+                  Sanjeevan<span className="text-[#007C9E]">Care</span>
                 </span>
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#FEF6DF] text-[#0F2A33] border border-[#FDB931]">
                   HealPath
                 </span>
               </div>
@@ -212,10 +212,10 @@ export function Navbar() {
             <Link
               to="/checkin"
               className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-colors flex items-center space-x-1.5 touch-target ${
-                isActive('/checkin') ? 'text-purple-700 bg-purple-50 font-bold' : 'text-slate-700 hover:text-purple-700 hover:bg-slate-50'
+                isActive('/checkin') ? 'text-teal-700 bg-teal-50 font-bold' : 'text-slate-700 hover:text-teal-700 hover:bg-slate-50'
               }`}
             >
-              <QrCode className="w-4 h-4 text-purple-600" />
+              <QrCode className="w-4 h-4 text-teal-600" />
               <span>QR Check-In</span>
             </Link>
           </nav>

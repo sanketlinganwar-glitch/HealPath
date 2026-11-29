@@ -179,12 +179,12 @@ export function PatientTrackPage() {
       {/* Hero Token Card */}
       <div className={`p-6 sm:p-10 rounded-3xl shadow-xl border transition-all ${
         isInProgress
-          ? 'bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-950 text-white border-emerald-500/50 shadow-emerald-500/10'
+          ? 'bg-gradient-to-br from-emerald-900 via-emerald-800 to-[#003B4D] text-white border-emerald-500/50 shadow-emerald-500/10'
           : isCompleted
-          ? 'bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white border-slate-700'
+          ? 'bg-gradient-to-br from-[#002633] via-[#003B4D] to-[#005A75] text-white border-[#38A1C2]/30'
           : isSkipped
           ? 'bg-gradient-to-br from-slate-800 via-rose-950 to-slate-900 text-white border-rose-800'
-          : 'bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white border-teal-500/30'
+          : 'bg-gradient-to-br from-[#002633] via-[#003B4D] to-[#007C9E] text-white border-[#38A1C2]/35'
       }`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/10">
           <div>

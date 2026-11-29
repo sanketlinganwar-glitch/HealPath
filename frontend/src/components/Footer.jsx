@@ -21,16 +21,16 @@ export function Footer() {
   const { t } = useLanguage();
 
   return (
-    <footer className="bg-slate-950 text-slate-400 border-t border-slate-800 mt-auto text-xs sm:text-sm">
+    <footer className="bg-[#002633] text-slate-300 border-t border-[#004C63] mt-auto text-xs sm:text-sm">
       {/* Emergency & Support Ribbon */}
-      <div className="bg-gradient-to-r from-teal-900 via-slate-900 to-teal-950 border-b border-teal-800/40 py-6 px-4 sm:px-6 lg:px-8">
+      <div className="bg-gradient-to-r from-[#003B4D] via-[#005A75] to-[#007C9E] border-b border-[#004C63] py-6 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center space-x-3 text-center md:text-left">
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#FDB931]/20 text-[#FDB931] border border-[#FDB931]/40 flex items-center justify-center shrink-0">
               <PhoneCall className="w-6 h-6 animate-pulse" />
             </div>
             <div>
-              <p className="text-xs uppercase tracking-wider font-bold text-rose-400">24/7 Critical Emergency & Trauma Care</p>
+              <p className="text-xs uppercase tracking-wider font-bold text-[#FDB931]">24/7 Critical Emergency & Trauma Care</p>
               <h4 className="text-xl sm:text-2xl font-black text-white tracking-tight">+91 95526 25262</h4>
             </div>
           </div>
@@ -38,16 +38,16 @@ export function Footer() {
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/book-appointment"
-              className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs sm:text-sm transition shadow-lg shadow-teal-900/40 flex items-center space-x-2"
+              className="px-5 py-2.5 rounded-xl bg-[#FDB931] hover:bg-[#F5A60A] text-[#0F2A33] font-extrabold text-xs sm:text-sm transition shadow-lg shadow-black/20 flex items-center space-x-2"
             >
               <Calendar className="w-4 h-4" />
               <span>Book Appointment</span>
             </Link>
             <Link
               to="/patient/dashboard"
-              className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs sm:text-sm transition flex items-center space-x-2"
+              className="px-5 py-2.5 rounded-xl bg-[#002633]/80 hover:bg-[#002633] text-white border border-white/25 font-bold text-xs sm:text-sm transition flex items-center space-x-2"
             >
-              <HeartPulse className="w-4 h-4 text-teal-400" />
+              <HeartPulse className="w-4 h-4 text-[#FDB931]" />
               <span>Patient Health Wallet</span>
             </Link>
           </div>

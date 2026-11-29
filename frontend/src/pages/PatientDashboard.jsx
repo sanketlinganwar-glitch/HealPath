@@ -175,9 +175,9 @@ export function PatientDashboard() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* 1. TOP HEALTH IDENTITY BANNER (Apollo-Inspired Healthcare Hero) */}
-      <section className="bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden border border-teal-800/40">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-[radial-gradient(circle_at_right,rgba(13,148,136,0.25),transparent_70%)] pointer-events-none" />
+      {/* 1. TOP HEALTH IDENTITY BANNER (Apollo-Inspired Clinical Medical Blue Hero) */}
+      <section className="bg-gradient-to-r from-[#002633] via-[#003B4D] to-[#007C9E] text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden border border-[#38A1C2]/30">
+        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-[radial-gradient(circle_at_right,rgba(253,185,49,0.22),transparent_70%)] pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start sm:items-center space-x-4">

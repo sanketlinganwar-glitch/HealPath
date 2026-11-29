@@ -73,8 +73,8 @@ export function LandingPage() {
 
   return (
     <div className="space-y-16 sm:space-y-24 pb-20">
-      {/* SECTION B: HERO SECTION (Apollo-Inspired Healthcare Cinematic Video Hero) */}
-      <section className="relative min-h-[85vh] sm:min-h-[88vh] flex items-center overflow-hidden bg-slate-950 text-white py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-teal-900/30">
+      {/* SECTION B: HERO SECTION (Apollo-Inspired Clinical Medical Blue + Gold Hero) */}
+      <section className="relative min-h-[85vh] sm:min-h-[88vh] flex items-center overflow-hidden bg-[#002633] text-white py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-[#005A75]/40">
         {/* Full-Screen Autoplay Background Video */}
         <div className="absolute inset-0 overflow-hidden z-0 pointer-events-none">
           {!videoFailed && (
@@ -102,29 +102,29 @@ export function LandingPage() {
             }`}
           />
 
-          {/* Dark Navy Transparent Gradient Overlays for High-Contrast Readable White Typography */}
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/85 to-slate-900/80 z-10" />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-transparent to-slate-950/50 z-10" />
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(13,148,136,0.18),transparent_60%)] z-10" />
-          <div className="absolute inset-0 bg-[linear-gradient(to_right,#0f172a_1px,transparent_1px),linear-gradient(to_bottom,#0f172a_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-15 z-10" />
+          {/* Apollo Deep Medical Blue Transparent Overlays for High-Contrast Typography */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#002633]/95 via-[#003B4D]/90 to-[#007C9E]/75 z-10" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#002633]/95 via-transparent to-[#003B4D]/45 z-10" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(253,185,49,0.14),transparent_55%)] z-10" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,#004C63_1px,transparent_1px),linear-gradient(to_bottom,#004C63_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-15 z-10" />
         </div>
 
         <div className="max-w-7xl mx-auto relative z-20 w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           {/* Hero Left Content */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-teal-500/15 border border-teal-400/30 text-teal-300 text-xs sm:text-sm font-bold tracking-wider uppercase backdrop-blur-md shadow-lg shadow-teal-950/40">
-              <Sparkles className="w-4 h-4 text-emerald-400" />
+            <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-[#FDB931]/15 border border-[#FDB931]/40 text-[#FDB931] text-xs sm:text-sm font-bold tracking-wider uppercase backdrop-blur-md shadow-lg shadow-black/25">
+              <Sparkles className="w-4 h-4 text-[#FDB931]" />
               <span>SANJEEVAN MULTISPECIALTY HOSPITAL</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight sm:leading-tight">
               Your Health.{' '}
-              <span className="bg-gradient-to-r from-teal-300 via-emerald-300 to-teal-100 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#7AC3D9] via-[#FDB931] to-white bg-clip-text text-transparent">
                 Our Priority.
               </span>
             </h1>
 
-            <p className="text-base sm:text-lg text-slate-200 max-w-2xl leading-relaxed font-normal">
+            <p className="text-base sm:text-lg text-slate-100 max-w-2xl leading-relaxed font-normal">
               Advanced healthcare, trusted specialists, and compassionate care — all in one place.
             </p>
 
@@ -132,10 +132,10 @@ export function LandingPage() {
             <div className="pt-2 max-w-xl mx-auto lg:mx-0">
               <form
                 onSubmit={handlePhoneLookup}
-                className="flex items-center bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-2xl border border-teal-500/30 text-slate-900"
+                className="flex items-center bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-2xl border border-[#7AC3D9]/40 text-slate-900"
               >
                 <div className="pl-3 text-slate-400">
-                  <Search className="w-5 h-5 text-teal-600" />
+                  <Search className="w-5 h-5 text-[#007C9E]" />
                 </div>
                 <input
                   type="tel"
@@ -149,12 +149,12 @@ export function LandingPage() {
                 <button
                   type="submit"
                   disabled={lookupPhone.length !== 10}
-                  className="px-5 py-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white font-bold text-xs sm:text-sm rounded-xl transition shadow-md shadow-teal-600/30 touch-target"
+                  className="px-5 py-3 bg-[#007C9E] hover:bg-[#006380] disabled:opacity-40 text-white font-bold text-xs sm:text-sm rounded-xl transition shadow-md shadow-[#007C9E]/30 touch-target"
                 >
                   {t('trackToken') || 'Track Turn'}
                 </button>
               </form>
-              <p className="text-[11px] text-teal-200/80 mt-2 pl-2">
+              <p className="text-[11px] text-teal-200/90 mt-2 pl-2">
                 Already registered? Track your live queue token, doctor room, and estimated waiting time instantly.
               </p>
             </div>
@@ -163,7 +163,7 @@ export function LandingPage() {
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
               <Link
                 to="/book-appointment"
-                className="px-6 py-3.5 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-white font-bold text-sm sm:text-base rounded-xl shadow-lg shadow-teal-500/30 flex items-center space-x-2 transition transform hover:-translate-y-0.5 touch-target tracking-wide uppercase"
+                className="px-6 py-3.5 bg-[#FDB931] hover:bg-[#F5A60A] text-[#0F2A33] font-black text-sm sm:text-base rounded-xl shadow-lg shadow-black/25 flex items-center space-x-2 transition transform hover:-translate-y-0.5 touch-target tracking-wide uppercase"
               >
                 <Calendar className="w-5 h-5" />
                 <span>BOOK APPOINTMENT</span>
@@ -173,32 +173,32 @@ export function LandingPage() {
                 href="#services"
                 className="px-5 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold text-sm sm:text-base rounded-xl border border-white/25 backdrop-blur-md flex items-center space-x-2 transition touch-target tracking-wide uppercase"
               >
-                <Stethoscope className="w-5 h-5 text-teal-300" />
+                <Stethoscope className="w-5 h-5 text-[#FDB931]" />
                 <span>EXPLORE SERVICES</span>
               </a>
 
               <Link
                 to="/patient/dashboard"
-                className="px-5 py-3.5 bg-slate-900/80 hover:bg-slate-800 text-teal-300 font-bold text-sm sm:text-base rounded-xl border border-teal-500/40 backdrop-blur-md flex items-center space-x-2 transition touch-target"
+                className="px-5 py-3.5 bg-[#002633]/85 hover:bg-[#003B4D] text-[#7AC3D9] font-bold text-sm sm:text-base rounded-xl border border-[#38A1C2]/40 backdrop-blur-md flex items-center space-x-2 transition touch-target"
               >
-                <HeartPulse className="w-5 h-5 text-emerald-400" />
+                <HeartPulse className="w-5 h-5 text-[#FDB931]" />
                 <span>{t('healthWallet') || 'Health Wallet'}</span>
               </Link>
             </div>
 
             {/* Emergency Ribbon Badge */}
-            <div className="pt-2 flex items-center justify-center lg:justify-start space-x-3 text-xs text-rose-300">
+            <div className="pt-2 flex items-center justify-center lg:justify-start space-x-3 text-xs text-[#FEF6DF]">
               <span className="flex h-2.5 w-2.5 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FDB931] opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FDB931]"></span>
               </span>
-              <span>24/7 Emergency & Trauma Hotline: <strong className="text-white underline">+91 95526 25262</strong></span>
+              <span>24/7 Emergency & Trauma Hotline: <strong className="text-[#FDB931] underline">+91 95526 25262</strong></span>
             </div>
           </div>
 
           {/* Hero Right Card: Live Hospital Snapshot */}
           <div className="lg:col-span-5">
-            <div className="bg-slate-900/80 backdrop-blur-xl border border-white/20 rounded-3xl p-6 sm:p-8 shadow-2xl text-white space-y-6">
+            <div className="bg-[#002633]/85 backdrop-blur-xl border border-[#38A1C2]/30 rounded-3xl p-6 sm:p-8 shadow-2xl text-white space-y-6">
               <div className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center space-x-2">
                   <div className="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></div>
@@ -364,20 +364,20 @@ export function LandingPage() {
           {/* Card 4: QR Check-In */}
           <Link
             to="/checkin"
-            className="bg-white p-5 rounded-2xl border border-slate-200 shadow-lg hover:shadow-xl hover:border-teal-500 transition-all group flex flex-col justify-between"
+            className="bg-white p-5 rounded-2xl border border-[#D5E7ED] shadow-lg hover:shadow-xl hover:border-[#007C9E] transition-all group flex flex-col justify-between"
           >
             <div>
-              <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center mb-3 group-hover:bg-purple-600 group-hover:text-white transition-colors">
+              <div className="w-12 h-12 rounded-xl bg-[#FEF6DF] text-[#007C9E] border border-[#FDB931]/50 flex items-center justify-center mb-3 group-hover:bg-[#FDB931] group-hover:text-[#0F2A33] transition-colors">
                 <QrCode className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-slate-900 group-hover:text-purple-700 transition-colors">
+              <h3 className="text-base font-bold text-[#003B4D] group-hover:text-[#007C9E] transition-colors">
                 QR Self Check-In
               </h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                 Scan your mobile appointment pass at entrance camera to automatically confirm arrival.
               </p>
             </div>
-            <div className="mt-4 flex items-center text-xs font-bold text-purple-600 group-hover:translate-x-1 transition-transform">
+            <div className="mt-4 flex items-center text-xs font-bold text-[#007C9E] group-hover:translate-x-1 transition-transform">
               <span>Camera Scan</span>
               <ChevronRight className="w-4 h-4 ml-1" />
             </div>
@@ -386,11 +386,11 @@ export function LandingPage() {
           {/* Card 5: AI Health Assistant */}
           <Link
             to="/voice"
-            className="bg-gradient-to-br from-teal-600 to-emerald-600 text-white p-5 rounded-2xl shadow-lg hover:shadow-xl transition-all group flex flex-col justify-between"
+            className="bg-gradient-to-br from-[#003B4D] via-[#005A75] to-[#007C9E] text-white p-5 rounded-2xl shadow-lg hover:shadow-xl transition-all group flex flex-col justify-between"
           >
             <div>
-              <div className="w-12 h-12 rounded-xl bg-white/20 text-white flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                <Mic className="w-6 h-6 text-amber-300 animate-pulse" />
+              <div className="w-12 h-12 rounded-xl bg-[#FDB931] text-[#0F2A33] flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-md">
+                <Mic className="w-6 h-6 animate-pulse" />
               </div>
               <h3 className="text-base font-bold text-white">
                 AI Voice Assistant
@@ -399,7 +399,7 @@ export function LandingPage() {
                 Ask questions in Marathi, Hindi, or English for symptom triage and department routing.
               </p>
             </div>
-            <div className="mt-4 flex items-center text-xs font-bold text-white group-hover:translate-x-1 transition-transform">
+            <div className="mt-4 flex items-center text-xs font-bold text-[#FDB931] group-hover:translate-x-1 transition-transform">
               <span>Speak Now (मराठी/हिंदी)</span>
               <ChevronRight className="w-4 h-4 ml-1" />
             </div>
@@ -586,11 +586,11 @@ export function LandingPage() {
 
       {/* SECTION F: CONTACT & HOSPITAL LOCATION */}
       <section id="contact" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div className="bg-white rounded-3xl border border-[#D5E7ED] shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
           {/* Contact Details */}
-          <div className="lg:col-span-5 p-8 sm:p-10 bg-slate-900 text-white flex flex-col justify-between space-y-8">
+          <div className="lg:col-span-5 p-8 sm:p-10 bg-gradient-to-br from-[#002633] via-[#003B4D] to-[#005A75] text-white flex flex-col justify-between space-y-8">
             <div className="space-y-6">
-              <div className="inline-flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-teal-400 bg-teal-950/80 px-3 py-1 rounded-full border border-teal-800">
+              <div className="inline-flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-[#FDB931] bg-white/10 px-3 py-1 rounded-full border border-[#FDB931]/30">
                 <MapPin className="w-3.5 h-3.5" />
                 <span>Hospital Location & Contact</span>
               </div>

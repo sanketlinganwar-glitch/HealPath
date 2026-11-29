@@ -78,10 +78,10 @@ export function LoginPage() {
       <div className="max-w-md w-full bg-white rounded-3xl shadow-xl border border-slate-200/90 p-6 sm:p-8 space-y-6">
         {/* Header */}
         <div className="text-center space-y-2">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-teal-600 to-emerald-500 flex items-center justify-center text-white shadow-lg shadow-teal-500/25">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-[#007C9E] to-[#2582A1] flex items-center justify-center text-white shadow-lg shadow-[#007C9E]/25 border border-[#FDB931]/40">
             <Activity className="w-8 h-8 stroke-[2.5]" />
           </div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+          <h2 className="text-2xl font-black text-[#003B4D] tracking-tight">
             Sanjeevan Hospital Portal
           </h2>
           <p className="text-xs text-slate-500 font-medium">

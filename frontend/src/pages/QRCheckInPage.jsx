@@ -267,15 +267,15 @@ export function QRCheckInPage() {
   const displayPatient = activeToken?.patient?.name || activeAppt?.patient?.name || resultData?.patient_name || 'Patient';
 
   return (
-    <div className="min-h-[82vh] py-10 px-4 sm:px-6 lg:px-8 flex items-center justify-center bg-gradient-to-b from-slate-50 to-teal-50/30">
-      <div className="max-w-xl w-full bg-white rounded-3xl border border-slate-200/90 shadow-2xl shadow-slate-900/5 overflow-hidden border-t-4 border-t-teal-600">
+    <div className="min-h-[82vh] py-10 px-4 sm:px-6 lg:px-8 flex items-center justify-center bg-gradient-to-b from-[#F4FAFC] to-[#E6F4F8]">
+      <div className="max-w-xl w-full bg-white rounded-3xl border border-[#D5E7ED] shadow-2xl shadow-[#003B4D]/10 overflow-hidden border-t-4 border-t-[#007C9E]">
         {/* Top Kiosk Header */}
-        <div className="px-6 pt-7 pb-5 text-center border-b border-slate-100 bg-slate-50/50">
-          <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold uppercase tracking-wider mb-3">
-            <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
+        <div className="px-6 pt-7 pb-5 text-center border-b border-slate-100 bg-[#F0F8FA]/70">
+          <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#FEF6DF] border border-[#FDB931]/60 text-[#0F2A33] text-[11px] font-bold uppercase tracking-wider mb-3">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#007C9E]" />
             <span>Sanjeevan Care • Smart Kiosk</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-black text-[#003B4D] tracking-tight">
             QR Self Check-In
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">

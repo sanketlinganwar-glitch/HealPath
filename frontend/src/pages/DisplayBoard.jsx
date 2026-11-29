@@ -327,16 +327,16 @@ export function DisplayBoard() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white p-4 sm:p-6 lg:p-8 flex flex-col justify-between select-none">
+    <div className="min-h-screen bg-[#002633] text-white p-4 sm:p-6 lg:p-8 flex flex-col justify-between select-none">
       {/* TV Header */}
-      <header className="flex flex-col xl:flex-row xl:items-center justify-between pb-6 border-b border-slate-800 gap-4">
+      <header className="flex flex-col xl:flex-row xl:items-center justify-between pb-6 border-b border-[#004C63] gap-4">
         {/* Brand Title */}
         <div className="flex items-center space-x-3">
-          <div className="w-12 h-12 rounded-2xl bg-teal-600 flex items-center justify-center shadow-lg shadow-teal-500/20 flex-shrink-0">
-            <Activity className="w-7 h-7 text-white stroke-[2.5]" />
+          <div className="w-12 h-12 rounded-2xl bg-[#007C9E] border border-[#FDB931]/50 flex items-center justify-center shadow-lg shadow-[#007C9E]/25 flex-shrink-0">
+            <Activity className="w-7 h-7 text-[#FDB931] stroke-[2.5]" />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight bg-gradient-to-r from-teal-400 via-emerald-300 to-white bg-clip-text text-transparent">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight bg-gradient-to-r from-[#7AC3D9] via-[#FDB931] to-white bg-clip-text text-transparent">
               {t('displayBoard')}
             </h1>
             <p className="text-xs text-slate-400 font-semibold tracking-wide">

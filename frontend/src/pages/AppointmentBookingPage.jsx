@@ -275,7 +275,7 @@ export function AppointmentBookingPage() {
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <Link
             to={`/checkin?code=${encodeURIComponent(bookedAppt.appointment_code)}`}
-            className="px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs sm:text-sm transition shadow-md shadow-purple-600/30 flex items-center space-x-2 touch-target"
+            className="px-6 py-3 rounded-xl bg-[#FDB931] hover:bg-[#F5A60A] text-[#0F2A33] font-black text-xs sm:text-sm transition shadow-md shadow-black/15 flex items-center space-x-2 touch-target"
           >
             <QrCode className="w-4 h-4" />
             <span>Self QR Check-In</span>

@@ -450,18 +450,18 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-40 flex items-center space-x-2.5 px-4 py-3 bg-gradient-to-r from-blue-700 via-indigo-600 to-cyan-600 text-white rounded-full shadow-2xl hover:shadow-blue-500/40 hover:scale-105 active:scale-95 transition-all duration-200 border border-white/20"
+          className="fixed bottom-6 right-6 z-40 flex items-center space-x-2.5 px-4 py-3 bg-gradient-to-r from-[#003B4D] via-[#007C9E] to-[#2582A1] text-white rounded-full shadow-2xl hover:shadow-[#007C9E]/40 hover:scale-105 active:scale-95 transition-all duration-200 border border-[#FDB931]/40"
           aria-label="Open AI Health Assistant"
         >
           <div className="relative">
-            <Mic className="w-5 h-5 text-cyan-200 animate-pulse" />
+            <Mic className="w-5 h-5 text-[#FDB931] animate-pulse" />
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full animate-ping" />
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full" />
           </div>
           <span className="text-sm font-bold tracking-tight">
             {lang === 'mr' ? 'आवाज सहाय्यक' : lang === 'hi' ? 'आवाज़ सहायक' : 'Voice Assistant'}
           </span>
-          <span className="text-[10px] bg-white/20 text-white font-semibold px-2 py-0.5 rounded-full">
+          <span className="text-[10px] bg-[#FDB931] text-[#0F2A33] font-extrabold px-2 py-0.5 rounded-full">
             AI 2.5
           </span>
         </button>
@@ -469,12 +469,12 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
 
       {/* Floating Chat & Voice Modal */}
       {isOpen && (
-        <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-50 w-[96vw] sm:w-[480px] h-[640px] max-h-[92vh] bg-white rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-scale-up">
+        <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-50 w-[96vw] sm:w-[480px] h-[640px] max-h-[92vh] bg-white rounded-3xl shadow-2xl border border-[#B8DFEB] flex flex-col overflow-hidden animate-scale-up">
           {/* Header */}
-          <div className="p-3.5 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 text-white flex items-center justify-between shadow-md">
+          <div className="p-3.5 bg-gradient-to-r from-[#002633] via-[#003B4D] to-[#007C9E] text-white flex items-center justify-between shadow-md">
             <div className="flex items-center space-x-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-inner">
-                <Mic className="w-5 h-5 text-white animate-pulse" />
+              <div className="w-10 h-10 rounded-2xl bg-[#FDB931] flex items-center justify-center shadow-inner">
+                <Mic className="w-5 h-5 text-[#0F2A33] animate-pulse" />
               </div>
               <div>
                 <div className="flex items-center space-x-1.5">

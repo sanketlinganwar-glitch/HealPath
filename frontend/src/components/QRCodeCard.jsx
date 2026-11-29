@@ -47,7 +47,7 @@ export function QRCodeCard({
           width: 180,
           margin: 2,
           color: {
-            dark: '#0f172a',
+            dark: '#003B4D',
             light: '#ffffff',
           },
         },

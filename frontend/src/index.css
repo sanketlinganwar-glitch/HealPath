@@ -2,14 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --apollo-blue: #007C9E;
+  --apollo-jelly: #2582A1;
+  --apollo-navy: #003B4D;
+  --apollo-deep: #002633;
+  --apollo-gold: #FDB931;
+  --apollo-ice: #F4FAFC;
+  --apollo-charcoal: #1E2B2E;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
   }
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-color: #F8FAFC;
-    color: #0F172A;
+    background-color: #F4FAFC;
+    color: #1E2B2E;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -30,48 +40,48 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #E6F4F8;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #B8DFEB;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #0d9488;
+  background: #007C9E;
 }
 
 /* Healthcare Glassmorphism & Elevation */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(226, 232, 240, 0.8);
+  border: 1px solid rgba(184, 223, 235, 0.85);
 }
 
 .glass-panel-teal {
-  background: rgba(240, 253, 250, 0.9);
+  background: rgba(240, 248, 250, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(94, 234, 212, 0.5);
+  border: 1px solid rgba(0, 124, 158, 0.25);
 }
 
 .glass-panel-dark {
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(0, 38, 51, 0.94);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(51, 65, 85, 0.6);
+  border: 1px solid rgba(0, 124, 158, 0.35);
 }
 
 /* Card hover animation */
 .card-healthcare {
   background-color: #FFFFFF;
   border-radius: 1rem;
-  border: 1px solid #E2E8F0;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+  border: 1px solid #D5E7ED;
+  box-shadow: 0 1px 3px 0 rgba(0, 59, 77, 0.05);
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .card-healthcare:hover {
-  border-color: #99f6e4;
-  box-shadow: 0 10px 25px -5px rgba(13, 148, 136, 0.12), 0 8px 10px -6px rgba(13, 148, 136, 0.06);
+  border-color: #7AC3D9;
+  box-shadow: 0 12px 28px -6px rgba(0, 124, 158, 0.14), 0 8px 12px -6px rgba(0, 124, 158, 0.06);
   transform: translateY(-2px);
 }
