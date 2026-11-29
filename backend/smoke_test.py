@@ -7,18 +7,26 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from backend.main import app
+from backend.rate_limit import rate_limiter
 
 client = TestClient(app)
+
 
 def run_smoke_tests():
     print("=" * 60)
     print("STARTING HEALPATH 2.0 BACKEND COMPREHENSIVE SMOKE TESTS")
     print("=" * 60)
+    rate_limiter.clear()
 
-    # 0. Clean reset
-    r_reset = client.post("/api/demo/reset")
+    # 0. Verify unauthenticated reset is rejected, then reset using admin JWT
+    r_unauth_reset = client.post("/api/demo/reset")
+    assert r_unauth_reset.status_code == 401, f"Expected 401 unauth reset, got {r_unauth_reset.status_code}"
+    r_boot_admin = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"})
+    assert r_boot_admin.status_code == 200, f"Admin bootstrap login failed: {r_boot_admin.text}"
+    boot_headers = {"Authorization": f"Bearer {r_boot_admin.json()['access_token']}"}
+    r_reset = client.post("/api/demo/reset", headers=boot_headers)
     assert r_reset.status_code == 200, "Reset failed"
-    print("  [OK] Demo reset: Clean database initialized")
+    print("  [OK] Demo reset: Clean database initialized (admin-authenticated)")
 
     # 1. Health check
     print("\n[1] Testing GET /api/health...")

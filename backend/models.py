@@ -294,3 +294,34 @@ class Feedback(Base):
     department = relationship("Department", back_populates="feedbacks")
     doctor = relationship("Doctor", back_populates="feedbacks")
     token = relationship("Token", back_populates="feedback")
+
+
+class PatientOTP(Base):
+    __tablename__ = "patient_otps"
+
+    id = Column(Integer, primary_key=True, index=True)
+    phone = Column(String(20), nullable=False, index=True)
+    otp_hash = Column(String(128), nullable=False)
+    purpose = Column(String(40), default="patient_login", nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    attempts = Column(Integer, default=0, nullable=False)
+    max_attempts = Column(Integer, default=5, nullable=False)
+    is_used = Column(Boolean, default=False, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    request_ip = Column(String(64), nullable=True)
+
+
+class SecurityAuditLog(Base):
+    __tablename__ = "security_audit_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    actor_type = Column(String(30), nullable=False)
+    actor_id = Column(Integer, nullable=True)
+    action = Column(String(80), nullable=False, index=True)
+    resource_type = Column(String(50), nullable=False)
+    resource_id = Column(String(64), nullable=True)
+    outcome = Column(String(20), nullable=False)
+    detail = Column(Text, nullable=True)
+    ip_address = Column(String(64), nullable=True)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)

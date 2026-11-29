@@ -7,6 +7,7 @@ from typing import Optional, Dict, Any, List
 from sqlalchemy.orm import Session
 from dotenv import load_dotenv
 
+import backend.config as app_config
 from backend.models import NotificationLog, Patient
 
 logger = logging.getLogger(__name__)
@@ -426,7 +427,8 @@ class NotificationService:
     def notify_token_generated(self, db: Session, token, patient, lang: str = "en"):
         wait_min = token.seq * 8
         dept_name = token.department.name if token.department else "General OPD"
-        track_url = f"http://localhost:5173/#/patient/track/{token.id}"
+        secure_q = f"?secure={token.secure_hash}" if getattr(token, "secure_hash", None) else ""
+        track_url = f"{app_config.FRONTEND_BASE_URL}/#/patient/track/{token.id}{secure_q}"
 
         if lang == "hi":
             body = (
@@ -456,7 +458,8 @@ class NotificationService:
 
     def notify_checkin_confirmed(self, db: Session, token, patient, lang: str = "en"):
         dept_name = token.department.name if token.department else "OPD"
-        track_url = f"http://localhost:5173/#/patient/track/{token.id}"
+        secure_q = f"?secure={token.secure_hash}" if getattr(token, "secure_hash", None) else ""
+        track_url = f"{app_config.FRONTEND_BASE_URL}/#/patient/track/{token.id}{secure_q}"
 
         if lang == "hi":
             body = (
@@ -532,7 +535,7 @@ class NotificationService:
         )
 
     def notify_consultation_completed(self, db: Session, token, patient, lang: str = "en"):
-        wallet_url = f"http://localhost:5173/#/patient/wallet?phone={patient.phone}"
+        wallet_url = f"{app_config.FRONTEND_BASE_URL}/#/patient/dashboard"
 
         if lang == "hi":
             body = (

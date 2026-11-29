@@ -1,20 +1,43 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, Lock, User, Key, ArrowRight, ShieldCheck, HeartPulse, Phone, QrCode, CheckCircle2 } from 'lucide-react';
+import {
+  Activity,
+  Lock,
+  User,
+  Key,
+  ArrowRight,
+  ShieldCheck,
+  HeartPulse,
+  Phone,
+  CheckCircle2,
+  RefreshCw,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useLanguage } from '../context/LanguageContext';
+
+const SHOW_DEV_QUICK_FILL =
+  import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_CREDENTIALS === 'true';
 
 export function LoginPage() {
   const [activeTab, setActiveTab] = useState('patient'); // 'patient' | 'staff'
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [phone, setPhone] = useState('9876543210');
-  const [pin, setPin] = useState('1234');
+  const [phone, setPhone] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [statusMsg, setStatusMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const { login, patientLogin } = useAuth();
-  const { t } = useLanguage();
+  const { login, requestPatientOtp, verifyPatientOtp } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   const handleStaffLogin = async (e) => {
     e.preventDefault();
@@ -25,6 +48,7 @@ export function LoginPage() {
 
     setLoading(true);
     setErrorMsg('');
+    setStatusMsg('');
     try {
       const userData = await login(username.trim(), password.trim());
       if (userData.role === 'admin') {
@@ -43,8 +67,8 @@ export function LoginPage() {
     }
   };
 
-  const handlePatientLogin = async (e) => {
-    e.preventDefault();
+  const handleRequestOtp = async (e) => {
+    if (e) e.preventDefault();
     const cleanPhone = phone.replace(/\D/g, '');
     if (cleanPhone.length !== 10) {
       setErrorMsg('Please enter a valid 10-digit mobile number.');
@@ -53,24 +77,47 @@ export function LoginPage() {
 
     setLoading(true);
     setErrorMsg('');
+    setStatusMsg('');
     try {
-      await patientLogin(cleanPhone, pin);
-      navigate('/patient/dashboard');
+      const res = await requestPatientOtp(cleanPhone);
+      setOtpSent(true);
+      setOtp('');
+      setResendCooldown(res.resend_cooldown_seconds || 30);
+      setStatusMsg(res.message || 'Verification OTP sent to your registered mobile number.');
     } catch (err) {
-      setErrorMsg(err.response?.data?.detail || 'Patient login failed. Please try again.');
+      const retry = err.response?.headers?.['retry-after'];
+      if (retry && !Number.isNaN(Number(retry))) {
+        setResendCooldown(Number(retry));
+      }
+      setErrorMsg(err.response?.data?.detail || 'Unable to send verification OTP at this time.');
     } finally {
       setLoading(false);
     }
   };
 
-  const autoFillStaff = (u, p) => {
-    setUsername(u);
-    setPassword(p);
-  };
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    const cleanPhone = phone.replace(/\D/g, '');
+    const cleanOtp = otp.replace(/\D/g, '');
+    if (cleanPhone.length !== 10) {
+      setErrorMsg('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (cleanOtp.length !== 6) {
+      setErrorMsg('Please enter the 6-digit verification OTP.');
+      return;
+    }
 
-  const autoFillPatient = (p) => {
-    setPhone(p);
-    setPin('1234');
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      await verifyPatientOtp(cleanPhone, cleanOtp);
+      navigate('/patient/dashboard');
+    } catch (err) {
+      setErrorMsg(err.response?.data?.detail || 'OTP verification failed. Please check the code and retry.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -93,10 +140,10 @@ export function LoginPage() {
         <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl border border-slate-200 text-xs font-bold">
           <button
             type="button"
-            onClick={() => { setActiveTab('patient'); setErrorMsg(''); }}
+            onClick={() => { setActiveTab('patient'); setErrorMsg(''); setStatusMsg(''); }}
             className={`py-2.5 px-3 rounded-xl transition-all flex items-center justify-center space-x-1.5 touch-target ${
               activeTab === 'patient'
-                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
+                ? 'bg-[#007C9E] text-white shadow-md shadow-[#007C9E]/20'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -106,10 +153,10 @@ export function LoginPage() {
 
           <button
             type="button"
-            onClick={() => { setActiveTab('staff'); setErrorMsg(''); }}
+            onClick={() => { setActiveTab('staff'); setErrorMsg(''); setStatusMsg(''); }}
             className={`py-2.5 px-3 rounded-xl transition-all flex items-center justify-center space-x-1.5 touch-target ${
               activeTab === 'staff'
-                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
+                ? 'bg-[#007C9E] text-white shadow-md shadow-[#007C9E]/20'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -119,93 +166,122 @@ export function LoginPage() {
         </div>
 
         {errorMsg && (
-          <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium rounded-xl animate-shake">
+          <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium rounded-xl">
             {errorMsg}
           </div>
         )}
 
-        {/* TAB 1: PATIENT HEALTH WALLET LOGIN */}
+        {statusMsg && !errorMsg && (
+          <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium rounded-xl flex items-center space-x-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{statusMsg}</span>
+          </div>
+        )}
+
+        {/* TAB 1: PATIENT HEALTH WALLET OTP AUTH */}
         {activeTab === 'patient' ? (
-          <form onSubmit={handlePatientLogin} className="space-y-4">
+          <form onSubmit={otpSent ? handleVerifyOtp : handleRequestOtp} className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Mobile Number (Registered)</label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700">Registered Mobile Number</label>
+                {otpSent && (
+                  <button
+                    type="button"
+                    onClick={() => { setOtpSent(false); setOtp(''); setStatusMsg(''); setErrorMsg(''); }}
+                    className="text-[11px] font-bold text-[#007C9E] hover:underline"
+                  >
+                    Change Number
+                  </button>
+                )}
+              </div>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Phone className="w-4 h-4 text-teal-600" />
+                  <Phone className="w-4 h-4 text-[#007C9E]" />
                 </div>
                 <input
                   type="tel"
                   maxLength={10}
+                  disabled={otpSent}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                  placeholder="9876543210"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 focus:bg-white font-medium"
+                  placeholder="Enter 10-digit mobile number"
+                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#007C9E]/20 focus:border-[#007C9E] focus:bg-white font-medium disabled:opacity-70"
                 />
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Access PIN / OTP</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Key className="w-4 h-4 text-teal-600" />
+            {otpSent && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-700">6-Digit SMS Verification OTP</label>
+                  <button
+                    type="button"
+                    disabled={loading || resendCooldown > 0}
+                    onClick={handleRequestOtp}
+                    className="text-[11px] font-bold text-[#007C9E] hover:underline disabled:text-slate-400 disabled:no-underline flex items-center space-x-1"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}</span>
+                  </button>
                 </div>
-                <input
-                  type="password"
-                  maxLength={6}
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  placeholder="Default PIN: 1234"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 focus:bg-white font-medium"
-                />
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <Key className="w-4 h-4 text-[#007C9E]" />
+                  </div>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                    placeholder="Enter 6-digit OTP"
+                    className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-[#007C9E]/20 focus:border-[#007C9E] focus:bg-white font-bold"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 px-4 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-extrabold text-sm rounded-xl transition shadow-md shadow-teal-600/30 flex items-center justify-center space-x-2 touch-target"
+              className="w-full py-3.5 px-4 bg-[#007C9E] hover:bg-[#00617D] disabled:opacity-50 text-white font-extrabold text-sm rounded-xl transition shadow-md shadow-[#007C9E]/30 flex items-center justify-center space-x-2 touch-target"
             >
               {loading ? (
-                <span>Authenticating Patient...</span>
-              ) : (
+                <span>{otpSent ? 'Verifying OTP...' : 'Sending OTP...'}</span>
+              ) : otpSent ? (
                 <>
                   <HeartPulse className="w-4 h-4" />
-                  <span>Access Health Wallet</span>
+                  <span>Verify OTP & Access Health Wallet</span>
+                  <ArrowRight className="w-4 h-4 ml-1" />
+                </>
+              ) : (
+                <>
+                  <Phone className="w-4 h-4" />
+                  <span>Send Verification OTP</span>
                   <ArrowRight className="w-4 h-4 ml-1" />
                 </>
               )}
             </button>
 
-            {/* Demo Quick Fill for Registered Patients */}
-            <div className="pt-2 border-t border-slate-100">
-              <p className="text-[11px] font-bold text-slate-400 mb-2 uppercase tracking-wider text-center">
-                One-Click Registered Patients (Demo)
-              </p>
-              <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => autoFillPatient('9876543210')}
-                  className="p-1.5 bg-slate-50 hover:bg-teal-50 hover:text-teal-800 border border-slate-200 rounded-lg text-slate-700 font-semibold text-center transition"
-                >
-                  Ramesh (General)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => autoFillPatient('9876543211')}
-                  className="p-1.5 bg-slate-50 hover:bg-teal-50 hover:text-teal-800 border border-slate-200 rounded-lg text-slate-700 font-semibold text-center transition"
-                >
-                  Govind (Ortho)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => autoFillPatient('9876543213')}
-                  className="p-1.5 bg-slate-50 hover:bg-teal-50 hover:text-teal-800 border border-slate-200 rounded-lg text-slate-700 font-semibold text-center transition"
-                >
-                  Balkrishna (Senior)
-                </button>
+            {SHOW_DEV_QUICK_FILL && (
+              <div className="pt-2 border-t border-slate-100">
+                <p className="text-[11px] font-bold text-slate-400 mb-2 uppercase tracking-wider text-center">
+                  Dev Sandbox Patient Numbers
+                </p>
+                <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                  {['9876543210', '9876543211', '9876543213'].map((num, i) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => { setPhone(num); setOtpSent(false); }}
+                      className="p-1.5 bg-slate-50 hover:bg-teal-50 border border-slate-200 rounded-lg text-slate-700 font-semibold text-center transition"
+                    >
+                      Patient {i + 1}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </form>
         ) : (
           /* TAB 2: HOSPITAL STAFF LOGIN */
@@ -214,14 +290,14 @@ export function LoginPage() {
               <label className="text-xs font-bold text-slate-700">Staff Username</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <User className="w-4 h-4 text-teal-600" />
+                  <User className="w-4 h-4 text-[#007C9E]" />
                 </div>
                 <input
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. admin, receptionist, doctor1"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 focus:bg-white font-medium"
+                  placeholder="Enter staff username"
+                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#007C9E]/20 focus:border-[#007C9E] focus:bg-white font-medium"
                 />
               </div>
             </div>
@@ -230,14 +306,14 @@ export function LoginPage() {
               <label className="text-xs font-bold text-slate-700">Password</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Key className="w-4 h-4 text-teal-600" />
+                  <Key className="w-4 h-4 text-[#007C9E]" />
                 </div>
                 <input
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 focus:bg-white font-medium"
+                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#007C9E]/20 focus:border-[#007C9E] focus:bg-white font-medium"
                 />
               </div>
             </div>
@@ -257,42 +333,12 @@ export function LoginPage() {
                 </>
               )}
             </button>
-
-            {/* Quick Demo Pre-fill for Testing */}
-            <div className="pt-2 border-t border-slate-100">
-              <p className="text-[11px] font-bold text-slate-400 mb-2 uppercase tracking-wider text-center">
-                Staff Quick Fill (Demo)
-              </p>
-              <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => autoFillStaff('admin', 'admin123')}
-                  className="p-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-semibold text-center transition"
-                >
-                  Admin
-                </button>
-                <button
-                  type="button"
-                  onClick={() => autoFillStaff('receptionist', 'reception123')}
-                  className="p-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-semibold text-center transition"
-                >
-                  Reception
-                </button>
-                <button
-                  type="button"
-                  onClick={() => autoFillStaff('doctor1', 'doctor123')}
-                  className="p-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-semibold text-center transition"
-                >
-                  Dr. Rajesh
-                </button>
-              </div>
-            </div>
           </form>
         )}
 
         <div className="pt-2 flex items-center justify-center space-x-1 text-slate-400 text-xs">
-          <ShieldCheck className="w-4 h-4 text-teal-600" />
-          <span>PBKDF2-SHA256 & DPDP Act 2023 Compliant</span>
+          <ShieldCheck className="w-4 h-4 text-[#007C9E]" />
+          <span>OTP & JWT Authenticated • DPDP Act 2023 Compliant</span>
         </div>
       </div>
     </div>

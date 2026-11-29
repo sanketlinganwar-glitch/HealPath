@@ -7,6 +7,23 @@ export function DemoControlsPage() {
   const [simulating, setSimulating] = useState(false);
   const [simCount, setSimCount] = useState(5);
   const [lastActionMsg, setLastActionMsg] = useState('');
+  const isProdBuild = import.meta.env.PROD;
+
+  if (isProdBuild) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
+        <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">
+          <span>Production Safeguard Active</span>
+        </div>
+        <h1 className="text-2xl font-extrabold text-slate-900">
+          Demo Reset Controls Disabled in Production
+        </h1>
+        <p className="text-sm text-slate-600">
+          Live database reset and synthetic simulation utilities are disabled in production environments to protect clinical records.
+        </p>
+      </div>
+    );
+  }
 
   const handleReset = async () => {
     setResetting(true);

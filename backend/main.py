@@ -1,35 +1,55 @@
+import logging
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
-from dotenv import load_dotenv
 
-# Safe environment loading
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(BASE_DIR, ".env"))
-
+import backend.config as app_config
 from backend.db import engine, Base, SessionLocal, migrate_db
 from backend.seed import seed_database
-from backend.routers import auth, public, tokens, staff, ai, demo, appointments, prescriptions, feedback, queue, patient, webhook, analytics, hardware, checkin
+from backend.routers import (
+    auth,
+    public,
+    tokens,
+    staff,
+    ai,
+    demo,
+    appointments,
+    prescriptions,
+    feedback,
+    queue,
+    patient,
+    webhook,
+    analytics,
+    hardware,
+    checkin,
+)
+
+logger = logging.getLogger("healpath.main")
+
 
 def validate_security_config():
-    import logging
-    log = logging.getLogger("uvicorn.info")
     jwt_sec = os.getenv("JWT_SECRET")
-    if not jwt_sec:
-        log.warning("⚠️ [Security] JWT_SECRET not found in environment; using development key.")
+    if not jwt_sec or len(jwt_sec.strip()) < 16:
+        if app_config.is_production():
+            logger.critical("[Security] JWT_SECRET missing or short in production; ephemeral secret generated.")
+        else:
+            logger.warning("[Security] JWT_SECRET not configured; using development secret fallback.")
     else:
-        log.info("🔒 [Security] JWT_SECRET loaded and active.")
-    
+        logger.info("[Security] JWT_SECRET loaded and active.")
+
     gemini_key = os.getenv("GEMINI_API_KEY")
     if not gemini_key:
-        log.info("ℹ️ [AI Engine] GEMINI_API_KEY is unset; running in rule-based symptom triage mode.")
+        logger.info("[AI Engine] GEMINI_API_KEY is unset; running in rule-based symptom triage mode.")
     else:
-        log.info("🧠 [AI Engine] Google Gemini API key configured.")
+        logger.info("[AI Engine] Google Gemini API key configured.")
+
 
 _db_initialized = False
+
 
 def init_db():
     global _db_initialized
@@ -46,41 +66,81 @@ def init_db():
     _db_initialized = True
 
 
-# Initialize tables immediately on startup
 init_db()
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
     yield
 
+
 app = FastAPI(
     title="HealPath 2.0 - Hospital Queue & Appointment Management API",
     description="Smart token generation, live queue tracking, appointments, digital prescriptions, and staff dashboard",
     version="2.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url="/docs" if app_config.ENABLE_API_DOCS else None,
+    redoc_url="/redoc" if app_config.ENABLE_API_DOCS else None,
+    openapi_url="/openapi.json" if app_config.ENABLE_API_DOCS else None,
 )
 
-# CORS configuration - allow all origins for web & mobile clients
+# Restrict trusted Host headers to approved domains
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=app_config.TRUSTED_HOSTS,
+)
+
+# Hardened CORS configuration - explicit allowlist, Bearer token model (no wildcard with credentials)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=app_config.CORS_ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With", "X-Hardware-Key"],
 )
 
-# Production HTTP Security Headers
+_SENSITIVE_NO_STORE_PREFIXES = (
+    "/api/patient/",
+    "/api/prescriptions/",
+    "/api/auth/",
+    "/api/analytics/",
+    "/api/staff/",
+    "/api/admin/",
+)
+
+
 @app.middleware("http")
-async def add_security_headers(request: Request, call_next):
+async def security_and_size_middleware(request: Request, call_next):
+    # Enforce request body limit before endpoint body buffering
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > app_config.MAX_REQUEST_BODY_BYTES:
+                return JSONResponse(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    content={"detail": "Request payload exceeds maximum allowed size."},
+                )
+        except ValueError:
+            pass
+
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "SAMEORIGIN"
-    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+    if app_config.is_production():
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+    path = request.url.path or ""
+    if any(path.startswith(prefix) for prefix in _SENSITIVE_NO_STORE_PREFIXES):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+        response.headers["Pragma"] = "no-cache"
+
     return response
 
-# Custom validation error handler matching {"detail": "..."} contract
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     errors = exc.errors()
@@ -89,8 +149,18 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     field_name = loc[-1] if loc else "input"
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content={"detail": f"{field_name}: {msg}"}
+        content={"detail": f"{field_name}: {msg}"},
     )
+
+
+@app.exception_handler(Exception)
+async def generic_exception_handler(request: Request, exc: Exception):
+    logger.error("Unhandled internal error on %s %s: %s", request.method, request.url.path, type(exc).__name__)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Internal server error"},
+    )
+
 
 # Include all route modules
 app.include_router(auth.router)
@@ -112,6 +182,7 @@ app.include_router(checkin.router)
 
 if __name__ == "__main__":
     import uvicorn
+
     port = int(os.getenv("PORT", 8000))
-    reload = os.getenv("ENV", "development").lower() == "development"
+    reload = not app_config.is_production()
     uvicorn.run("backend.main:app", host="0.0.0.0", port=port, reload=reload)

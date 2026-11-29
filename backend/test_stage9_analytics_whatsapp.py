@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from backend.main import app
 from backend.db import SessionLocal, Base, engine
 from backend.models import Department, Doctor, Patient, Token, NotificationLog, HardwareDevice
+from backend.rate_limit import rate_limiter
+from backend.routers.webhook import clear_webhook_replay_cache
 from backend.services.notification import notification_service, NotificationService
 from backend.services.analytics_service import analytics_service
 from backend.services.hardware_gateway import hardware_gateway
@@ -59,12 +61,19 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
             cls.db.commit()
             cls.db.refresh(cls.patient)
 
+        # Authenticate admin for secured analytics, notifications, and hardware endpoints
+        r_admin = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"})
+        assert r_admin.status_code == 200, f"Admin login failed: {r_admin.text}"
+        cls.admin_headers = {"Authorization": f"Bearer {r_admin.json()['access_token']}"}
+
     @classmethod
     def tearDownClass(cls):
         cls.db.close()
 
     def setUp(self):
         self.db.rollback()
+        rate_limiter.clear()
+        clear_webhook_replay_cache()
 
     def tearDown(self):
         self.db.rollback()
@@ -263,7 +272,11 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
             del os.environ["WHATSAPP_APP_SECRET"]
 
     def test_08_webhook_inbound_stop_opt_out(self):
-        """Tests inbound WhatsApp 'STOP' message automatically updates patient opt-out status."""
+        """Tests signed inbound WhatsApp 'STOP' message automatically updates patient opt-out status."""
+        secret = "test_meta_app_secret_stage9_stop"
+        old_secret = os.environ.get("WHATSAPP_APP_SECRET")
+        os.environ["WHATSAPP_APP_SECRET"] = secret
+
         test_user_phone = "919822055555"
         payload = {
             "object": "whatsapp_business_account",
@@ -288,9 +301,21 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
                 }
             ]
         }
-        res = client.post("/api/webhook/whatsapp", json=payload)
-        self.assertEqual(res.status_code, 200)
-        self.assertTrue(notification_service.is_patient_opted_out(self.db, "9822055555"))
+        body_bytes = json.dumps(payload).encode("utf-8")
+        valid_sig = "sha256=" + hmac.new(secret.encode("utf-8"), body_bytes, hashlib.sha256).hexdigest()
+        try:
+            res = client.post(
+                "/api/webhook/whatsapp",
+                content=body_bytes,
+                headers={"Content-Type": "application/json", "X-Hub-Signature-256": valid_sig},
+            )
+            self.assertEqual(res.status_code, 200)
+            self.assertTrue(notification_service.is_patient_opted_out(self.db, "9822055555"))
+        finally:
+            if old_secret is not None:
+                os.environ["WHATSAPP_APP_SECRET"] = old_secret
+            else:
+                os.environ.pop("WHATSAPP_APP_SECRET", None)
 
     # =========================================================================
     # 3. ADVANCED DEPARTMENT ANALYTICS & HEATMAP TESTS
@@ -298,7 +323,7 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
 
     def test_09_department_bottleneck_heatmap_endpoint(self):
         """Tests GET /api/analytics/department-heatmap returns hourly congestion matrix."""
-        res = client.get("/api/analytics/department-heatmap?range=today")
+        res = client.get("/api/analytics/department-heatmap?range=today", headers=self.admin_headers)
         self.assertEqual(res.status_code, 200)
         data = res.json()
         self.assertIn("heatmap", data)
@@ -315,7 +340,7 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
 
     def test_10_consultation_velocity_endpoint(self):
         """Tests GET /api/analytics/consultation-velocity returns completions/hour and workload metrics."""
-        res = client.get("/api/analytics/consultation-velocity?range=today")
+        res = client.get("/api/analytics/consultation-velocity?range=today", headers=self.admin_headers)
         self.assertEqual(res.status_code, 200)
         data = res.json()
         self.assertIn("overall_velocity_per_hour", data)
@@ -327,7 +352,7 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
 
     def test_11_notification_status_endpoint(self):
         """Tests GET /api/notifications/status returns delivery funnel stats."""
-        res = client.get("/api/notifications/status")
+        res = client.get("/api/notifications/status", headers=self.admin_headers)
         self.assertEqual(res.status_code, 200)
         data = res.json()
         self.assertIn("is_live_mode", data)
@@ -341,13 +366,13 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
     # =========================================================================
 
     def test_12_hardware_simulate_call_and_poll(self):
-        """Tests simulating a hardware display call and polling from microcontroller."""
+        """Tests simulating a hardware display call and polling from authenticated display/staff."""
         payload = {
             "token_number": "C-099",
             "cabin_id": "103",
             "event_type": "CALL_NEXT"
         }
-        res = client.post("/api/hardware/simulate-call", json=payload)
+        res = client.post("/api/hardware/simulate-call", json=payload, headers=self.admin_headers)
         self.assertEqual(res.status_code, 200)
         evt = res.json().get("event", {})
         self.assertEqual(evt.get("token_number"), "C-099")
@@ -358,15 +383,14 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
         self.assertNotIn("patient_name", evt)
         self.assertNotIn("diagnosis", evt)
 
-        # Microcontroller polls events
-        poll_res = client.get("/api/hardware/display/events?cabin_id=103")
+        # Authenticated device / staff polls events
+        poll_res = client.get("/api/hardware/display/events?cabin_id=103", headers=self.admin_headers)
         self.assertEqual(poll_res.status_code, 200)
         poll_data = poll_res.json()
         self.assertGreaterEqual(poll_data.get("count", 0), 1)
 
     def test_13_hardware_event_acknowledgement(self):
-        """Tests microcontroller ACK clears event from pending buffer."""
-        # Queue event
+        """Tests authenticated microcontroller ACK clears event from pending buffer."""
         evt = hardware_gateway.dispatch_display_event(
             event_type="CALL_NEXT",
             token_number="C-088",
@@ -374,13 +398,16 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
         )
         event_id = evt["event_id"]
 
-        # Microcontroller ACKs event
-        ack_res = client.post("/api/hardware/display/ack", json={"event_id": event_id, "device_id": "DISP-CABIN-104"})
+        ack_res = client.post(
+            "/api/hardware/display/ack",
+            json={"event_id": event_id, "device_id": "DISP-CABIN-104"},
+            headers=self.admin_headers,
+        )
         self.assertEqual(ack_res.status_code, 200)
         self.assertTrue(ack_res.json().get("acknowledged"))
 
     def test_14_hardware_device_heartbeat_and_registry(self):
-        """Tests microcontroller heartbeat registration and device status listing."""
+        """Tests authenticated microcontroller heartbeat registration and device status listing."""
         hb_payload = {
             "device_id": "DISP-CABIN-101",
             "cabin_id": "101",
@@ -388,11 +415,11 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
             "rssi": -62,
             "firmware_version": "v1.1.0"
         }
-        hb_res = client.post("/api/hardware/display/heartbeat", json=hb_payload)
+        hb_res = client.post("/api/hardware/display/heartbeat", json=hb_payload, headers=self.admin_headers)
         self.assertEqual(hb_res.status_code, 200)
 
         # Query registered devices
-        list_res = client.get("/api/hardware/devices")
+        list_res = client.get("/api/hardware/devices", headers=self.admin_headers)
         self.assertEqual(list_res.status_code, 200)
         devices = list_res.json().get("devices", [])
         self.assertGreater(len(devices), 0)

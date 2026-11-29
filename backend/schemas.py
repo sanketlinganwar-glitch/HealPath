@@ -1,5 +1,5 @@
 from typing import Optional, List, Dict, Any, Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # --- Patient Schemas ---
 class PatientBase(BaseModel):
@@ -22,6 +22,16 @@ class PatientResponse(PatientBase):
     blood_group: Optional[str] = None
     allergies: Optional[str] = None
     medical_history: Optional[str] = None
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str) -> str:
+        if v and v.startswith("*") and len(v) >= 6:
+            return v
+        clean = "".join(filter(str.isdigit, v))
+        if len(clean) < 10 or len(clean) > 15:
+            raise ValueError("Phone number must contain between 10 and 15 digits")
+        return clean[-10:] if len(clean) == 10 or (len(clean) > 10 and clean.startswith("91")) else clean
 
     class Config:
         from_attributes = True
@@ -504,9 +514,26 @@ class AdminAnalyticsResponse(BaseModel):
     hourly_trends: List[HourlyStat]
 
 # --- Health Wallet & Patient Schemas ---
-class PatientLoginRequest(BaseModel):
+class PatientOTPRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     phone: str = Field(..., min_length=10, max_length=15)
-    pin: Optional[str] = "1234"
+
+
+class PatientOTPVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phone: str = Field(..., min_length=10, max_length=15)
+    otp: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
+    name: Optional[str] = Field(default=None, min_length=2, max_length=100)
+
+
+class PatientLoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phone: str = Field(..., min_length=10, max_length=15)
+    otp: Optional[str] = Field(default=None, min_length=6, max_length=6, pattern=r"^\d{6}$")
+    pin: Optional[str] = Field(default=None, max_length=10)
 
 class PatientLoginResponse(BaseModel):
     access_token: str
@@ -518,10 +545,11 @@ class PatientLoginResponse(BaseModel):
     uhid: str
 
 class PatientProfileUpdateRequest(BaseModel):
-    name: Optional[str] = None
-    blood_group: Optional[str] = None
-    allergies: Optional[str] = None
-    medical_history: Optional[str] = None
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    blood_group: Optional[Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]] = None
+    allergies: Optional[str] = Field(default=None, max_length=500)
 
 class PrescriptionVerificationResponse(BaseModel):
     valid: bool

@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from backend.main import app
+from backend.rate_limit import rate_limiter
+from backend.services.otp_service import clear_dev_otps, get_dev_otp_for_testing
 
 client = TestClient(app)
 
@@ -14,9 +16,14 @@ def run_qr_checkin_tests():
     print("=" * 60)
     print("RUNNING QR SELF CHECK-IN END-TO-END VERIFICATION")
     print("=" * 60)
+    rate_limiter.clear()
+    clear_dev_otps()
 
-    # 1. Reset demo DB
-    r = client.post("/api/demo/reset")
+    # 1. Authenticate admin and reset demo DB
+    r_boot_admin = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"})
+    assert r_boot_admin.status_code == 200, f"Admin login failed: {r_boot_admin.text}"
+    admin_headers = {"Authorization": f"Bearer {r_boot_admin.json()['access_token']}"}
+    r = client.post("/api/demo/reset", headers=admin_headers)
     assert r.status_code == 200, f"Reset failed: {r.text}"
 
     # 2. Pick tomorrow slot to guarantee availability
@@ -107,9 +114,13 @@ def run_qr_checkin_tests():
         },
     )
     assert r_book2.status_code == 201
-    # Ensure patient UHID exists via patient login
-    r_plog = client.post("/api/patient/auth/login", json={"phone": "9812349999"})
-    assert r_plog.status_code == 200
+    # Ensure patient UHID exists via OTP-authenticated patient login
+    r_otp_req = client.post("/api/patient/auth/otp/request", json={"phone": "9812349999"})
+    assert r_otp_req.status_code == 200, f"OTP request failed: {r_otp_req.text}"
+    otp_code = get_dev_otp_for_testing("9812349999")
+    assert otp_code is not None
+    r_plog = client.post("/api/patient/auth/otp/verify", json={"phone": "9812349999", "otp": otp_code})
+    assert r_plog.status_code == 200, f"OTP verify failed: {r_plog.text}"
     uhid = r_plog.json()["uhid"]
 
     uhid_url = f"https://sanketlinganwar-glitch.github.io/HealPath/#/checkin?uhid={uhid}"
@@ -135,7 +146,19 @@ def run_qr_checkin_tests():
     assert r_book3.status_code == 201
     appt3_id = r_book3.json()["id"]
     appt3_code = r_book3.json()["appointment_code"]
-    r_cancel = client.post(f"/api/appointments/{appt3_id}/cancel", json={"reason": "Unable to travel"})
+
+    r_otp3 = client.post("/api/patient/auth/otp/request", json={"phone": "9812340000"})
+    assert r_otp3.status_code == 200
+    otp3_code = get_dev_otp_for_testing("9812340000")
+    r_plog3 = client.post("/api/patient/auth/otp/verify", json={"phone": "9812340000", "otp": otp3_code})
+    assert r_plog3.status_code == 200
+    patient3_headers = {"Authorization": f"Bearer {r_plog3.json()['access_token']}"}
+
+    r_cancel = client.post(
+        f"/api/appointments/{appt3_id}/cancel",
+        json={"reason": "Unable to travel"},
+        headers=patient3_headers,
+    )
     assert r_cancel.status_code == 200
     r_canc_scan = client.post("/api/checkin/verify", json={"code": appt3_code})
     assert r_canc_scan.status_code == 410
@@ -147,7 +170,7 @@ def run_qr_checkin_tests():
     print("  [OK] Unknown code rejected cleanly with 404 Not Found")
 
     # Restore seeded demo DB cleanly at end
-    client.post("/api/demo/reset")
+    client.post("/api/demo/reset", headers=admin_headers)
     print("\n[SUCCESS] All QR check-in tests passed!")
 
 

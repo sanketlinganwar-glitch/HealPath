@@ -3,130 +3,300 @@ import hmac
 import hashlib
 import json
 import logging
+import threading
+import time
 from typing import Optional
-from fastapi import APIRouter, Request, Response, HTTPException, status, Depends, Query
+from fastapi import APIRouter, Request, HTTPException, status, Depends, Query
 from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+import backend.config as app_config
+from backend.auth import get_current_actor, require_staff, log_security_audit
 from backend.db import get_db
+from backend.models import Patient, User
+from backend.rate_limit import rate_limit, get_client_ip
 from backend.services.notification import notification_service
+from backend.services.otp_service import OTPError, mask_phone, normalize_phone
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("healpath.webhook")
 
 router = APIRouter(prefix="/api/webhook", tags=["Webhook"])
 notifications_router = APIRouter(prefix="/api/notifications", tags=["Notifications"])
 
-WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_WEBHOOK_VERIFY_TOKEN", "healpath_wa_verify_secret_2026")
-WHATSAPP_APP_SECRET = os.getenv("WHATSAPP_APP_SECRET")
+WEBHOOK_MAX_BODY_BYTES = min(app_config.MAX_REQUEST_BODY_BYTES, 256 * 1024)
+WEBHOOK_REPLAY_WINDOW_SECONDS = 300
+
+_replay_lock = threading.Lock()
+_seen_webhook_digests: dict[str, float] = {}
 
 
-@router.get("/whatsapp")
+def _check_and_record_replay(digest: str) -> bool:
+    """Return True if digest was already seen inside the replay protection window."""
+    now = time.time()
+    cutoff = now - WEBHOOK_REPLAY_WINDOW_SECONDS
+    with _replay_lock:
+        stale = [k for k, ts in _seen_webhook_digests.items() if ts < cutoff]
+        for k in stale:
+            del _seen_webhook_digests[k]
+        if digest in _seen_webhook_digests:
+            return True
+        _seen_webhook_digests[digest] = now
+        return False
+
+
+def clear_webhook_replay_cache() -> None:
+    with _replay_lock:
+        _seen_webhook_digests.clear()
+
+
+@router.get("/whatsapp", dependencies=[Depends(rate_limit(scope="wa_webhook_get", max_requests=30, window_seconds=60))])
 def verify_whatsapp_webhook(
     hub_mode: Optional[str] = Query(None, alias="hub.mode"),
     hub_verify_token: Optional[str] = Query(None, alias="hub.verify_token"),
     hub_challenge: Optional[str] = Query(None, alias="hub.challenge"),
 ):
-    """
-    Meta WhatsApp Cloud API Webhook Verification Endpoint.
-    Responds to Meta's GET verification challenge handshake.
-    """
-    verify_token = os.getenv("WHATSAPP_WEBHOOK_VERIFY_TOKEN") or WHATSAPP_VERIFY_TOKEN
-    if hub_mode == "subscribe" and hub_verify_token == verify_token:
+    """Meta WhatsApp Cloud API Webhook Verification Endpoint with constant-time token check."""
+    verify_token = (os.getenv("WHATSAPP_WEBHOOK_VERIFY_TOKEN") or "").strip()
+    if not verify_token:
+        if app_config.is_production():
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="WhatsApp verify token is not configured for production.",
+            )
+        verify_token = "healpath_wa_verify_secret_2026"
+
+    if (
+        hub_mode == "subscribe"
+        and hub_verify_token
+        and hmac.compare_digest(hub_verify_token, verify_token)
+    ):
         logger.info("Meta WhatsApp Webhook subscription verified successfully.")
         return PlainTextResponse(content=hub_challenge or "", status_code=status.HTTP_200_OK)
 
-    logger.warning("Meta WhatsApp Webhook verification failed. Token mismatch.")
+    logger.warning("Meta WhatsApp Webhook verification failed.")
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail="Verification token mismatch"
+        detail="Verification token mismatch",
     )
 
 
-@router.post("/whatsapp")
+@router.post("/whatsapp", dependencies=[Depends(rate_limit(scope="wa_webhook_post", max_requests=60, window_seconds=60))])
 async def handle_whatsapp_webhook_event(
     request: Request,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
-    Receives real-time delivery receipts and incoming messages from Meta WhatsApp.
-    Validates X-Hub-Signature-256 HMAC-SHA256 signature when WHATSAPP_APP_SECRET is set.
+    Receives delivery receipts and incoming messages from Meta WhatsApp.
+    Enforces strict payload size limit, mandatory X-Hub-Signature-256 HMAC validation,
+    timestamp freshness checks, and replay prevention.
     """
+    app_secret = (os.getenv("WHATSAPP_APP_SECRET") or "").strip()
+    if not app_secret:
+        logger.error("Rejected WhatsApp webhook event: WHATSAPP_APP_SECRET is not configured.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Webhook signature verification secret is not configured.",
+        )
+
     body_bytes = await request.body()
+    if len(body_bytes) > WEBHOOK_MAX_BODY_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Webhook payload exceeds maximum permitted size.",
+        )
+
     signature_header = request.headers.get("X-Hub-Signature-256")
-    app_secret = os.getenv("WHATSAPP_APP_SECRET") or WHATSAPP_APP_SECRET
+    if not signature_header or not signature_header.startswith("sha256="):
+        logger.warning("Missing or malformed X-Hub-Signature-256 header on webhook.")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or malformed X-Hub-Signature-256 header",
+        )
 
-    # Cryptographic signature validation if app secret is configured
-    if app_secret:
-        if not signature_header or not signature_header.startswith("sha256="):
-            logger.warning("Missing or malformed X-Hub-Signature-256 header.")
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Missing X-Hub-Signature-256 header"
-            )
+    received_sig = signature_header.split("sha256=", 1)[1].strip()
+    expected_sig = hmac.new(
+        app_secret.encode("utf-8"),
+        msg=body_bytes,
+        digestmod=hashlib.sha256,
+    ).hexdigest()
 
-        received_sig = signature_header.split("sha256=")[1]
-        expected_sig = hmac.new(
-            app_secret.encode("utf-8"),
-            msg=body_bytes,
-            digestmod=hashlib.sha256
-        ).hexdigest()
+    if not hmac.compare_digest(received_sig, expected_sig):
+        logger.warning("X-Hub-Signature-256 HMAC verification failed.")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid webhook signature",
+        )
 
-        if not hmac.compare_digest(received_sig, expected_sig):
-            logger.warning("X-Hub-Signature-256 HMAC verification failed.")
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid webhook signature"
-            )
+    ts_header = request.headers.get("X-Webhook-Timestamp")
+    if ts_header is not None:
+        try:
+            ts_val = float(ts_header.strip())
+        except ValueError:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid X-Webhook-Timestamp header")
+        if abs(time.time() - ts_val) > WEBHOOK_REPLAY_WINDOW_SECONDS:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Webhook timestamp outside acceptable window")
+
+    replay_digest = hashlib.sha256(f"{received_sig}:{ts_header or ''}:".encode("utf-8") + body_bytes).hexdigest()
+    if _check_and_record_replay(replay_digest):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Duplicate replayed webhook event rejected.",
+        )
 
     try:
         payload = json.loads(body_bytes.decode("utf-8")) if body_bytes else {}
-    except Exception as e:
-        logger.error(f"Malformed JSON in webhook body: {e}")
+    except Exception:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid JSON payload")
 
     result = notification_service.handle_webhook_payload(db, payload)
+    log_security_audit(
+        db,
+        actor_type="webhook",
+        actor_id=None,
+        action="whatsapp_webhook_event",
+        resource_type="webhook",
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
     return {"status": "EVENT_RECEIVED", "processed": result}
 
 
-# =============================================================================
-# Omnichannel Notification Management & Opt-Out Preferences
-# =============================================================================
-
 class PhoneRequest(BaseModel):
-    phone: str
-    reason: Optional[str] = "User requested opt-out"
+    phone: Optional[str] = Field(default=None, max_length=20)
+    reason: Optional[str] = Field(default="User requested opt-out", max_length=200)
 
 
 @notifications_router.get("/status")
-def get_notifications_status(db: Session = Depends(get_db)):
-    """Returns live mode status, notification counters, and recent dispatch logs."""
+def get_notifications_status(
+    current_user: User = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    """Staff-only endpoint returning live notification dispatch stats and logs."""
     return notification_service.get_notification_stats(db)
 
 
 @notifications_router.post("/opt-out")
-def opt_out_patient(req: PhoneRequest, db: Session = Depends(get_db)):
-    """Registers patient opt-out under DPDP Act requirements."""
-    notification_service.opt_out_patient(db, req.phone, req.reason)
-    return {"status": "success", "message": f"Phone {req.phone} opted out successfully."}
+def opt_out_patient(
+    req: PhoneRequest,
+    request: Request,
+    actor: dict = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+):
+    """Registers patient notification opt-out under DPDP Act (authenticated patient self or authorized staff)."""
+    if actor["type"] == "patient":
+        patient: Patient = actor["patient"]
+        target_phone = patient.phone
+        if req.phone and req.phone.strip():
+            try:
+                requested_clean = normalize_phone(req.phone)
+            except OTPError as exc:
+                raise HTTPException(status_code=exc.status_code, detail=exc.message)
+            if requested_clean != patient.phone:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access forbidden: patients may only modify their own notification preferences.",
+                )
+        actor_id = patient.id
+    else:
+        if not req.phone or not req.phone.strip():
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="phone is required for staff actions")
+        try:
+            target_phone = normalize_phone(req.phone)
+        except OTPError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message)
+        actor_id = actor["user"].id
+
+    notification_service.opt_out_patient(db, target_phone, req.reason or "User requested opt-out")
+    log_security_audit(
+        db,
+        actor_type=actor["role"],
+        actor_id=actor_id,
+        action="notification_opt_out",
+        resource_type="notification_consent",
+        resource_id=mask_phone(target_phone),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    return {"status": "success", "message": "Notification opt-out updated."}
 
 
 @notifications_router.post("/opt-in")
-def opt_in_patient(req: PhoneRequest, db: Session = Depends(get_db)):
-    """Restores patient notification consent."""
-    notification_service.opt_in_patient(db, req.phone)
-    return {"status": "success", "message": f"Phone {req.phone} consent restored."}
+def opt_in_patient(
+    req: PhoneRequest,
+    request: Request,
+    actor: dict = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+):
+    """Restores patient notification consent (authenticated patient self or authorized staff)."""
+    if actor["type"] == "patient":
+        patient: Patient = actor["patient"]
+        target_phone = patient.phone
+        if req.phone and req.phone.strip():
+            try:
+                requested_clean = normalize_phone(req.phone)
+            except OTPError as exc:
+                raise HTTPException(status_code=exc.status_code, detail=exc.message)
+            if requested_clean != patient.phone:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access forbidden: patients may only modify their own notification preferences.",
+                )
+        actor_id = patient.id
+    else:
+        if not req.phone or not req.phone.strip():
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="phone is required for staff actions")
+        try:
+            target_phone = normalize_phone(req.phone)
+        except OTPError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message)
+        actor_id = actor["user"].id
+
+    notification_service.opt_in_patient(db, target_phone)
+    log_security_audit(
+        db,
+        actor_type=actor["role"],
+        actor_id=actor_id,
+        action="notification_opt_in",
+        resource_type="notification_consent",
+        resource_id=mask_phone(target_phone),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    return {"status": "success", "message": "Notification consent restored."}
 
 
 @notifications_router.post("/{id}/retry")
-def retry_failed_notification(id: int, db: Session = Depends(get_db)):
-    """Retries dispatching a failed notification."""
+def retry_failed_notification(
+    id: int,
+    request: Request,
+    current_user: User = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    """Retries dispatching a failed notification (admin or receptionist only)."""
+    if current_user.role not in ["admin", "receptionist"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: admin or receptionist privileges required to retry notifications.",
+        )
+
     retried = notification_service.retry_notification(db, id)
     if not retried:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification log not found")
+
+    log_security_audit(
+        db,
+        actor_type=current_user.role,
+        actor_id=current_user.id,
+        action="retry_notification",
+        resource_type="notification",
+        resource_id=str(retried.id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
     return {
         "status": "success",
         "notification_id": retried.id,
         "delivery_status": retried.delivery_status,
-        "mode": retried.status
+        "mode": retried.status,
     }
