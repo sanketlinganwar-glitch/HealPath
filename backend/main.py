@@ -12,7 +12,7 @@ load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 from backend.db import engine, Base, SessionLocal, migrate_db
 from backend.seed import seed_database
-from backend.routers import auth, public, tokens, staff, ai, demo, appointments, prescriptions, feedback, queue, patient, webhook, analytics, hardware
+from backend.routers import auth, public, tokens, staff, ai, demo, appointments, prescriptions, feedback, queue, patient, webhook, analytics, hardware, checkin
 
 def validate_security_config():
     import logging
@@ -108,6 +108,7 @@ app.include_router(webhook.router)
 app.include_router(webhook.notifications_router)
 app.include_router(analytics.router)
 app.include_router(hardware.router)
+app.include_router(checkin.router)
 
 if __name__ == "__main__":
     import uvicorn

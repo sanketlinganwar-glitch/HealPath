@@ -22,6 +22,7 @@ import { AppointmentBookingPage } from './pages/AppointmentBookingPage';
 import { VoiceAssistantPage } from './pages/VoiceAssistantPage';
 import { PatientDashboard } from './pages/PatientDashboard';
 import { PrescriptionVerificationPage } from './pages/PrescriptionVerificationPage';
+import { QRCheckInPage } from './pages/QRCheckInPage';
 
 // Protected Route by Role
 function ProtectedRoute({ children, allowedRoles }) {
@@ -63,6 +64,7 @@ function AppLayout() {
           <Route path="/patient/dashboard" element={<PatientDashboard />} />
           <Route path="/verify-rx/:token" element={<PrescriptionVerificationPage />} />
           <Route path="/book-appointment" element={<AppointmentBookingPage />} />
+          <Route path="/checkin" element={<QRCheckInPage />} />
           <Route path="/patient/track/:id" element={<PatientTrackPage />} />
           <Route path="/patient/lookup" element={<PatientLookupPage />} />
           <Route path="/display" element={<DisplayBoard />} />

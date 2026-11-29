@@ -362,8 +362,8 @@ export function LandingPage() {
           </Link>
 
           {/* Card 4: QR Check-In */}
-          <a
-            href="/checkin.html"
+          <Link
+            to="/checkin"
             className="bg-white p-5 rounded-2xl border border-slate-200 shadow-lg hover:shadow-xl hover:border-teal-500 transition-all group flex flex-col justify-between"
           >
             <div>
@@ -381,7 +381,7 @@ export function LandingPage() {
               <span>Camera Scan</span>
               <ChevronRight className="w-4 h-4 ml-1" />
             </div>
-          </a>
+          </Link>
 
           {/* Card 5: AI Health Assistant */}
           <Link

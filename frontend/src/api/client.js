@@ -165,6 +165,7 @@ export const getAppointmentDetails = (id) => api.get(`/api/appointments/${id}`).
 export const rescheduleAppointment = (id, newSlotTime, reason) => api.post(`/api/appointments/${id}/reschedule`, { new_slot_time: newSlotTime, reason }).then(r => r.data);
 export const cancelAppointment = (id, reason) => api.post(`/api/appointments/${id}/cancel`, { reason }).then(r => r.data);
 export const checkInAppointment = (id) => api.post(`/api/appointments/${id}/check-in`).then(r => r.data);
+export const verifyQrCheckIn = (payload) => api.post('/api/checkin/verify', payload, { skipToast: true }).then(r => r.data);
 
 // --- Feature 4: Emergency Patient Priority APIs ---
 export const flagEmergency = (tokenId, reason) => api.post(`/api/tokens/${tokenId}/emergency-flag`, { reason }).then(r => r.data);

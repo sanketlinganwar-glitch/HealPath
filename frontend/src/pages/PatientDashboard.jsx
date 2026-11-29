@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import QRCode from 'qrcode';
 import {
   HeartPulse,
   FileText,
@@ -34,6 +35,8 @@ import {
   updatePatientProfile,
   getPrescriptionPdfUrl
 } from '../api/client';
+import { QRCodeCard } from '../components/QRCodeCard';
+import { buildAppHashUrl } from '../utils/assets';
 
 export function PatientDashboard() {
   const { user, logout } = useAuth();
@@ -46,6 +49,8 @@ export function PatientDashboard() {
   const [errorMsg, setErrorMsg] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRx, setSelectedRx] = useState(null);
+  const [expandedQrApptId, setExpandedQrApptId] = useState(null);
+  const idQrCanvasRef = useRef(null);
 
   // Edit Profile Modal State
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -60,6 +65,25 @@ export function PatientDashboard() {
   useEffect(() => {
     fetchWallet();
   }, [patientPhone]);
+
+  useEffect(() => {
+    if (activeTab === 'card' && idQrCanvasRef.current && walletData?.patient) {
+      const p = walletData.patient;
+      const qrVal = buildAppHashUrl(`/checkin?uhid=${encodeURIComponent(p.uhid || p.phone)}`);
+      QRCode.toCanvas(
+        idQrCanvasRef.current,
+        qrVal,
+        {
+          width: 72,
+          margin: 1,
+          color: { dark: '#0f172a', light: '#ffffff' }
+        },
+        (err) => {
+          if (err) console.error('ID QR error:', err);
+        }
+      );
+    }
+  }, [activeTab, walletData]);
 
   const fetchWallet = async () => {
     setLoading(true);
@@ -412,8 +436,8 @@ export function PatientDashboard() {
               </div>
             </Link>
 
-            <a
-              href="/checkin.html"
+            <Link
+              to="/checkin"
               className="p-5 bg-gradient-to-br from-purple-50 to-white rounded-2xl border border-purple-200/90 hover:shadow-md transition flex items-center space-x-3.5 group touch-target"
             >
               <div className="w-12 h-12 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -423,7 +447,7 @@ export function PatientDashboard() {
                 <h4 className="text-sm font-bold text-slate-900">QR Check-In</h4>
                 <p className="text-xs text-slate-500 mt-0.5">Camera arrival confirmation</p>
               </div>
-            </a>
+            </Link>
 
             <Link
               to="/voice"
@@ -650,6 +674,42 @@ export function PatientDashboard() {
                       Slot: {new Date(appt.slot_time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
                     </p>
                   </div>
+
+                  {appt.status === 'booked' && (
+                    <div className="pt-2 border-t border-slate-100 space-y-3">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          to={`/checkin?code=${encodeURIComponent(appt.appointment_code)}`}
+                          className="flex-1 py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center justify-center space-x-1.5 transition"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                          <span>Self Check-In</span>
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedQrApptId(expandedQrApptId === appt.id ? null : appt.id)}
+                          className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
+                        >
+                          {expandedQrApptId === appt.id ? 'Hide QR' : 'QR Pass'}
+                        </button>
+                      </div>
+
+                      {expandedQrApptId === appt.id && (
+                        <div className="pt-2">
+                          <QRCodeCard
+                            value={buildAppHashUrl(`/checkin?code=${encodeURIComponent(appt.appointment_code)}`)}
+                            appointmentCode={appt.appointment_code}
+                            tokenNumber={appt.appointment_code}
+                            patientName={patient.name}
+                            departmentName={appt.department_name}
+                            doctorName={appt.doctor_name}
+                            room={appt.room}
+                            isAppointment={true}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -698,10 +758,19 @@ export function PatientDashboard() {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-white/10 flex items-center justify-between">
-              <span className="text-[10px] text-slate-400">Present at reception desk for zero-touch token issuance</span>
-              <div className="w-12 h-12 bg-white rounded-lg p-1 flex items-center justify-center">
-                <QrCode className="w-10 h-10 text-slate-900" />
+            <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-3">
+              <div className="space-y-1.5">
+                <span className="text-[10px] text-slate-400 block">Present QR pass at entrance kiosk for zero-touch check-in</span>
+                <Link
+                  to={`/checkin?uhid=${encodeURIComponent(patient.uhid || patient.phone)}`}
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/30 text-teal-200 text-[11px] font-bold transition"
+                >
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>Open Self Check-In</span>
+                </Link>
+              </div>
+              <div className="bg-white rounded-xl p-1.5 flex items-center justify-center shrink-0 shadow-md">
+                <canvas ref={idQrCanvasRef} className="rounded-lg" />
               </div>
             </div>
           </div>

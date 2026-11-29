@@ -323,22 +323,17 @@ def cancel_appointment(
 
     return format_appointment_response(appt)
 
-@router.post("/{id}/check-in", response_model=TokenResponse)
-def check_in_appointment(
-    id: int,
-    current_user: User = Depends(require_staff),
-    db: Session = Depends(get_db)
-):
+def convert_appointment_to_token(db: Session, appt: Appointment, notify_checkin: bool = False) -> Token:
     """
-    Staff action: Mark scheduled appointment as arrived and seamlessly convert it
-    into an active waiting Token in the hospital queue!
+    Convert a 'booked' appointment into an active waiting Token in the queue.
+    Idempotent guard: if an active token already links to this appointment, return it.
     """
-    appt = db.query(Appointment).filter(Appointment.id == id).first()
-    if not appt:
-        raise HTTPException(status_code=404, detail="Appointment not found")
-
-    if appt.status != "booked":
-        raise HTTPException(status_code=409, detail=f"Cannot check in appointment with status '{appt.status}'")
+    existing_token = db.query(Token).filter(Token.appointment_id == appt.id).order_by(Token.created_at.desc()).first()
+    if existing_token:
+        if appt.status == "booked":
+            appt.status = "checked_in"
+            db.commit()
+        return existing_token
 
     today = date.today()
     seq = get_next_token_sequence(db, appt.department_id, today)
@@ -365,7 +360,6 @@ def check_in_appointment(
     db.add(token)
     db.flush()
 
-    # Mark appointment checked-in
     appt.status = "checked_in"
 
     db.add(Message(
@@ -381,10 +375,34 @@ def check_in_appointment(
 
     try:
         if appt.patient:
-            notification_service.notify_token_generated(db, token, appt.patient)
+            if notify_checkin:
+                notification_service.notify_checkin_confirmed(db, token, appt.patient)
+            else:
+                notification_service.notify_token_generated(db, token, appt.patient)
     except Exception:
         pass
 
+    return token
+
+
+@router.post("/{id}/check-in", response_model=TokenResponse)
+def check_in_appointment(
+    id: int,
+    current_user: User = Depends(require_staff),
+    db: Session = Depends(get_db)
+):
+    """
+    Staff action: Mark scheduled appointment as arrived and seamlessly convert it
+    into an active waiting Token in the hospital queue!
+    """
+    appt = db.query(Appointment).filter(Appointment.id == id).first()
+    if not appt:
+        raise HTTPException(status_code=404, detail="Appointment not found")
+
+    if appt.status != "booked":
+        raise HTTPException(status_code=409, detail=f"Cannot check in appointment with status '{appt.status}'")
+
+    token = convert_appointment_to_token(db, appt, notify_checkin=False)
     return serialize_token(token, db)
 
 

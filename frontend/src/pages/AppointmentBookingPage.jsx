@@ -18,7 +18,8 @@ import {
   Sparkles,
   MapPin,
   HeartPulse,
-  Info
+  Info,
+  QrCode
 } from 'lucide-react';
 import {
   getDepartments,
@@ -30,7 +31,7 @@ import {
 import { FALLBACK_DEPARTMENTS, FALLBACK_DOCTORS } from '../data/staticHospitalData';
 import { useLanguage } from '../context/LanguageContext';
 import { QRCodeCard } from '../components/QRCodeCard';
-import { resolveAssetUrl } from '../utils/assets';
+import { resolveAssetUrl, buildAppHashUrl } from '../utils/assets';
 
 // Helper to extract initials for placeholder
 function getDoctorInitials(name) {
@@ -247,7 +248,7 @@ export function AppointmentBookingPage() {
 
         {/* Verifiable QR Card */}
         <QRCodeCard
-          value={`${window.location.origin}/#/patient/track/${bookedAppt.id}?type=appointment`}
+          value={buildAppHashUrl(`/checkin?code=${encodeURIComponent(bookedAppt.appointment_code)}`)}
           appointmentCode={bookedAppt.appointment_code}
           tokenNumber={bookedAppt.appointment_code}
           patientName={bookedAppt.patient.name}
@@ -272,6 +273,14 @@ export function AppointmentBookingPage() {
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <Link
+            to={`/checkin?code=${encodeURIComponent(bookedAppt.appointment_code)}`}
+            className="px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs sm:text-sm transition shadow-md shadow-purple-600/30 flex items-center space-x-2 touch-target"
+          >
+            <QrCode className="w-4 h-4" />
+            <span>Self QR Check-In</span>
+          </Link>
+
           <button
             onClick={() => {
               setBookedAppt(null);

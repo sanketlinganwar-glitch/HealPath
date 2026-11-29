@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Users,
   PlusCircle,
@@ -16,7 +17,8 @@ import {
   X,
   Stethoscope,
   Phone,
-  Filter
+  Filter,
+  QrCode
 } from 'lucide-react';
 import {
   getDepartments,
@@ -270,6 +272,15 @@ export function ReceptionDashboard() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            to="/checkin"
+            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold text-xs rounded-xl border border-purple-200 transition"
+            title="Open QR Self Check-In Scanner Kiosk"
+          >
+            <QrCode className="w-3.5 h-3.5 text-purple-600" />
+            <span>QR Kiosk</span>
+          </Link>
+
           <button
             type="button"
             onClick={handleOpenReassignModal}

@@ -18,7 +18,8 @@ import {
   Menu,
   X,
   Clock,
-  ShieldAlert
+  ShieldAlert,
+  QrCode
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -207,6 +208,16 @@ export function Navbar() {
               <Monitor className="w-4 h-4 text-slate-500" />
               <span>{t('displayBoard') || 'Queue Board'}</span>
             </Link>
+
+            <Link
+              to="/checkin"
+              className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-colors flex items-center space-x-1.5 touch-target ${
+                isActive('/checkin') ? 'text-purple-700 bg-purple-50 font-bold' : 'text-slate-700 hover:text-purple-700 hover:bg-slate-50'
+              }`}
+            >
+              <QrCode className="w-4 h-4 text-purple-600" />
+              <span>QR Check-In</span>
+            </Link>
           </nav>
 
           {/* Right Action: Auth / User Menu */}
@@ -361,6 +372,17 @@ export function Navbar() {
             >
               <Monitor className="w-5 h-5 text-slate-500" />
               <span>{t('displayBoard') || 'Queue Board'}</span>
+            </Link>
+
+            <Link
+              to="/checkin"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
+                isActive('/checkin') ? 'bg-purple-50 text-purple-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <QrCode className="w-5 h-5 text-purple-600" />
+              <span>QR Self Check-In</span>
             </Link>
           </nav>
 

@@ -24,6 +24,7 @@ import { usePolling } from '../hooks/usePolling';
 import { useLanguage } from '../context/LanguageContext';
 import { ChatWidget } from '../components/ChatWidget';
 import { QRCodeCard } from '../components/QRCodeCard';
+import { buildAppHashUrl } from '../utils/assets';
 
 export function PatientTrackPage() {
   const { id } = useParams();
@@ -441,17 +442,16 @@ export function PatientTrackPage() {
         {showQR && (
           <div className="mt-5 flex justify-center pt-4 border-t border-slate-100">
             <QRCodeCard
-              title={`OPD Token Pass - ${tokenData.token_number}`}
-              subtitle={`${tokenData.department_name} • ${tokenData.patient?.name}`}
+              token={tokenData}
               tokenNumber={tokenData.token_number}
+              patientName={tokenData.patient?.name}
+              departmentName={tokenData.department_name}
+              doctorName={tokenData.doctor_name}
+              room={tokenData.room}
               secureHash={tokenData.secure_hash}
-              value={`${window.location.origin}/#/patient/track/${tokenData.id}`}
-              details={[
-                { label: 'Patient Name', value: tokenData.patient?.name },
-                { label: 'Department', value: tokenData.department_name },
-                { label: 'Room', value: tokenData.room || 'Assigned on call' },
-                { label: 'Priority', value: tokenData.priority?.toUpperCase() }
-              ]}
+              value={buildAppHashUrl(
+                `/checkin?secure=${encodeURIComponent(tokenData.secure_hash || tokenData.token_number)}`
+              )}
             />
           </div>
         )}
