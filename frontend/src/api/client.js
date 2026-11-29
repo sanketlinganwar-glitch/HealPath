@@ -53,8 +53,13 @@ api.interceptors.response.use(
     const status = error.response ? error.response.status : null;
     const detail = error.response?.data?.detail || error.message || 'An unexpected error occurred';
 
-    // Show toast for 4xx and 5xx errors (excluding silent lookup 404s)
-    if (status !== 404 || !error.config?.url?.includes('/lookup')) {
+    // Show toast for real user action errors, but suppress for background polling / fallback-backed public reads
+    const isSilentEndpoint =
+      error.config?.skipToast ||
+      (status === 404 && error.config?.url?.includes('/lookup')) ||
+      ['/api/departments', '/api/doctors', '/api/display', '/api/health'].some((p) => error.config?.url?.includes(p));
+
+    if (!isSilentEndpoint) {
       showToast(detail, status >= 500 ? 'error' : 'warning');
     }
 
@@ -87,11 +92,11 @@ export async function resilientFetch(fn, maxRetries = 2, delayMs = 1000) {
 }
 
 // --- Public Reference APIs (Resilient with SWR instant fallback) ---
-export const getHealth = () => api.get('/api/health').then(r => r.data).catch(() => ({ status: 'ok', fallback: true }));
+export const getHealth = () => api.get('/api/health', { skipToast: true }).then(r => r.data).catch(() => ({ status: 'ok', fallback: true }));
 
 export const getDepartments = async () => {
   try {
-    const res = await api.get('/api/departments');
+    const res = await api.get('/api/departments', { skipToast: true });
     if (Array.isArray(res.data) && res.data.length > 0) {
       localStorage.setItem('healpath_cached_departments', JSON.stringify(res.data));
       return res.data;
@@ -108,7 +113,7 @@ export const getDepartments = async () => {
 
 export const getDoctors = async (deptId) => {
   try {
-    const res = await api.get('/api/doctors', { params: { department_id: deptId } });
+    const res = await api.get('/api/doctors', { params: { department_id: deptId }, skipToast: true });
     if (Array.isArray(res.data) && res.data.length > 0) {
       if (!deptId) {
         localStorage.setItem('healpath_cached_doctors', JSON.stringify(res.data));
@@ -131,7 +136,7 @@ export const getDoctors = async (deptId) => {
 
 export const getDisplay = async (deptId) => {
   try {
-    const res = await api.get('/api/display', { params: { department_id: deptId } });
+    const res = await api.get('/api/display', { params: { department_id: deptId }, skipToast: true });
     if (res.data && res.data.departments) {
       return res.data;
     }
