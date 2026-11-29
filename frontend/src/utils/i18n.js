@@ -2,6 +2,8 @@ export const translations = {
   en: {
     hospitalName: "HealPath",
     tagline: "Smart Hospital Token & Queue Management",
+    home: "Home",
+    findDoctor: "Find My Doctor",
     patientModule: "Patient Services",
     staffLogin: "Staff Login",
     displayBoard: "Digital Display Board",
@@ -129,6 +131,15 @@ export const translations = {
     rateExperience: "Rate your consultation experience",
     submitFeedback: "Submit Feedback",
     feedbackSuccess: "Thank you for your valuable feedback!",
+    feedbackThanks: "Thank you! Your feedback has been recorded successfully.",
+    overallRating: "Overall Rating (1 to 5 Stars)",
+    feedbackComments: "Additional Comments (Optional)",
+    emergencyPriority: "Emergency Priority Active",
+    verified: "Verified",
+    pendingVerification: "Pending Physician Verification",
+    secureQRPass: "Digital QR Token Pass",
+    showQRPass: "View QR Pass",
+    hide: "Hide Pass",
 
     // Stage 8: Digital Health Wallet
     healthWallet: "Digital Health Wallet",
@@ -157,6 +168,8 @@ export const translations = {
   hi: {
     hospitalName: "हीलपाथ (HealPath)",
     tagline: "स्मार्ट अस्पताल टोकन एवं कतार प्रबंधन प्रणाली",
+    home: "होम",
+    findDoctor: "डॉक्टर खोजें",
     patientModule: "मरीज सेवाएं",
     staffLogin: "स्टाफ लॉगिन",
     displayBoard: "डिजिटल डिस्प्ले बोर्ड",
@@ -284,6 +297,15 @@ export const translations = {
     rateExperience: "परामर्श का अनुभव रेट करें",
     submitFeedback: "प्रतिक्रिया जमा करें",
     feedbackSuccess: "आपकी प्रतिक्रिया के लिए धन्यवाद!",
+    feedbackThanks: "धन्यवाद! आपकी प्रतिक्रिया सफलतापूर्वक दर्ज की गई है।",
+    overallRating: "समग्र रेटिंग (1 से 5 स्टार)",
+    feedbackComments: "अतिरिक्त टिप्पणी (वैकल्पिक)",
+    emergencyPriority: "आपातकालीन प्राथमिकता सक्रिय",
+    verified: "सत्यापित",
+    pendingVerification: "डॉक्टर सत्यापन लंबित",
+    secureQRPass: "डिजिटल क्यूआर टोकन पास",
+    showQRPass: "क्यूआर पास देखें",
+    hide: "पास छिपाएं",
 
     // Stage 8: Digital Health Wallet
     healthWallet: "डिजिटल हेल्थ वॉलेट",
@@ -312,6 +334,8 @@ export const translations = {
   mr: {
     hospitalName: "हीलपाथ (HealPath)",
     tagline: "स्मार्ट रुग्णालय टोकन आणि रांग व्यवस्थापन प्रणाली",
+    home: "मुख्यपृष्ठ",
+    findDoctor: "डॉक्टर शोधा",
     patientModule: "रुग्ण सेवा",
     staffLogin: "कर्मचारी लॉगिन",
     displayBoard: "डिजिटल डिस्प्ले बोर्ड",
@@ -439,6 +463,15 @@ export const translations = {
     rateExperience: "तपासणीचा अनुभव नोंदवा",
     submitFeedback: "अभिप्राय पाठवा",
     feedbackSuccess: "आपल्या मौल्यवान अभिप्रायाबद्दल धन्यवाद!",
+    feedbackThanks: "धन्यवाद! आपला अभिप्राय यशस्वीरीत्या नोंदवला गेला आहे.",
+    overallRating: "एकूण रेटिंग (१ ते ५ स्टार)",
+    feedbackComments: "अतिरिक्त अभिप्राय (ऐच्छिक)",
+    emergencyPriority: "तातडीची प्राधान्य सेवा सक्रिय",
+    verified: "तपासलेले",
+    pendingVerification: "डॉक्टर तपासणी प्रलंबित",
+    secureQRPass: "डिजिटल क्यूआर टोकन पास",
+    showQRPass: "क्यूआर पास पहा",
+    hide: "पास लपवा",
 
     // Stage 8: Digital Health Wallet
     healthWallet: "डिजिटल हेल्थ वॉलेट",

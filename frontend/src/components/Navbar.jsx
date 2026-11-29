@@ -166,7 +166,7 @@ export function Navbar() {
               }`}
             >
               <Stethoscope className="w-4 h-4 text-teal-600" />
-              <span>{t('findDoctor') || 'Find a Doctor'}</span>
+              <span>{t('findDoctor') || 'Find My Doctor'}</span>
             </Link>
 
             <Link
@@ -316,7 +316,7 @@ export function Navbar() {
               }`}
             >
               <Stethoscope className="w-5 h-5 text-teal-600" />
-              <span>{t('findDoctor') || 'Find a Doctor'}</span>
+              <span>{t('findDoctor') || 'Find My Doctor'}</span>
             </Link>
 
             <Link
