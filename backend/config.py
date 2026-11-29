@@ -18,7 +18,7 @@ def is_production() -> bool:
     return bool(IS_PRODUCTION or os.getenv("ENV", "").strip().lower() == "production")
 
 # JWT & Cryptographic Signing Secrets
-_raw_jwt_secret = (os.getenv("JWT_SECRET") or "").strip()
+_raw_jwt_secret = (os.getenv("JWT_SECRET") or os.getenv("JWT_SECRET_KEY") or "").strip()
 if _raw_jwt_secret and len(_raw_jwt_secret) >= 16:
     JWT_SECRET = _raw_jwt_secret
 elif IS_PRODUCTION:

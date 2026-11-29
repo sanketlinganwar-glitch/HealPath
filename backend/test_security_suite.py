@@ -13,18 +13,19 @@ import json
 import os
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import jwt
 from fastapi.testclient import TestClient
 
 import backend.config as app_config
-from backend.db import SessionLocal
+from backend.db import SessionLocal, migrate_db
 from backend.main import app
 from backend.models import Appointment, Department, Doctor, Patient, PatientOTP, Prescription, Token
 from backend.rate_limit import rate_limiter
 from backend.routers.webhook import clear_webhook_replay_cache
 from backend.seed import seed_database
+from backend.services.notification import notification_service
 from backend.services.otp_service import clear_dev_otps, get_dev_otp_for_testing
 
 client = TestClient(app)
@@ -586,6 +587,98 @@ class TestSecuritySuite(unittest.TestCase):
             r = client.post("/api/patient/auth/otp/request", json={"phone": f"987659{i:04d}"})
             statuses.append(r.status_code)
         self.assertIn(429, statuses, "Expected IP rate limiter to return HTTP 429 on OTP request burst")
+
+    # -------------------------------------------------------------------------
+    # 7. PRIVACY LOGGING, DISPLAY BOARD MASKING, POSTGRES GUARD & 6-STATE MATRIX
+    # -------------------------------------------------------------------------
+
+    def test_13_public_display_board_masks_patient_names(self):
+        """Ensure public TV display endpoint masks patient identifiers server-side without PII."""
+        r = client.get("/api/display")
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        full_names = {p.name for p in self.db.query(Patient).all() if p.name and len(p.name.strip()) > 3}
+        for dept in data.get("departments", []):
+            for item in dept.get("now_serving", []):
+                pname = item.get("patient_name")
+                self.assertNotIn("phone", item)
+                self.assertNotIn("diagnosis", item)
+                if pname:
+                    self.assertIn("*", pname)
+                    self.assertNotIn(pname, full_names)
+
+    def test_14_sensitive_logs_omit_otps_jwts_and_phones(self):
+        """Ensure OTP and notification loggers never emit raw OTP codes, JWTs, or full 10-digit phones."""
+        log_phone = "9876500888"
+        self.db.query(PatientOTP).filter(PatientOTP.phone == log_phone).delete()
+        self.db.commit()
+
+        with self.assertLogs("healpath.otp", level="INFO") as otp_logs:
+            r = client.post("/api/patient/auth/otp/request", json={"phone": log_phone})
+            self.assertEqual(r.status_code, 200)
+            issued_otp = get_dev_otp_for_testing(log_phone)
+
+        joined_otp_logs = "\n".join(otp_logs.output)
+        self.assertNotIn(log_phone, joined_otp_logs)
+        self.assertNotIn(issued_otp, joined_otp_logs)
+        self.assertNotIn("eyJ", joined_otp_logs)
+
+        with self.assertLogs("backend.services.notification", level="INFO") as notif_logs:
+            notification_service.dispatch(
+                self.db,
+                recipient_phone=log_phone,
+                recipient_name="Confidential Name",
+                channel="sms",
+                event_type="turn_approaching",
+                message_body="Private appointment alert body",
+            )
+        joined_notif_logs = "\n".join(notif_logs.output)
+        self.assertNotIn(log_phone, joined_notif_logs)
+        self.assertNotIn("Confidential Name", joined_notif_logs)
+        self.assertNotIn("Private appointment alert body", joined_notif_logs)
+
+    def test_15_postgres_migrate_guard_and_endpoint_matrix(self):
+        """Verify migrate_db safely skips SQLite PRAGMA on PostgreSQL and enforce 6-state matrix."""
+        mock_pg_engine = MagicMock()
+        mock_pg_engine.dialect.name = "postgresql"
+        migrate_db(mock_pg_engine)
+        mock_pg_engine.connect.assert_not_called()
+
+        expired_patient = jwt.encode(
+            {
+                "sub": f"patient:{self.patient_b_data['patient_id']}",
+                "role": "patient",
+                "token_type": "patient",
+                "patient_id": self.patient_b_data["patient_id"],
+                "iss": app_config.JWT_ISSUER,
+                "aud": app_config.JWT_AUDIENCE,
+                "exp": datetime.now(timezone.utc) - timedelta(minutes=1),
+            },
+            app_config.JWT_SECRET,
+            algorithm=app_config.JWT_ALGORITHM,
+        )
+        expired_headers = {"Authorization": f"Bearer {expired_patient}"}
+        invalid_headers = {"Authorization": "Bearer invalid.jwt.token"}
+
+        # 6-state check across representative patient/clinical/staff routes
+        matrix = [
+            ("GET", "/api/patient/wallet", self.headers_b, self.admin_headers, self.headers_a, f"/api/patient/wallet?phone={self.phone_b}"),
+            ("GET", "/api/patient/profile", self.headers_b, self.admin_headers, self.headers_a, f"/api/patient/profile?phone={self.phone_b}"),
+            ("GET", "/api/patient/tokens", self.headers_b, self.doc1_headers, None, None),
+            ("GET", "/api/patient/appointments", self.headers_b, self.doc1_headers, None, None),
+            ("GET", f"/api/prescriptions/{self.rx_b['id']}", self.headers_b, self.reception_headers, self.headers_a, f"/api/prescriptions/{self.rx_b['id']}"),
+            ("GET", f"/api/prescriptions/{self.rx_b['id']}/pdf", self.headers_b, self.reception_headers, self.headers_a, f"/api/prescriptions/{self.rx_b['id']}/pdf"),
+            ("GET", f"/api/appointments/{self.appt_b['id']}", self.headers_b, None, self.headers_a, f"/api/appointments/{self.appt_b['id']}"),
+        ]
+        for method, path, valid_h, wrong_role_h, wrong_patient_h, wrong_patient_path in matrix:
+            self.assertEqual(client.get(path).status_code, 401, f"Missing auth failed on {path}")
+            self.assertEqual(client.get(path, headers=invalid_headers).status_code, 401, f"Invalid auth failed on {path}")
+            self.assertEqual(client.get(path, headers=expired_headers).status_code, 401, f"Expired auth failed on {path}")
+            if wrong_role_h:
+                self.assertEqual(client.get(path, headers=wrong_role_h).status_code, 403, f"Wrong role failed on {path}")
+            if wrong_patient_h and wrong_patient_path:
+                self.assertEqual(client.get(wrong_patient_path, headers=wrong_patient_h).status_code, 403, f"IDOR failed on {wrong_patient_path}")
+            self.assertEqual(client.get(path, headers=valid_h).status_code, 200, f"Authorized access failed on {path}")
 
 
 if __name__ == "__main__":

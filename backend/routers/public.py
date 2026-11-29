@@ -14,6 +14,17 @@ from backend.services.queue import (
 
 router = APIRouter(prefix="/api", tags=["public"])
 
+
+def _mask_public_patient_name(name: Optional[str]) -> Optional[str]:
+    """Mask patient names server-side before returning public lobby display payloads."""
+    if not name or not name.strip():
+        return None
+    parts = name.strip().split()
+    if len(parts) == 1:
+        token = parts[0]
+        return f"{token[:2]}***" if len(token) > 2 else f"{token[0]}*"
+    return f"{parts[0]} {parts[-1][0]}***"
+
 @router.get("/health")
 def health_check():
     """Health check endpoint."""
@@ -107,7 +118,7 @@ def get_display_board(
                 "token_number": t.token_number,
                 "doctor_name": t.doctor.name if t.doctor else "Doctor",
                 "room": t.doctor.room if t.doctor else "Consultation Room",
-                "patient_name": t.patient.name if t.patient else None,
+                "patient_name": _mask_public_patient_name(t.patient.name) if t.patient else None,
             })
 
         # Next waiting tokens

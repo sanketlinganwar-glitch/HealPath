@@ -21,7 +21,9 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 def migrate_db(eng):
-    """Safe schema migrations to add missing columns to SQLite database without losing data."""
+    """Safe incremental column checks for legacy local SQLite DBs without altering PostgreSQL."""
+    if eng.dialect.name != "sqlite":
+        return
     with eng.connect() as conn:
         # Check doctors table
         res = conn.execute(text("PRAGMA table_info(doctors)")).fetchall()
