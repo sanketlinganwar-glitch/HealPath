@@ -27,6 +27,7 @@ import {
   bookAppointment,
   showToast
 } from '../api/client';
+import { FALLBACK_DEPARTMENTS, FALLBACK_DOCTORS } from '../data/staticHospitalData';
 import { useLanguage } from '../context/LanguageContext';
 import { QRCodeCard } from '../components/QRCodeCard';
 import { resolveAssetUrl } from '../utils/assets';
@@ -50,11 +51,26 @@ export function AppointmentBookingPage() {
   // Multi-Step Stepper State (Steps 1 to 4)
   const [currentStep, setCurrentStep] = useState(1);
 
-  // Step 1 & 2: Department & Doctor selection
-  const [departments, setDepartments] = useState([]);
-  const [selectedDept, setSelectedDept] = useState('');
-  const [doctors, setDoctors] = useState([]);
-  const [selectedDoctor, setSelectedDoctor] = useState(null);
+  // Step 1 & 2: Department & Doctor selection (pre-populated with verified hospital roster)
+  const [departments, setDepartments] = useState(() => {
+    try {
+      const cached = localStorage.getItem('healpath_cached_departments');
+      return cached ? JSON.parse(cached) : FALLBACK_DEPARTMENTS;
+    } catch {
+      return FALLBACK_DEPARTMENTS;
+    }
+  });
+  const [selectedDept, setSelectedDept] = useState(1);
+  const [doctors, setDoctors] = useState(() => {
+    try {
+      const cached = localStorage.getItem('healpath_cached_doctors');
+      const all = cached ? JSON.parse(cached) : FALLBACK_DOCTORS;
+      return all.filter(d => d.department_id === 1);
+    } catch {
+      return FALLBACK_DOCTORS.filter(d => d.department_id === 1);
+    }
+  });
+  const [selectedDoctor, setSelectedDoctor] = useState(FALLBACK_DOCTORS[0]);
 
   // Step 3 & 4: Date & Slot selection
   const [selectedDate, setSelectedDate] = useState(() => {

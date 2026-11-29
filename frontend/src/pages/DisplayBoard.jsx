@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Activity, Volume2, VolumeX, Globe } from 'lucide-react';
 import { getDisplay } from '../api/client';
+import { FALLBACK_DISPLAY } from '../data/staticHospitalData';
 import { usePolling } from '../hooks/usePolling';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -15,7 +16,7 @@ function maskPatientName(name) {
 }
 
 export function DisplayBoard() {
-  const [displayData, setDisplayData] = useState([]);
+  const [displayData, setDisplayData] = useState(FALLBACK_DISPLAY.departments);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [activeAnnouncement, setActiveAnnouncement] = useState(null);

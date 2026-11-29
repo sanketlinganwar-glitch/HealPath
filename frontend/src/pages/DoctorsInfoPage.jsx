@@ -21,6 +21,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { getDepartments, getDoctors } from '../api/client';
+import { FALLBACK_DEPARTMENTS, FALLBACK_DOCTORS } from '../data/staticHospitalData';
 import { useLanguage } from '../context/LanguageContext';
 import { resolveAssetUrl } from '../utils/assets';
 
@@ -82,13 +83,27 @@ function getDoctorStatusConfig(doc) {
 }
 
 export function DoctorsInfoPage() {
-  const [departments, setDepartments] = useState([]);
-  const [doctors, setDoctors] = useState([]);
+  const [departments, setDepartments] = useState(() => {
+    try {
+      const cached = localStorage.getItem('healpath_cached_departments');
+      return cached ? JSON.parse(cached) : FALLBACK_DEPARTMENTS;
+    } catch {
+      return FALLBACK_DEPARTMENTS;
+    }
+  });
+  const [doctors, setDoctors] = useState(() => {
+    try {
+      const cached = localStorage.getItem('healpath_cached_doctors');
+      return cached ? JSON.parse(cached) : FALLBACK_DOCTORS;
+    } catch {
+      return FALLBACK_DOCTORS;
+    }
+  });
   const [selectedDept, setSelectedDept] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDoctorProfile, setSelectedDoctorProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const location = useLocation();
   const { t } = useLanguage();
 
