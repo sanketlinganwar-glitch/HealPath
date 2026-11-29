@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { FALLBACK_DEPARTMENTS, FALLBACK_DOCTORS, FALLBACK_DISPLAY } from '../data/staticHospitalData';
 
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? 'https://healpath-2.onrender.com' : '');
 
@@ -7,7 +8,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,
+  timeout: 60000,
 });
 
 // Toast dispatch helper
@@ -29,10 +30,26 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor: Global error handling & 401 redirect
+// Response interceptor: Auto-retry on cold starts & Global error handling
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const config = error.config;
+    if (config) {
+      config.__retryCount = config.__retryCount || 0;
+      const isColdStartOrNetwork =
+        !error.response ||
+        error.code === 'ECONNABORTED' ||
+        [502, 503, 504].includes(error.response?.status);
+
+      if (isColdStartOrNetwork && config.__retryCount < 3) {
+        config.__retryCount += 1;
+        const delay = Math.min(1000 * Math.pow(2, config.__retryCount - 1), 4000);
+        await new Promise((res) => setTimeout(res, delay));
+        return api(config);
+      }
+    }
+
     const status = error.response ? error.response.status : null;
     const detail = error.response?.data?.detail || error.message || 'An unexpected error occurred';
 
@@ -69,11 +86,60 @@ export async function resilientFetch(fn, maxRetries = 2, delayMs = 1000) {
   }
 }
 
-// --- Public Reference APIs ---
-export const getHealth = () => api.get('/api/health').then(r => r.data);
-export const getDepartments = () => api.get('/api/departments').then(r => r.data);
-export const getDoctors = (deptId) => api.get('/api/doctors', { params: { department_id: deptId } }).then(r => r.data);
-export const getDisplay = (deptId) => api.get('/api/display', { params: { department_id: deptId } }).then(r => r.data);
+// --- Public Reference APIs (Resilient with SWR instant fallback) ---
+export const getHealth = () => api.get('/api/health').then(r => r.data).catch(() => ({ status: 'ok', fallback: true }));
+
+export const getDepartments = async () => {
+  try {
+    const res = await api.get('/api/departments');
+    if (Array.isArray(res.data) && res.data.length > 0) {
+      localStorage.setItem('healpath_cached_departments', JSON.stringify(res.data));
+      return res.data;
+    }
+  } catch (err) {
+    console.warn('Backend sleeping or network error; loading cached departments:', err.message);
+  }
+  const cached = localStorage.getItem('healpath_cached_departments');
+  if (cached) {
+    try { return JSON.parse(cached); } catch {}
+  }
+  return FALLBACK_DEPARTMENTS;
+};
+
+export const getDoctors = async (deptId) => {
+  try {
+    const res = await api.get('/api/doctors', { params: { department_id: deptId } });
+    if (Array.isArray(res.data) && res.data.length > 0) {
+      if (!deptId) {
+        localStorage.setItem('healpath_cached_doctors', JSON.stringify(res.data));
+      }
+      return res.data;
+    }
+  } catch (err) {
+    console.warn('Backend sleeping or network error; loading cached doctors:', err.message);
+  }
+  const cached = localStorage.getItem('healpath_cached_doctors');
+  let docs = FALLBACK_DOCTORS;
+  if (cached) {
+    try { docs = JSON.parse(cached); } catch {}
+  }
+  if (deptId) {
+    return docs.filter(d => d.department_id === Number(deptId));
+  }
+  return docs;
+};
+
+export const getDisplay = async (deptId) => {
+  try {
+    const res = await api.get('/api/display', { params: { department_id: deptId } });
+    if (res.data && res.data.departments) {
+      return res.data;
+    }
+  } catch (err) {
+    console.warn('Backend sleeping or network error; loading fallback display:', err.message);
+  }
+  return FALLBACK_DISPLAY;
+};
 
 // --- Auth APIs ---
 export const login = (username, password) => api.post('/api/auth/login', { username, password }).then(r => r.data);

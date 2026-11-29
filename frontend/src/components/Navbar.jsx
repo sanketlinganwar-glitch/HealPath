@@ -288,6 +288,7 @@ export function Navbar() {
           <nav className="flex flex-col space-y-1">
             <Link
               to="/"
+              onClick={() => setMobileMenuOpen(false)}
               className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
                 isActive('/') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
               }`}
@@ -298,6 +299,7 @@ export function Navbar() {
 
             <Link
               to="/doctors-info"
+              onClick={() => setMobileMenuOpen(false)}
               className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
                 isActive('/doctors-info') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
               }`}
@@ -308,6 +310,7 @@ export function Navbar() {
 
             <Link
               to="/book-appointment"
+              onClick={() => setMobileMenuOpen(false)}
               className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
                 isActive('/book-appointment') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
               }`}
@@ -318,6 +321,7 @@ export function Navbar() {
 
             <Link
               to="/patient/dashboard"
+              onClick={() => setMobileMenuOpen(false)}
               className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
                 isActive('/patient/dashboard') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
               }`}
@@ -328,6 +332,7 @@ export function Navbar() {
 
             <Link
               to="/patient"
+              onClick={() => setMobileMenuOpen(false)}
               className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
                 isActive('/patient') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
               }`}
@@ -338,6 +343,7 @@ export function Navbar() {
 
             <Link
               to="/voice"
+              onClick={() => setMobileMenuOpen(false)}
               className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
                 isActive('/voice') ? 'bg-purple-50 text-purple-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
               }`}
@@ -348,6 +354,7 @@ export function Navbar() {
 
             <Link
               to="/display"
+              onClick={() => setMobileMenuOpen(false)}
               className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
                 isActive('/display') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
               }`}
