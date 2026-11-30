@@ -39,7 +39,7 @@ export function Footer() {
               <PhoneCall className="w-6 h-6 animate-pulse" />
             </div>
             <div>
-              <p className="text-xs uppercase tracking-wider font-bold text-[#FDB931]">24/7 Critical Emergency & Trauma Care</p>
+              <p className="text-xs uppercase tracking-wider font-bold text-[#FDB931]">{t('footerEmergencyTitle')}</p>
               <h4 className="text-xl sm:text-2xl font-black text-white tracking-tight">+91 95526 25262</h4>
             </div>
           </div>
@@ -50,14 +50,14 @@ export function Footer() {
               className="px-5 py-2.5 rounded-xl bg-[#FDB931] hover:bg-[#F5A60A] text-[#0F2A33] font-extrabold text-xs sm:text-sm transition shadow-lg shadow-black/20 flex items-center space-x-2"
             >
               <Calendar className="w-4 h-4" />
-              <span>Book Appointment</span>
+              <span>{t('footerBookBtn')}</span>
             </Link>
             <Link
               to="/patient/dashboard"
               className="px-5 py-2.5 rounded-xl bg-[#002633]/80 hover:bg-[#002633] text-white border border-white/25 font-bold text-xs sm:text-sm transition flex items-center space-x-2"
             >
               <HeartPulse className="w-4 h-4 text-[#FDB931]" />
-              <span>Patient Health Wallet</span>
+              <span>{t('footerWalletBtn')}</span>
             </Link>
           </div>
         </div>
@@ -99,37 +99,37 @@ export function Footer() {
           {/* Col 2: Patient Portals & Services */}
           <div>
             <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-4 border-l-2 border-[#007C9E] pl-2">
-              Patient Care &amp; Portals
+              {t('footerCarePortals')}
             </h4>
             <ul className="space-y-2.5 text-xs text-slate-300">
               <li>
                 <Link to="/doctors-info" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <Stethoscope className="w-3.5 h-3.5 text-[#7AC3D9]" />
-                  <span>Find a Specialist Doctor</span>
+                  <span>{t('heroFindDoctor')}</span>
                 </Link>
               </li>
               <li>
                 <Link to="/book-appointment" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Book OPD Consultation</span>
+                  <span>{t('heroBookOpd')}</span>
                 </Link>
               </li>
               <li>
                 <Link to="/patient/dashboard" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <HeartPulse className="w-3.5 h-3.5 text-[#7AC3D9]" />
-                  <span>Medical Records &amp; Prescriptions</span>
+                  <span>{t('cardRecordsTitle')}</span>
                 </Link>
               </li>
               <li>
                 <Link to="/patient" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <Activity className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>OPD Token Registration</span>
+                  <span>{t('patientModule')}</span>
                 </Link>
               </li>
               <li>
                 <Link to="/patient/lookup" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <Search className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Track Active OPD Token</span>
+                  <span>{t('footerTrackOpdLink')}</span>
                 </Link>
               </li>
               <li>
@@ -150,7 +150,7 @@ export function Footer() {
           {/* Col 3: Medical Specialities */}
           <div>
             <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-4 border-l-2 border-[#007C9E] pl-2">
-              Centres of Excellence
+              {t('footerCentresTitle')}
             </h4>
             <ul className="space-y-2 text-xs text-slate-300">
               <li className="flex items-center space-x-1.5">
@@ -183,7 +183,7 @@ export function Footer() {
           {/* Col 4: Governance, TPA & Medical Notice */}
           <div className="space-y-3">
             <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-4 border-l-2 border-[#007C9E] pl-2">
-              Insurance &amp; Patient Privacy
+              {t('footerPrivacyTitle')}
             </h4>
             <div className="bg-[#001B24] p-3.5 rounded-xl border border-[#004C63] space-y-1.5">
               <div className="flex items-center space-x-1.5 text-[#7AC3D9] font-semibold text-xs">
@@ -198,7 +198,7 @@ export function Footer() {
             <div className="bg-amber-950/35 p-3.5 rounded-xl border border-amber-800/45 space-y-1.5">
               <div className="flex items-center space-x-1.5 text-[#FDB931] font-semibold text-xs">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
-                <span>Emergency Medical Disclaimer</span>
+                <span>{t('footerDisclaimerTitle')}</span>
               </div>
               <p className="text-[11px] text-amber-100/80 leading-relaxed">
                 Online department guidance is for OPD navigation only and does not replace a doctor&apos;s examination. For medical emergencies, dial +91 95526 25262 or 112 immediately.
@@ -211,7 +211,7 @@ export function Footer() {
         <div className="py-4 border-b border-slate-800/90 flex flex-col md:flex-row items-center justify-between gap-3">
           <div className="flex items-center space-x-2 text-xs text-slate-300">
             <Users className="w-4 h-4 text-[#7AC3D9] shrink-0" />
-            <span>Developed by</span>
+            <span>{t('footerDevelopedBy')}</span>
             <span className="px-2.5 py-0.5 rounded-md bg-[#004C63] text-[#7AC3D9] font-extrabold tracking-wide border border-[#007C9E]/40">
               Team BuildBridge
             </span>

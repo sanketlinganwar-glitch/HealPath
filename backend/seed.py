@@ -20,27 +20,43 @@ DEPARTMENTS_DATA = [
 ]
 
 DOCTORS_DATA = [
-    # General Medicine / Surgery (Sanjeevan Hospital & Multispecialty)
-    {"name": "Dr. Rajesh Sharma", "dept_code": "G", "specialization": "General Physician & Critical Care", "room": "Room 101", "status": "available", "duty_status": "available", "shift_start": "09:00", "shift_end": "17:00", "registration_number": "MMC 62114", "qualification": "M.D. (General Medicine)", "image_url": None},
-    {"name": "Dr. Anita Desai", "dept_code": "G", "specialization": "Internal Medicine", "room": "Room 102", "status": "off", "duty_status": "off_duty", "shift_start": "14:00", "shift_end": "20:00", "registration_number": "MMC 59402", "qualification": "M.B.B.S., D.N.B.", "image_url": None},
-    {"name": "Dr. Sunil M. Agrawal", "dept_code": "G", "specialization": "Chief Surgeon & Laparoscopy Specialist", "room": "Room 1 (Consultant Suite)", "status": "available", "duty_status": "available", "shift_start": "10:00", "shift_end": "14:00", "registration_number": "MMC 74218", "qualification": "M.S. (Orthopedics & Surgery)", "image_url": "/images/doctors/dr_sunil_agrawal.jpg"},
-    {"name": "Dr. Vijay S. Kawalkar", "dept_code": "G", "specialization": "Senior Consultant Laparoscopic Surgeon", "room": "Room 2 (Surgical OPD)", "status": "available", "duty_status": "available", "shift_start": "11:00", "shift_end": "14:00", "registration_number": "MMC 65192", "qualification": "M.S. (Gen Surgery), FIAGES", "image_url": "/images/doctors/dr_vijay_kawalkar.jpg"},
-    {"name": "Dr. H. S. Bora", "dept_code": "G", "specialization": "MD General Medicine & Critical Care", "room": "Room 3 (Medicine Wing)", "status": "available", "duty_status": "available", "shift_start": "10:30", "shift_end": "14:30", "registration_number": "MMC 58910", "qualification": "M.D. (Medicine & Critical Care)", "image_url": "/images/doctors/dr_hs_bora.jpg"},
-    {"name": "Dr. Vinay Pande", "dept_code": "G", "specialization": "Chest & Pulmonary Critical Care", "room": "Room 4 (Chest Clinic)", "status": "available", "duty_status": "available", "shift_start": "10:00", "shift_end": "14:00", "registration_number": "MMC 81290", "qualification": "M.D. (Pulmonary Medicine)", "image_url": "/images/doctors/dr_vinay_pande.jpg"},
-    # Cardiology
-    {"name": "Dr. Meera Kulkarni", "dept_code": "C", "specialization": "Cardiologist", "room": "Room 201", "status": "available", "duty_status": "available", "shift_start": "09:00", "shift_end": "16:00", "registration_number": "MMC 71042", "qualification": "M.D., D.M. (Cardiology)", "image_url": None},
-    {"name": "Dr. Vikram Malhotra", "dept_code": "C", "specialization": "Cardiac Surgeon", "room": "Room 202", "status": "off", "duty_status": "off_duty", "shift_start": "11:00", "shift_end": "19:00", "registration_number": "MMC 80112", "qualification": "M.Ch. (Cardiothoracic Surgery)", "image_url": None},
-    # Orthopedics & Diagnostic Imaging
-    {"name": "Dr. Suresh Patil", "dept_code": "O", "specialization": "Orthopedic Surgeon", "room": "Room 301", "status": "available", "duty_status": "available", "shift_start": "09:00", "shift_end": "17:00", "registration_number": "MMC 64320", "qualification": "M.S. (Orthopedics)", "image_url": None},
-    {"name": "Dr. Sunita Rao", "dept_code": "O", "specialization": "Spine Specialist", "room": "Room 302", "status": "off", "duty_status": "off_duty", "shift_start": "10:00", "shift_end": "18:00", "registration_number": "MMC 73501", "qualification": "M.S. (Ortho), Fellowship Spine", "image_url": None},
-    {"name": "Dr. Lalit Paldiwal", "dept_code": "O", "specialization": "MD Radiology & Sonography", "room": "Room 6 (Imaging Suite)", "status": "available", "duty_status": "available", "shift_start": "09:30", "shift_end": "13:30", "registration_number": "MMC 68904", "qualification": "M.D. (Radiodiagnosis)", "image_url": "/images/doctors/dr_lalit_paldiwal.jpg"},
-    # Pediatrics & Maternal Care
-    {"name": "Dr. Priya Nair", "dept_code": "P", "specialization": "Pediatrician", "room": "Room 401", "status": "available", "duty_status": "available", "shift_start": "08:30", "shift_end": "15:30", "registration_number": "MMC 76240", "qualification": "M.D. (Pediatrics)", "image_url": None},
-    {"name": "Dr. Amit Verma", "dept_code": "P", "specialization": "Neonatologist", "room": "Room 402", "status": "off", "duty_status": "off_duty", "shift_start": "13:00", "shift_end": "21:00", "registration_number": "MMC 83410", "qualification": "M.D. (Pediatrics), Neonatology", "image_url": None},
-    {"name": "Dr. Sheetal S. Agrawal", "dept_code": "P", "specialization": "MD Obstetrics & Gynecology", "room": "Room 5 (Women Clinic)", "status": "available", "duty_status": "available", "shift_start": "10:00", "shift_end": "14:00", "registration_number": "MMC 79331", "qualification": "M.D. (Obstetrics & Gynecology)", "image_url": "/images/doctors/dr_sheetal_agrawal.jpg"},
-    # ENT
-    {"name": "Dr. Rohan Joshi", "dept_code": "E", "specialization": "ENT Specialist", "room": "Room 501", "status": "available", "duty_status": "available", "shift_start": "10:00", "shift_end": "18:00", "registration_number": "MMC 72890", "qualification": "M.S. (ENT)", "image_url": None},
-    {"name": "Dr. Kavita Iyer", "dept_code": "E", "specialization": "Head & Neck Surgeon", "room": "Room 502", "status": "off", "duty_status": "off_duty", "shift_start": "12:00", "shift_end": "19:00", "registration_number": "MMC 69120", "qualification": "M.S. (ENT), Head & Neck Surgery", "image_url": None},
+    # Featured Multispecialty Senior Consultants (Sanjeevan Multispecialty Hospital & Research Institute, Yavatmal)
+    {"name": "Dr. Sunil M. Agrawal", "dept_code": "G", "specialization": "Chief Surgeon & Laparoscopy Specialist", "room": "Room 1 (Consultant Suite)", "status": "available", "duty_status": "available", "shift_start": "10:00", "shift_end": "14:00", "registration_number": "MMC 74218", "qualification": "M.B.B.S., M.S. (Gen Surgery)", "image_url": "/images/doctors/dr_sunil_agrawal.jpg"},
+    {"name": "Dr. Vijay S. Kawalkar", "dept_code": "G", "specialization": "Senior Consultant Laparoscopic Surgeon", "room": "Room 2 (Surgical OPD)", "status": "available", "duty_status": "available", "shift_start": "11:00", "shift_end": "14:00", "registration_number": "MMC 65192", "qualification": "M.S. (Gen Surgery), FIAGES, FMAS", "image_url": "/images/doctors/dr_vijay_kawalkar.jpg"},
+    {"name": "Dr. H. S. Bora", "dept_code": "G", "specialization": "Senior Consultant Physician & Critical Care", "room": "Room 3 (Medicine Wing)", "status": "available", "duty_status": "available", "shift_start": "10:30", "shift_end": "14:30", "registration_number": "MMC 58910", "qualification": "M.B.B.S., M.D. (Medicine)", "image_url": "/images/doctors/dr_hs_bora.jpg"},
+    {"name": "Dr. Piyush Kalantri", "dept_code": "C", "specialization": "Interventional Cardiologist", "room": "Room 201 (Heart Wing)", "status": "available", "duty_status": "available", "shift_start": "10:00", "shift_end": "17:00", "registration_number": "MMC 71042", "qualification": "M.D. (Medicine), D.M. (Cardiology)", "image_url": "/images/doctors/dr_piyush_kalantri.jpg"},
+    {"name": "Dr. Tushar Chhattani", "dept_code": "O", "specialization": "Joint Replacement & Orthopedic Surgeon", "room": "Room 301 (Ortho Wing)", "status": "available", "duty_status": "available", "shift_start": "09:30", "shift_end": "17:00", "registration_number": "MMC 64320", "qualification": "M.S. (Ortho), FIJR, FIAIS", "image_url": "/images/doctors/dr_tushar_chhattani.jpg"},
+    {"name": "Dr. Sheetal S. Agrawal", "dept_code": "P", "specialization": "Obstetrics, Gynecology & Maternal Care", "room": "Room 5 (Women Clinic)", "status": "available", "duty_status": "available", "shift_start": "10:00", "shift_end": "15:00", "registration_number": "MMC 79331", "qualification": "M.B.B.S., M.D. (Obst & Gyn)", "image_url": "/images/doctors/dr_sheetal_agrawal.jpg"},
+
+    # General Medicine, Surgery, Chest, GI, Nephrology & Urology
+    {"name": "Dr. Vinay Pande", "dept_code": "G", "specialization": "Chest Physician & Pulmonary Care", "room": "Room 4 (Chest Clinic)", "status": "available", "duty_status": "available", "shift_start": "10:00", "shift_end": "14:00", "registration_number": "MMC 81290", "qualification": "M.B.B.S., TDD, PGDCE", "image_url": "/images/doctors/dr_vinay_pande.jpg"},
+    {"name": "Dr. Amol Deshpande", "dept_code": "G", "specialization": "Laparoscopic & General Surgeon", "room": "Room 102 (Surgical Wing)", "status": "available", "duty_status": "available", "shift_start": "09:30", "shift_end": "16:00", "registration_number": "MMC 70215", "qualification": "M.S., D.N.B., F.M.A.S.", "image_url": "/images/doctors/dr_amol_deshpande.jpg"},
+    {"name": "Dr. Rajendra Kadukar", "dept_code": "G", "specialization": "General & Minimally Invasive Surgeon", "room": "Room 103 (Surgical Wing)", "status": "off", "duty_status": "off_duty", "shift_start": "14:00", "shift_end": "20:00", "registration_number": "MMC 69410", "qualification": "M.B.B.S., M.S., F.M.A.S.", "image_url": "/images/doctors/dr_rajendra_kadukar.jpg"},
+    {"name": "Dr. Durgesh Mahajan", "dept_code": "G", "specialization": "Consultant Physician & Diabetology", "room": "Room 104 (Medicine Wing)", "status": "available", "duty_status": "available", "shift_start": "09:00", "shift_end": "16:00", "registration_number": "MMC 73812", "qualification": "M.B.B.S., M.D. (Medicine)", "image_url": "/images/doctors/dr_durgesh_mahajan.jpg"},
+    {"name": "Dr. Hitesh Dudhe", "dept_code": "G", "specialization": "Medical Gastroenterology & Endoscopy", "room": "Room 105 (GI Clinic)", "status": "available", "duty_status": "available", "shift_start": "11:00", "shift_end": "18:00", "registration_number": "MMC 84120", "qualification": "M.D., DrNB (Medical Gastroenterology)", "image_url": "/images/doctors/dr_hitesh_dudhe.jpg"},
+    {"name": "Dr. Navin Chhattani", "dept_code": "G", "specialization": "Consultant Nephrologist & Kidney Care", "room": "Room 106 (Dialysis Wing)", "status": "off", "duty_status": "off_duty", "shift_start": "12:00", "shift_end": "18:00", "registration_number": "MMC 81904", "qualification": "D.N.B. (Med), D.N.B. (Nephrology)", "image_url": "/images/doctors/dr_navin_chhattani.jpg"},
+    {"name": "Dr. Pramod Jethwani", "dept_code": "G", "specialization": "Consultant Urologist & Endo-Urology", "room": "Room 107 (Urology Clinic)", "status": "available", "duty_status": "available", "shift_start": "10:00", "shift_end": "17:00", "registration_number": "MMC 82715", "qualification": "D.N.B. (Gen Surg), DrNB (Urology)", "image_url": "/images/doctors/dr_pramod_jethwani.jpg"},
+
+    # Cardiology & Critical Care Anesthesia
+    {"name": "Dr. S. Mundhada", "dept_code": "C", "specialization": "Cardiac & Critical Care Anesthesiology", "room": "ICU / Cath Wing", "status": "available", "duty_status": "available", "shift_start": "09:00", "shift_end": "16:00", "registration_number": "MMC 61480", "qualification": "M.B.B.S., M.D. (Anesthesiology)", "image_url": "/images/doctors/dr_s_mundhada.jpg"},
+    {"name": "Dr. Pradip Bhojne", "dept_code": "C", "specialization": "Intensive Care & Anesthesiology", "room": "ICU Wing", "status": "off", "duty_status": "off_duty", "shift_start": "13:00", "shift_end": "21:00", "registration_number": "MMC 75310", "qualification": "M.B.B.S., M.D. (Anesthesia)", "image_url": "/images/doctors/dr_pradip_bhojne.jpg"},
+    {"name": "Dr. Gauri Bule", "dept_code": "C", "specialization": "Critical Care & Perioperative Anesthesia", "room": "OT Complex", "status": "available", "duty_status": "available", "shift_start": "08:30", "shift_end": "15:30", "registration_number": "MMC 77820", "qualification": "M.B.B.S., M.D. (Anesthesia)", "image_url": "/images/doctors/dr_gauri_bule.jpg"},
+
+    # Orthopedics, Radiology & Diagnostic Lab Faculty
+    {"name": "Dr. Chetan Singhania", "dept_code": "O", "specialization": "Orthopedic & Arthroscopy Surgeon", "room": "Room 302 (Ortho Wing)", "status": "off", "duty_status": "off_duty", "shift_start": "11:00", "shift_end": "19:00", "registration_number": "MMC 76540", "qualification": "M.S. (Orthopedics), FIJR, FIAS", "image_url": "/images/doctors/dr_chetan_singhania.jpg"},
+    {"name": "Dr. Lalit Paldiwal", "dept_code": "O", "specialization": "MD Radiology & Sonography", "room": "Room 6 (Imaging Suite)", "status": "available", "duty_status": "available", "shift_start": "09:30", "shift_end": "13:30", "registration_number": "MMC 68904", "qualification": "M.B.B.S., M.D. (Radiodiagnosis)", "image_url": "/images/doctors/dr_lalit_paldiwal.jpg"},
+    {"name": "Dr. Vijaya Kawalkar", "dept_code": "O", "specialization": "Clinical Pathology & Hematology", "room": "Central Pathology Lab", "status": "available", "duty_status": "available", "shift_start": "09:00", "shift_end": "17:00", "registration_number": "MMC 66210", "qualification": "M.B.B.S., M.D. (Pathology)", "image_url": "/images/doctors/dr_vijaya_kawalkar.jpg"},
+    {"name": "Dr. Virendra Bubna", "dept_code": "O", "specialization": "Clinical Biochemistry & Lab Diagnostics", "room": "Diagnostics Wing", "status": "off", "duty_status": "off_duty", "shift_start": "10:00", "shift_end": "17:00", "registration_number": "MMC 63890", "qualification": "M.B.B.S., M.D. (Biochemistry)", "image_url": "/images/doctors/dr_virendra_bubna.jpg"},
+    {"name": "Dr. Trupti Saraswat", "dept_code": "O", "specialization": "Clinical Pathology & Bacteriology", "room": "Central Pathology Lab", "status": "available", "duty_status": "available", "shift_start": "09:30", "shift_end": "16:30", "registration_number": "MMC 72115", "qualification": "M.B.B.S., D.P.B. (Pathology)", "image_url": "/images/doctors/dr_trupti_saraswat.jpg"},
+
+    # Pediatrics & Women's Care
+    {"name": "Dr. Anil Loya", "dept_code": "P", "specialization": "Senior Pediatrician & Child Care", "room": "Room 401 (Pediatric Wing)", "status": "available", "duty_status": "available", "shift_start": "09:00", "shift_end": "16:00", "registration_number": "MMC 64890", "qualification": "M.B.B.S., D.C.H. (Pediatrics)", "image_url": "/images/doctors/dr_anil_loya.jpg"},
+    {"name": "Dr. Rekha Mundhada", "dept_code": "P", "specialization": "Obstetrics, Gynecology & Maternal Care", "room": "Room 402 (Women Clinic)", "status": "off", "duty_status": "off_duty", "shift_start": "12:00", "shift_end": "19:00", "registration_number": "MMC 67530", "qualification": "M.B.B.S., M.D. (Obst & Gyn)", "image_url": "/images/doctors/dr_rekha_mundhada.jpg"},
+
+    # ENT, Ophthalmology & Dental Surgery
+    {"name": "Dr. Ashish Potphode", "dept_code": "E", "specialization": "Consultant Ophthalmic Surgeon", "room": "Room 501 (Eye & ENT Wing)", "status": "available", "duty_status": "available", "shift_start": "10:00", "shift_end": "17:00", "registration_number": "MMC 74910", "qualification": "M.B.B.S., M.S. (Ophthalmology)", "image_url": "/images/doctors/dr_ashish_potphode.jpg"},
+    {"name": "Dr. Kalyani Gandhi (Patil)", "dept_code": "E", "specialization": "Prosthodontist & Dental Implantologist", "room": "Room 502 (Dental Suite)", "status": "available", "duty_status": "available", "shift_start": "10:00", "shift_end": "18:00", "registration_number": "MDS 8812", "qualification": "B.D.S., M.D.S. (Prosthodontics)", "image_url": "/images/doctors/dr_kalyani_gandhi.jpg"},
+    {"name": "Dr. Ankush M. Sune", "dept_code": "E", "specialization": "Dental & Maxillofacial Specialist", "room": "Room 503 (Dental Suite)", "status": "off", "duty_status": "off_duty", "shift_start": "13:00", "shift_end": "20:00", "registration_number": "MDS 9045", "qualification": "B.D.S., M.D.S.", "image_url": "/images/doctors/dr_ankush_sune.jpg"},
 ]
 
 def seed_database(db: Session, force_reset: bool = False):
@@ -154,7 +170,7 @@ def seed_database(db: Session, force_reset: bool = False):
             "status": "waiting", "created_offset": -25, "called_offset": None, "completed_offset": None,
             "emergency_reason": "Acute excruciating abdominal pain and tachycardia",
             "emergency_flagged_by": "reception",
-            "emergency_verified_by": "Dr. Rajesh Sharma"
+            "emergency_verified_by": "Dr. H. S. Bora"
         },
         {
             "name": "Lata Joshi", "phone": "9823055555", "age": 68, "gender": "female",
@@ -176,12 +192,12 @@ def seed_database(db: Session, force_reset: bool = False):
         {
             "name": "Ramesh Pawar", "phone": "9876543210", "age": 58, "gender": "male",
             "dept_code": "C", "priority": "senior", "status": "completed", "symptoms": "Chest tightness on stairs",
-            "created_offset": -110, "called_offset": -95, "completed_offset": -82, "doctor_idx": 2
+            "created_offset": -110, "called_offset": -95, "completed_offset": -82, "doctor_idx": 3
         },
         {
             "name": "Ananya Sen", "phone": "9876543211", "age": 49, "gender": "female",
             "dept_code": "C", "priority": "normal", "status": "in_progress", "symptoms": "Palpitations and dizziness",
-            "created_offset": -60, "called_offset": -15, "completed_offset": None, "doctor_idx": 2
+            "created_offset": -60, "called_offset": -15, "completed_offset": None, "doctor_idx": 3
         },
         {
             "name": "Dilip Kadam", "phone": "9876543212", "age": 67, "gender": "male",
@@ -335,7 +351,7 @@ def seed_database(db: Session, force_reset: bool = False):
                     rating=5,
                     wait_time_rating=4,
                     staff_rating=5,
-                    comments="Doctor Sharma was very thorough and attentive. Excellent queue management!",
+                    comments="Doctor was very thorough and attentive. Excellent queue management!",
                     is_anonymous=False,
                     is_moderated=True,
                     created_at=completed_dt or now
@@ -343,10 +359,10 @@ def seed_database(db: Session, force_reset: bool = False):
 
     # 5. OT Schedule
     ot_items = [
-        {"theatre": "OT-1 (Major)", "procedure": "Total Knee Replacement", "surgeon": "Dr. Suresh Patil", "start_h": 9, "end_h": 11, "status": "Completed"},
-        {"theatre": "Cath Lab", "procedure": "Coronary Angioplasty", "surgeon": "Dr. Meera Kulkarni", "start_h": 11, "end_h": 13, "status": "In Progress"},
-        {"theatre": "OT-2 (Minor)", "procedure": "Tonsillectomy", "surgeon": "Dr. Rohan Joshi", "start_h": 14, "end_h": 15, "status": "Scheduled"},
-        {"theatre": "OT-3", "procedure": "Pediatric Hernia Repair", "surgeon": "Dr. Priya Nair", "start_h": 16, "end_h": 17, "status": "Scheduled"},
+        {"theatre": "OT-1 (Major)", "procedure": "Total Knee Replacement", "surgeon": "Dr. Tushar Chhattani", "start_h": 9, "end_h": 11, "status": "Completed"},
+        {"theatre": "Cath Lab", "procedure": "Coronary Angioplasty", "surgeon": "Dr. Piyush Kalantri", "start_h": 11, "end_h": 13, "status": "In Progress"},
+        {"theatre": "OT-2 (Minor)", "procedure": "Laparoscopic Procedure", "surgeon": "Dr. Sunil M. Agrawal", "start_h": 14, "end_h": 15, "status": "Scheduled"},
+        {"theatre": "OT-3", "procedure": "Pediatric Care & Minor OT", "surgeon": "Dr. Anil Loya", "start_h": 16, "end_h": 17, "status": "Scheduled"},
     ]
     for ot in ot_items:
         st = datetime(today.year, today.month, today.day, ot["start_h"], 0, 0)
@@ -362,10 +378,10 @@ def seed_database(db: Session, force_reset: bool = False):
 
     # 6. Appointments with unique codes
     appt_patients = [
-        {"name": "Govind Narang", "phone": "9899011111", "age": 52, "gender": "male", "dept": "C", "hour": 11, "status": "booked", "doc_idx": 2},
+        {"name": "Govind Narang", "phone": "9899011111", "age": 52, "gender": "male", "dept": "C", "hour": 11, "status": "booked", "doc_idx": 3},
         {"name": "Pooja Hegde", "phone": "9899022222", "age": 27, "gender": "female", "dept": "G", "hour": 12, "status": "checked_in", "doc_idx": 0},
         {"name": "Siddharth Roy", "phone": "9899033333", "age": 36, "gender": "male", "dept": "O", "hour": 14, "status": "booked", "doc_idx": 4},
-        {"name": "Nandini Sen", "phone": "9899044444", "age": 64, "gender": "female", "dept": "E", "hour": 15, "status": "booked", "doc_idx": 8},
+        {"name": "Nandini Sen", "phone": "9899044444", "age": 64, "gender": "female", "dept": "E", "hour": 15, "status": "booked", "doc_idx": 23},
     ]
     for ap in appt_patients:
         p = Patient(name=ap["name"], phone=ap["phone"], age=ap["age"], gender=ap["gender"], created_at=now)

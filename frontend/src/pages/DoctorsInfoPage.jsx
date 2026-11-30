@@ -37,7 +37,7 @@ function getDoctorInitials(name) {
 }
 
 // Helper to derive live clinical duty status & registration verification
-function getDoctorStatusConfig(doc) {
+function getDoctorStatusConfig(doc, t) {
   const isVerified = Boolean(
     doc.registration_number || (doc.image_url && doc.image_url.startsWith('/images/doctors/'))
   );
@@ -45,7 +45,7 @@ function getDoctorStatusConfig(doc) {
   const dutyStatus = doc.duty_status || doc.status;
   if (dutyStatus === 'busy' || doc.status === 'busy') {
     return {
-      label: 'CONSULTING',
+      label: t ? t('filterConsulting') : 'CONSULTING',
       badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200',
       dotClass: 'bg-amber-500 animate-pulse',
       isVerified
@@ -53,7 +53,7 @@ function getDoctorStatusConfig(doc) {
   }
   if (dutyStatus === 'on_break') {
     return {
-      label: 'ON BREAK',
+      label: t ? t('dutyOnBreak') : 'ON BREAK',
       badgeClass: 'bg-purple-100 text-purple-800 border border-purple-200',
       dotClass: 'bg-purple-500',
       isVerified
@@ -61,14 +61,14 @@ function getDoctorStatusConfig(doc) {
   }
   if (dutyStatus === 'off_duty' || doc.status === 'off') {
     return {
-      label: 'OFF DUTY',
+      label: t ? t('filterOffDuty') : 'OFF DUTY',
       badgeClass: 'bg-slate-100 text-slate-700 border border-slate-200',
       dotClass: 'bg-slate-400',
       isVerified
     };
   }
   return {
-    label: 'IN OPD',
+    label: t ? t('filterInOpd') : 'IN OPD',
     badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
     dotClass: 'bg-emerald-500',
     isVerified
@@ -151,13 +151,13 @@ export function DoctorsInfoPage() {
       <div className="text-center max-w-3xl mx-auto space-y-3">
         <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-teal-50 text-teal-700 text-xs font-bold border border-teal-200">
           <Award className="w-4 h-4 text-teal-600" />
-          <span>Sanjeevan Hospital Verified Medical Faculty</span>
+          <span>{t('docVerifiedFaculty')}</span>
         </div>
         <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
-          Find a Specialist Doctor
+          {t('docDirectoryTitle')}
         </h1>
         <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-          Consult board-certified surgeons, physicians, and pediatric specialists at Sanjeevan Multispecialty Hospital & Research Institute, Yavatmal.
+          {t('docDirectorySub')}
         </p>
       </div>
 
@@ -172,7 +172,7 @@ export function DoctorsInfoPage() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by doctor name, specialty, qualification (e.g. Laparoscopy, Ortho, M.D., Dr. Sunil)..."
+            placeholder={t('docSearchPlaceholder')}
             className="w-full pl-12 pr-4 py-3.5 text-sm bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-teal-500 focus:bg-white transition"
           />
         </div>
@@ -187,7 +187,7 @@ export function DoctorsInfoPage() {
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            All Departments ({doctors.length})
+            {t('docAllDepts')} ({doctors.length})
           </button>
           {departments.map((dept) => {
             const count = doctors.filter((d) => d.department_id === dept.id).length;
@@ -210,14 +210,14 @@ export function DoctorsInfoPage() {
         {/* Status Filter Row */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <span className="font-semibold text-slate-500">Duty Status:</span>
+            <span className="font-semibold text-slate-500">{t('docDutyStatus')}</span>
             <button
               onClick={() => setSelectedStatus('all')}
               className={`px-3 py-1 rounded-lg font-bold transition ${
                 selectedStatus === 'all' ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              All
+              {t('filterAll')}
             </button>
             <button
               onClick={() => setSelectedStatus('in_opd')}
@@ -225,7 +225,7 @@ export function DoctorsInfoPage() {
                 selectedStatus === 'in_opd' ? 'bg-emerald-600 text-white' : 'text-emerald-700 hover:bg-emerald-50'
               }`}
             >
-              In OPD
+              {t('filterInOpd')}
             </button>
             <button
               onClick={() => setSelectedStatus('consulting')}
@@ -233,7 +233,7 @@ export function DoctorsInfoPage() {
                 selectedStatus === 'consulting' ? 'bg-amber-600 text-white' : 'text-amber-700 hover:bg-amber-50'
               }`}
             >
-              Consulting
+              {t('filterConsulting')}
             </button>
             <button
               onClick={() => setSelectedStatus('off_duty')}
@@ -241,7 +241,7 @@ export function DoctorsInfoPage() {
                 selectedStatus === 'off_duty' ? 'bg-slate-600 text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              Off Duty
+              {t('filterOffDuty')}
             </button>
             <button
               onClick={() => setSelectedStatus('verified')}
@@ -249,12 +249,12 @@ export function DoctorsInfoPage() {
                 selectedStatus === 'verified' ? 'bg-teal-700 text-white' : 'text-teal-700 hover:bg-teal-50'
               }`}
             >
-              Verified Faculty
+              {t('filterVerified')}
             </button>
           </div>
 
           <span className="text-slate-500 font-medium">
-            Showing <strong>{filteredDoctors.length}</strong> doctors
+            {t('showingWord')} <strong>{filteredDoctors.length}</strong> {t('doctorsLower')}
           </span>
         </div>
       </div>
@@ -270,21 +270,21 @@ export function DoctorsInfoPage() {
           <div className="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
             <Search className="w-8 h-8" />
           </div>
-          <h3 className="text-lg font-bold text-slate-800">No doctors matching criteria</h3>
+          <h3 className="text-lg font-bold text-slate-800">{t('docNoMatchTitle')}</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Try adjusting your search terms or selecting a different clinical department.
+            {t('docNoMatchSub')}
           </p>
           <button
             onClick={() => { setSelectedDept('all'); setSelectedStatus('all'); setSearchTerm(''); }}
             className="px-4 py-2 bg-teal-600 text-white text-xs font-bold rounded-xl"
           >
-            Reset Filters
+            {t('docResetFilters')}
           </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredDoctors.map((doc) => {
-            const statusCfg = getDoctorStatusConfig(doc);
+            const statusCfg = getDoctorStatusConfig(doc, t);
 
             return (
               <div
@@ -349,12 +349,12 @@ export function DoctorsInfoPage() {
                   {/* Credentials Strip */}
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between text-slate-600">
-                      <span className="text-[11px] font-medium text-slate-400">Registration:</span>
+                      <span className="text-[11px] font-medium text-slate-400">{t('docRegistration')}</span>
                       <span className="font-bold text-slate-800">{doc.registration_number || (statusCfg.isVerified ? 'MMC Verified' : 'Verification Pending')}</span>
                     </div>
 
                     <div className="flex items-center justify-between text-slate-600">
-                      <span className="text-[11px] font-medium text-slate-400">Consultation Room:</span>
+                      <span className="text-[11px] font-medium text-slate-400">{t('docRoom')}</span>
                       <span className="font-bold text-teal-700 flex items-center space-x-1">
                         <MapPin className="w-3.5 h-3.5" />
                         <span>{doc.room}</span>
@@ -362,7 +362,7 @@ export function DoctorsInfoPage() {
                     </div>
 
                     <div className="flex items-center justify-between text-slate-600">
-                      <span className="text-[11px] font-medium text-slate-400">OPD Shift Timings:</span>
+                      <span className="text-[11px] font-medium text-slate-400">{t('docTimings')}</span>
                       <span className="font-semibold text-slate-700 flex items-center space-x-1">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
                         <span>{doc.shift_start || '09:00'} – {doc.shift_end || '17:00'}</span>
@@ -379,14 +379,14 @@ export function DoctorsInfoPage() {
                       className="w-full py-2.5 px-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl text-center shadow-xs transition touch-target flex items-center justify-center space-x-1"
                     >
                       <Calendar className="w-3.5 h-3.5" />
-                      <span>Book Slot</span>
+                      <span>{t('docBookSlot')}</span>
                     </Link>
 
                     <Link
                       to={`/patient?dept=${doc.department_id}&doctor=${doc.id}`}
                       className="w-full py-2.5 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl text-center transition touch-target flex items-center justify-center space-x-1"
                     >
-                      <span>Walk-In Token</span>
+                      <span>{t('docWalkInToken')}</span>
                     </Link>
                   </div>
 
@@ -396,7 +396,7 @@ export function DoctorsInfoPage() {
                     className="w-full py-2 px-3 border border-slate-200 hover:bg-slate-50 text-slate-600 hover:text-teal-700 text-xs font-semibold rounded-xl text-center transition flex items-center justify-center space-x-1.5"
                   >
                     <Info className="w-3.5 h-3.5" />
-                    <span>View Profile & Schedule</span>
+                    <span>{t('docViewProfile')}</span>
                   </button>
                 </div>
               </div>
@@ -420,7 +420,7 @@ export function DoctorsInfoPage() {
             {/* Doctor Header */}
             <div className="flex items-start space-x-4">
               {selectedDoctorProfile.image_url ? (
-                <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-2xl overflow-hidden border-2 border-teal-500/30 shadow-md shrink-0 bg-slate-100">
+                <div className="w-20 sm:w-24 aspect-[9/10] rounded-2xl overflow-hidden border-2 border-teal-500/30 shadow-md shrink-0 bg-slate-100">
                   <img
                     src={resolveAssetUrl(selectedDoctorProfile.image_url)}
                     alt={selectedDoctorProfile.name}
@@ -428,7 +428,7 @@ export function DoctorsInfoPage() {
                   />
                 </div>
               ) : (
-                <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-2xl bg-teal-50 border border-teal-200 text-teal-800 flex flex-col items-center justify-center shrink-0">
+                <div className="w-20 sm:w-24 aspect-[9/10] rounded-2xl bg-teal-50 border border-teal-200 text-teal-800 flex flex-col items-center justify-center shrink-0">
                   <Stethoscope className="w-8 h-8 text-teal-600 mb-1" />
                   <span className="text-xs font-black">{getDoctorInitials(selectedDoctorProfile.name)}</span>
                 </div>
@@ -436,10 +436,10 @@ export function DoctorsInfoPage() {
 
               <div className="space-y-1">
                 <span className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                  getDoctorStatusConfig(selectedDoctorProfile).badgeClass
+                  getDoctorStatusConfig(selectedDoctorProfile, t).badgeClass
                 }`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${getDoctorStatusConfig(selectedDoctorProfile).dotClass}`} />
-                  <span>{getDoctorStatusConfig(selectedDoctorProfile).label}</span>
+                  <span className={`w-1.5 h-1.5 rounded-full ${getDoctorStatusConfig(selectedDoctorProfile, t).dotClass}`} />
+                  <span>{getDoctorStatusConfig(selectedDoctorProfile, t).label}</span>
                 </span>
                 <h3 className="text-xl font-black text-slate-900">{selectedDoctorProfile.name}</h3>
                 <p className="text-xs font-bold text-teal-700">{selectedDoctorProfile.specialization}</p>

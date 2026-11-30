@@ -35,6 +35,27 @@ export default defineConfig({
     })
   ],
   base: BASE_PATH,
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const pkgPath = id.replace(/\\/g, '/');
+          if (!pkgPath.includes('/node_modules/')) return undefined;
+          if (pkgPath.includes('/html5-qrcode/')) return 'vendor-qr-scanner';
+          if (pkgPath.includes('/qrcode/')) return 'vendor-qr-gen';
+          if (pkgPath.includes('/lucide-react/')) return 'vendor-icons';
+          if (
+            pkgPath.includes('/react-router') ||
+            pkgPath.includes('/react-dom/') ||
+            pkgPath.includes('/react/')
+          ) {
+            return 'vendor-react';
+          }
+          return 'vendor-misc';
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

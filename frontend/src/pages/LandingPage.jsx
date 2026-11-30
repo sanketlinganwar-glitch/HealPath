@@ -70,31 +70,31 @@ const DEPARTMENT_DESCRIPTIONS = {
     'Minimally invasive laparoscopic surgery, trauma procedures, and post-operative surgical care.',
 };
 
-function getDutyMeta(doc) {
+function getDutyMeta(doc, t) {
   const duty = doc.duty_status || doc.status;
   if (duty === 'busy') {
     return {
-      label: 'In Consultation',
+      label: t('dutyInConsultation'),
       pill: 'bg-amber-50 text-amber-800 border-amber-200',
       dot: 'bg-amber-500',
     };
   }
   if (duty === 'on_break') {
     return {
-      label: 'On Break',
+      label: t('dutyOnBreak'),
       pill: 'bg-slate-100 text-slate-700 border-slate-200',
       dot: 'bg-slate-400',
     };
   }
   if (duty === 'off_duty' || duty === 'off') {
     return {
-      label: 'By Slot',
+      label: t('dutyBySlot'),
       pill: 'bg-sky-50 text-sky-800 border-sky-200',
       dot: 'bg-sky-500',
     };
   }
   return {
-    label: 'OPD Available',
+    label: t('dutyOpdAvailable'),
     pill: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     dot: 'bg-emerald-500',
   };
@@ -105,7 +105,11 @@ export function LandingPage() {
   const [departments, setDepartments] = useState(FALLBACK_DEPARTMENTS);
   const [doctors, setDoctors] = useState(FALLBACK_DOCTORS);
   const [loading, setLoading] = useState(true);
-  const [videoFailed, setVideoFailed] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(() => {
+    if (typeof navigator === 'undefined') return false;
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    return Boolean(conn?.saveData || ['slow-2g', '2g'].includes(conn?.effectiveType));
+  });
   const { t } = useLanguage();
   const navigate = useNavigate();
 
@@ -172,16 +176,16 @@ export function LandingPage() {
           <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
             <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/25 text-[#FEF6DF] text-xs font-bold tracking-wide uppercase backdrop-blur-md">
               <Building2 className="w-3.5 h-3.5 text-[#FDB931]" />
-              <span>HealPath &bull; Sanjeevan Multispecialty Hospital</span>
+              <span>{t('heroBadge')}</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-black tracking-tight leading-[1.12]">
-              Compassionate Care.{' '}
-              <span className="text-[#7AC3D9]">Clinical Excellence.</span>
+              {t('heroTitlePart1')}{' '}
+              <span className="text-[#7AC3D9]">{t('heroTitlePart2')}</span>
             </h1>
 
             <p className="text-sm sm:text-lg text-slate-100/95 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-              Official HealPath digital OPD &amp; clinical care portal of Sanjeevan Hospital, Yavatmal — with 24/7 Emergency &amp; Trauma ICU, senior consultants across Medicine, Cardiology, Orthopedics &amp; Pediatrics, and smart online scheduling.
+              {t('heroDesc')}
             </p>
 
             {/* Primary Hospital CTAs */}
@@ -191,7 +195,7 @@ export function LandingPage() {
                 className="px-6 py-3.5 bg-[#FDB931] hover:bg-[#F5A60A] text-[#0F2A33] font-extrabold text-sm rounded-xl shadow-lg shadow-black/25 flex items-center space-x-2 transition transform hover:-translate-y-0.5 touch-target"
               >
                 <Calendar className="w-4 h-4" />
-                <span>Book OPD Appointment</span>
+                <span>{t('heroBookOpd')}</span>
               </Link>
 
               <Link
@@ -199,7 +203,7 @@ export function LandingPage() {
                 className="px-5 py-3.5 bg-white/15 hover:bg-white/25 text-white font-bold text-sm rounded-xl border border-white/30 backdrop-blur-md flex items-center space-x-2 transition touch-target"
               >
                 <Stethoscope className="w-4 h-4 text-[#FDB931]" />
-                <span>Find a Doctor</span>
+                <span>{t('heroFindDoctor')}</span>
               </Link>
 
               <a
@@ -207,7 +211,7 @@ export function LandingPage() {
                 className="px-5 py-3.5 bg-rose-600/90 hover:bg-rose-600 text-white font-bold text-sm rounded-xl border border-rose-400/50 shadow-md flex items-center space-x-2 transition touch-target"
               >
                 <PhoneCall className="w-4 h-4" />
-                <span>24/7 Emergency</span>
+                <span>{t('heroEmergency')}</span>
               </a>
             </div>
 
@@ -226,7 +230,7 @@ export function LandingPage() {
                   maxLength={10}
                   value={lookupPhone}
                   onChange={(e) => setLookupPhone(e.target.value.replace(/\D/g, ''))}
-                  placeholder="Already registered? Enter 10-digit mobile to track OPD token..."
+                  placeholder={t('heroLookupPlaceholder')}
                   className="flex-1 px-3 py-2 text-xs sm:text-sm bg-transparent focus:outline-none font-medium"
                 />
                 <button
@@ -247,10 +251,10 @@ export function LandingPage() {
                 <div className="flex items-center space-x-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                   <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
-                    OPD Services Active Today
+                    {t('heroOpdActive')}
                   </span>
                 </div>
-                <span className="text-xs font-semibold text-slate-500">Yavatmal Campus</span>
+                <span className="text-xs font-semibold text-slate-500">{t('heroCampus')}</span>
               </div>
 
               {/* Hospital Statistics Row */}
@@ -259,17 +263,17 @@ export function LandingPage() {
                   <p className="text-xl font-black text-[#003344]">
                     {loading && doctors.length === 0 ? '—' : `${doctors.length}+`}
                   </p>
-                  <p className="text-[11px] font-semibold text-slate-600">Consultants</p>
+                  <p className="text-[11px] font-semibold text-slate-600">{t('statConsultants')}</p>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#F2F8FA] border border-[#D5E7ED]">
                   <p className="text-xl font-black text-[#007C9E]">
                     {loading && departments.length === 0 ? '—' : departments.length}
                   </p>
-                  <p className="text-[11px] font-semibold text-slate-600">Specialities</p>
+                  <p className="text-[11px] font-semibold text-slate-600">{t('statSpecialities')}</p>
                 </div>
                 <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200/80">
                   <p className="text-xl font-black text-rose-600">24/7</p>
-                  <p className="text-[11px] font-semibold text-rose-700">Trauma &amp; ICU</p>
+                  <p className="text-[11px] font-semibold text-rose-700">{t('statTrauma')}</p>
                 </div>
               </div>
 
@@ -284,8 +288,8 @@ export function LandingPage() {
                       <Calendar className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-slate-900">Book Consultation Slot</p>
-                      <p className="text-[11px] text-slate-500">Instant slot confirmation &amp; QR pass</p>
+                      <p className="text-xs font-bold text-slate-900">{t('cardBookTitle')}</p>
+                      <p className="text-[11px] text-slate-500">{t('cardBookSub')}</p>
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#007C9E] group-hover:translate-x-0.5 transition" />
@@ -300,8 +304,8 @@ export function LandingPage() {
                       <HeartPulse className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-slate-900">Patient Health Records</p>
-                      <p className="text-[11px] text-slate-500">Digital prescriptions, UHID &amp; history</p>
+                      <p className="text-xs font-bold text-slate-900">{t('cardRecordsTitle')}</p>
+                      <p className="text-[11px] text-slate-500">{t('cardRecordsSub')}</p>
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 group-hover:translate-x-0.5 transition" />
@@ -320,8 +324,8 @@ export function LandingPage() {
                       <Building2 className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-slate-900">Explore Hospital Services</p>
-                      <p className="text-[11px] text-slate-500">Diagnostics, ICU, TPA Cashless &amp; OPD Desk</p>
+                      <p className="text-xs font-bold text-slate-900">{t('cardServicesTitle')}</p>
+                      <p className="text-[11px] text-slate-500">{t('cardServicesSub')}</p>
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#003344] group-hover:translate-x-0.5 transition" />
@@ -332,9 +336,9 @@ export function LandingPage() {
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                 <span className="flex items-center space-x-1 font-semibold text-[#003344]">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Cashless TPA / MJPJAY Desk</span>
+                  <span>{t('cardCashless')}</span>
                 </span>
-                <span>Mon–Sat: 9 AM – 6 PM</span>
+                <span>{t('cardOpdHours')}</span>
               </div>
             </div>
           </div>
@@ -346,34 +350,38 @@ export function LandingPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             {
+              key: 'er',
               icon: AlertTriangle,
               color: 'bg-rose-50 text-rose-600 border-rose-200',
-              title: '24/7 Emergency & Trauma',
-              sub: 'Rapid trauma stabilization, ICU ventilators & on-call ambulance (+91 95526 25262).',
+              title: t('trustEmergencyTitle'),
+              sub: t('trustEmergencySub'),
             },
             {
+              key: 'ins',
               icon: ShieldCheck,
               color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-              title: 'Cashless Insurance & TPA',
-              sub: 'Empanelled under MJPJAY, PM-JAY Ayushman Bharat & leading health insurers.',
+              title: t('trustInsuranceTitle'),
+              sub: t('trustInsuranceSub'),
             },
             {
+              key: 'diag',
               icon: Activity,
               color: 'bg-sky-50 text-[#007C9E] border-sky-200',
-              title: 'Diagnostics & Heart Lab',
-              sub: 'In-house 2D Echo, ECG, Digital X-Ray, Ultrasonography & 24/7 Pathology.',
+              title: t('trustDiagTitle'),
+              sub: t('trustDiagSub'),
             },
             {
+              key: 'zero',
               icon: Clock,
               color: 'bg-amber-50 text-amber-700 border-amber-200',
-              title: 'Zero-Wait Digital OPD',
-              sub: 'Scheduled slots, live cabin display screens & instant QR entrance check-in.',
+              title: t('trustZeroWaitTitle'),
+              sub: t('trustZeroWaitSub'),
             },
           ].map((pillar) => {
             const Icon = pillar.icon;
             return (
               <div
-                key={pillar.title}
+                key={pillar.key}
                 className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-lg flex items-start space-x-3.5"
               >
                 <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${pillar.color}`}>
@@ -394,14 +402,14 @@ export function LandingPage() {
       <section id="services" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-24 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#007C9E]">Online Patient Portal</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#007C9E]">{t('servicesEyebrow')}</p>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Everything You Need For Your Hospital Visit
+              {t('servicesTitle')}
             </h2>
           </div>
           <Link to="/display" className="text-xs font-bold text-[#007C9E] hover:underline flex items-center space-x-1">
             <Monitor className="w-4 h-4" />
-            <span>Open Lobby Queue Display</span>
+            <span>{t('servicesLobbyLink')}</span>
           </Link>
         </div>
 
@@ -415,14 +423,14 @@ export function LandingPage() {
                 <Calendar className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-slate-900 group-hover:text-[#007C9E] transition-colors">
-                Book Appointment
+                {t('svcBookTitle')}
               </h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Select your specialist, pick an OPD slot, and get an instant booking pass.
+                {t('svcBookSub')}
               </p>
             </div>
             <div className="mt-4 flex items-center text-xs font-bold text-[#007C9E] group-hover:translate-x-1 transition-transform">
-              <span>Schedule Visit</span>
+              <span>{t('svcBookAction')}</span>
               <ChevronRight className="w-4 h-4 ml-1" />
             </div>
           </Link>
@@ -436,14 +444,14 @@ export function LandingPage() {
                 <Stethoscope className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
-                Find a Doctor
+                {t('svcDocTitle')}
               </h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                View qualifications, MMC registrations, OPD room numbers, and shift timings.
+                {t('svcDocSub')}
               </p>
             </div>
             <div className="mt-4 flex items-center text-xs font-bold text-emerald-700 group-hover:translate-x-1 transition-transform">
-              <span>View Specialists</span>
+              <span>{t('svcDocAction')}</span>
               <ChevronRight className="w-4 h-4 ml-1" />
             </div>
           </Link>
@@ -457,14 +465,14 @@ export function LandingPage() {
                 <Ticket className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-slate-900 group-hover:text-sky-700 transition-colors">
-                Track Live Queue
+                {t('svcTrackTitle')}
               </h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Check patients ahead, active serving number, and estimated OPD wait time.
+                {t('svcTrackSub')}
               </p>
             </div>
             <div className="mt-4 flex items-center text-xs font-bold text-sky-700 group-hover:translate-x-1 transition-transform">
-              <span>Track Token</span>
+              <span>{t('svcTrackAction')}</span>
               <ChevronRight className="w-4 h-4 ml-1" />
             </div>
           </Link>
@@ -478,14 +486,14 @@ export function LandingPage() {
                 <QrCode className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-slate-900 group-hover:text-amber-700 transition-colors">
-                QR Self Check-In
+                {t('svcQrTitle')}
               </h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Scan your appointment QR at hospital reception to confirm arrival quickly.
+                {t('svcQrSub')}
               </p>
             </div>
             <div className="mt-4 flex items-center text-xs font-bold text-amber-700 group-hover:translate-x-1 transition-transform">
-              <span>Open Scanner</span>
+              <span>{t('svcQrAction')}</span>
               <ChevronRight className="w-4 h-4 ml-1" />
             </div>
           </Link>
@@ -499,14 +507,14 @@ export function LandingPage() {
                 <AIOrbLogo size={44} className="group-hover:scale-105 transition-transform" />
               </div>
               <h3 className="text-base font-bold text-[#003344] group-hover:text-[#007C9E] transition-colors">
-                Symptom Help Desk
+                {t('svcVoiceTitle')}
               </h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Speak or type symptoms in Marathi, Hindi, or English to find the right OPD department.
+                {t('svcVoiceSub')}
               </p>
             </div>
             <div className="mt-4 flex items-center text-xs font-bold text-[#007C9E] group-hover:translate-x-1 transition-transform">
-              <span>Ask Assistant</span>
+              <span>{t('svcVoiceAction')}</span>
               <ChevronRight className="w-4 h-4 ml-1" />
             </div>
           </Link>
@@ -519,13 +527,13 @@ export function LandingPage() {
           <div>
             <div className="inline-flex items-center space-x-1.5 text-xs font-bold uppercase tracking-wider text-[#007C9E] bg-[#E8F6FA] px-3 py-1 rounded-full mb-2">
               <Stethoscope className="w-3.5 h-3.5" />
-              <span>Experienced Clinical Team</span>
+              <span>{t('teamBadge')}</span>
             </div>
             <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
-              Meet Our Senior Consultants
+              {t('teamTitle')}
             </h2>
             <p className="text-slate-600 text-xs sm:text-sm mt-1 max-w-2xl">
-              Dedicated full-time and visiting specialists committed to ethical, evidence-based medical and surgical care.
+              {t('teamSub')}
             </p>
           </div>
 
@@ -533,14 +541,14 @@ export function LandingPage() {
             to="/doctors-info"
             className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#007C9E] text-xs sm:text-sm font-bold text-[#003344] shadow-xs transition shrink-0"
           >
-            <span>View All {doctors.length} Doctors</span>
+            <span>{t('viewAllPrefix')} {doctors.length} {t('doctorsSuffix')}</span>
             <ArrowRight className="w-4 h-4 text-[#007C9E]" />
           </Link>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {featuredConsultants.map((doc) => {
-            const duty = getDutyMeta(doc);
+            const duty = getDutyMeta(doc, t);
             const initials = (doc.name || 'Dr')
               .replace(/^Dr\.?\s+/i, '')
               .split(/\s+/)
@@ -622,7 +630,7 @@ export function LandingPage() {
                     className="w-full py-2.5 rounded-xl bg-[#E8F6FA] hover:bg-[#007C9E] text-[#003344] hover:text-white font-bold text-xs flex items-center justify-center space-x-1.5 transition"
                   >
                     <Calendar className="w-3.5 h-3.5" />
-                    <span>Book Consultation</span>
+                    <span>{t('bookConsultationBtn')}</span>
                   </Link>
                 </div>
               </div>
@@ -637,13 +645,13 @@ export function LandingPage() {
           <div>
             <div className="inline-flex items-center space-x-1.5 text-xs font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-3 py-1 rounded-full mb-2">
               <Award className="w-3.5 h-3.5 text-teal-600" />
-              <span>Centres of Clinical Excellence</span>
+              <span>{t('specBadge')}</span>
             </div>
             <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
-              Medical Specialities &amp; Departments
+              {t('specTitle')}
             </h2>
             <p className="text-slate-600 text-xs sm:text-sm mt-1 max-w-2xl">
-              Specialized consultation suites, diagnostic support, and multi-disciplinary inpatient care under one roof.
+              {t('specSub')}
             </p>
           </div>
 
@@ -651,7 +659,7 @@ export function LandingPage() {
             to="/doctors-info"
             className="inline-flex items-center space-x-2 text-xs sm:text-sm font-bold text-[#007C9E] hover:text-[#003344] transition"
           >
-            <span>Explore Full Clinical Directory</span>
+            <span>{t('exploreDirectory')}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -672,7 +680,7 @@ export function LandingPage() {
                       <Icon className="w-6 h-6 stroke-[2.2]" />
                     </div>
                     <span className="text-[11px] font-bold text-[#003344] bg-[#E8F6FA] border border-[#B8DFEB] px-2.5 py-1 rounded-full">
-                      OPD Block {dept.code}
+                      {t('opdBlockLabel')} {dept.code}
                     </span>
                   </div>
 
@@ -687,7 +695,7 @@ export function LandingPage() {
 
                   <div className="flex items-center space-x-2 text-xs text-slate-600 font-medium">
                     <Stethoscope className="w-4 h-4 text-[#007C9E]" />
-                    <span>{docCount} Consultant{docCount !== 1 ? 's' : ''} Available</span>
+                    <span>{docCount} {docCount !== 1 ? t('consultantsAvail') : t('consultantAvailSingle')}</span>
                   </div>
                 </div>
 
@@ -696,7 +704,7 @@ export function LandingPage() {
                     to={`/doctors-info?dept=${dept.id}`}
                     className="text-xs font-bold text-[#007C9E] hover:text-[#003344] transition flex items-center space-x-1"
                   >
-                    <span>View Doctors</span>
+                    <span>{t('viewDoctorsLink')}</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </Link>
 
@@ -704,7 +712,7 @@ export function LandingPage() {
                     to={`/book-appointment?dept_id=${dept.id}`}
                     className="px-3.5 py-1.5 rounded-xl bg-[#E8F6FA] hover:bg-[#007C9E] text-[#003344] hover:text-white font-bold text-xs transition"
                   >
-                    Book OPD
+                    {t('bookOpdShort')}
                   </Link>
                 </div>
               </div>
@@ -717,37 +725,21 @@ export function LandingPage() {
       <section className="bg-white py-16 px-4 sm:px-6 lg:px-8 border-y border-slate-200">
         <div className="max-w-7xl mx-auto space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#007C9E]">How Your Visit Works</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#007C9E]">{t('flowEyebrow')}</p>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Seamless Outpatient &amp; Inpatient Care
+              {t('flowTitle')}
             </h2>
             <p className="text-slate-600 text-xs sm:text-sm">
-              Structured admission, cashless insurance desks, and streamlined OPD waiting rooms designed for patient comfort.
+              {t('flowSub')}
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             {[
-              {
-                step: 1,
-                title: 'Choose Your Specialist',
-                desc: 'Browse verified department consultants or ask our care assistant in your preferred language.',
-              },
-              {
-                step: 2,
-                title: 'Reserve Consultation Slot',
-                desc: 'Pick a convenient morning or afternoon slot and receive an instant digital appointment pass.',
-              },
-              {
-                step: 3,
-                title: 'Express Entrance Check-In',
-                desc: 'Verify your appointment QR pass at reception to enter your doctor’s live OPD queue cleanly.',
-              },
-              {
-                step: 4,
-                title: 'Consultation & Records',
-                desc: 'Access digitally signed prescriptions, test advice, and follow-up schedules in your Health Wallet.',
-              },
+              { step: 1, title: t('step1Title'), desc: t('step1Desc') },
+              { step: 2, title: t('step2Title'), desc: t('step2Desc') },
+              { step: 3, title: t('step3Title'), desc: t('step3Desc') },
+              { step: 4, title: t('step4Title'), desc: t('step4Desc') },
             ].map((item) => (
               <div
                 key={item.step}
@@ -769,9 +761,9 @@ export function LandingPage() {
                 <Clock className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">OPD Consultation Hours</h4>
-                <p className="text-xs text-slate-600">Monday to Saturday: 9:00 AM – 6:00 PM</p>
-                <p className="text-[11px] text-[#007C9E] font-semibold">Sunday emergency &amp; scheduled clinics</p>
+                <h4 className="text-sm font-bold text-slate-900">{t('infoHoursTitle')}</h4>
+                <p className="text-xs text-slate-600">{t('infoHoursDesc')}</p>
+                <p className="text-[11px] text-[#007C9E] font-semibold">{t('infoHoursSub')}</p>
               </div>
             </div>
 
@@ -780,8 +772,8 @@ export function LandingPage() {
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">24/7 Casualty &amp; ICU</h4>
-                <p className="text-xs text-slate-600">Round-the-clock Emergency &amp; Trauma Physicians</p>
+                <h4 className="text-sm font-bold text-slate-900">{t('infoErTitle')}</h4>
+                <p className="text-xs text-slate-600">{t('infoErDesc')}</p>
                 <a href="tel:+919552625262" className="text-[11px] text-rose-600 font-bold hover:underline">
                   Helpline: +91 95526 25262
                 </a>
@@ -793,9 +785,9 @@ export function LandingPage() {
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">Pharmacy &amp; Diagnostics</h4>
-                <p className="text-xs text-slate-600">In-house 24/7 Pharmacy &amp; Pathology Lab</p>
-                <p className="text-[11px] text-emerald-700 font-semibold">Digital X-Ray, 2D Echo &amp; Sonography</p>
+                <h4 className="text-sm font-bold text-slate-900">{t('infoPharmTitle')}</h4>
+                <p className="text-xs text-slate-600">{t('infoPharmDesc')}</p>
+                <p className="text-[11px] text-emerald-700 font-semibold">{t('infoPharmSub')}</p>
               </div>
             </div>
           </div>
@@ -810,7 +802,7 @@ export function LandingPage() {
             <div className="space-y-6">
               <div className="inline-flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-[#FDB931] bg-white/10 px-3 py-1 rounded-full border border-[#FDB931]/30">
                 <MapPin className="w-3.5 h-3.5" />
-                <span>Campus &amp; Directions</span>
+                <span>{t('campusBadge')}</span>
               </div>
 
               <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
@@ -821,7 +813,7 @@ export function LandingPage() {
                 <div className="flex items-start space-x-3">
                   <MapPin className="w-5 h-5 text-[#7AC3D9] shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-white">Address:</strong>
+                    <strong className="text-white">{t('campusAddressLabel')}</strong>
                     <p className="text-slate-300 mt-0.5 leading-relaxed">
                       Mahadev Mandir Road, Ratanlal Plots, Yavatmal, Maharashtra – 445001
                     </p>
@@ -831,7 +823,7 @@ export function LandingPage() {
                 <div className="flex items-start space-x-3">
                   <PhoneCall className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-white">24/7 Emergency &amp; Ambulance:</strong>
+                    <strong className="text-white">{t('campusEmergencyLabel')}</strong>
                     <p className="mt-0.5">
                       <a href="tel:+919552625262" className="text-[#FDB931] font-bold text-base hover:underline">
                         +91 95526 25262
@@ -843,19 +835,17 @@ export function LandingPage() {
                 <div className="flex items-start space-x-3">
                   <Clock className="w-5 h-5 text-[#7AC3D9] shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-white">OPD Hours:</strong>
-                    <p className="text-slate-300 mt-0.5">Mon to Sat: 9:00 AM – 6:00 PM</p>
+                    <strong className="text-white">{t('campusHoursLabel')}</strong>
+                    <p className="text-slate-300 mt-0.5">{t('infoHoursDesc')}</p>
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="pt-6 border-t border-white/15 flex flex-wrap gap-3 text-xs text-slate-300">
-              <span>Dedicated Ambulance Bay</span>
+              <span>{t('parkingTitle')}</span>
               <span>•</span>
-              <span>Wheelchair Accessible</span>
-              <span>•</span>
-              <span>Patient Parking</span>
+              <span>{t('accessibilityTitle')}</span>
             </div>
           </div>
 
@@ -864,9 +854,9 @@ export function LandingPage() {
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h4 className="text-lg font-bold text-slate-900">Hospital Campus &amp; Location</h4>
+                  <h4 className="text-lg font-bold text-slate-900">{t('campusLocationTitle')}</h4>
                   <p className="text-xs text-slate-600">
-                    Approx. 1.8 km from Yavatmal Bus Stand via Darwha Road toward Mahadev Mandir, Ratanlal Plots.
+                    {t('campusDirectionsDesc')}
                   </p>
                 </div>
                 <a
@@ -876,7 +866,7 @@ export function LandingPage() {
                   className="inline-flex items-center space-x-1.5 px-4 py-2 bg-[#007C9E] hover:bg-[#00617D] text-white font-bold text-xs rounded-xl shadow-xs transition shrink-0"
                 >
                   <MapPin className="w-3.5 h-3.5" />
-                  <span>Open in Google Maps</span>
+                  <span>{t('openMapsBtn')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -895,7 +885,7 @@ export function LandingPage() {
                     <p className="text-xs text-slate-200">Ratanlal Plots, Yavatmal, Maharashtra 445001</p>
                   </div>
                   <span className="px-3 py-1 rounded-full bg-emerald-500/90 text-white text-[11px] font-bold shadow-sm">
-                    Open 24 Hours (Emergency)
+                    {t('open24HoursEmergency')}
                   </span>
                 </div>
               </div>
@@ -903,12 +893,12 @@ export function LandingPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
               <div className="p-3.5 bg-white rounded-xl border border-slate-200">
-                <p className="text-xs font-bold text-slate-900">Car &amp; Ambulance Parking</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">Dedicated drop-off bay at main entrance</p>
+                <p className="text-xs font-bold text-slate-900">{t('parkingTitle')}</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">{t('parkingDesc')}</p>
               </div>
               <div className="p-3.5 bg-white rounded-xl border border-slate-200">
-                <p className="text-xs font-bold text-slate-900">Ground Floor Accessibility</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">Wheelchair assistance, pharmacy &amp; TPA helpdesk</p>
+                <p className="text-xs font-bold text-slate-900">{t('accessibilityTitle')}</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">{t('accessibilityDesc')}</p>
               </div>
             </div>
           </div>

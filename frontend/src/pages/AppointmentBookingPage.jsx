@@ -340,13 +340,13 @@ export function AppointmentBookingPage() {
       <div className="text-center space-y-2">
         <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-bold border border-teal-200">
           <Calendar className="w-3.5 h-3.5" />
-          <span>Sanjeevan Hospital Guaranteed OPD Slots</span>
+          <span>{t('apptBadge')}</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-          Book Doctor Consultation
+          {t('apptPageTitle')}
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
-          Schedule your consultation in 4 simple steps. Guaranteed time slots with automatic QR arrival confirmation.
+          {t('apptPageSub')}
         </p>
       </div>
 
@@ -354,16 +354,16 @@ export function AppointmentBookingPage() {
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
         <div className="grid grid-cols-4 gap-2 text-center text-xs">
           <div className={`p-2 rounded-xl transition ${currentStep === 1 ? 'bg-teal-600 text-white font-bold' : currentStep > 1 ? 'text-teal-700 font-semibold bg-teal-50' : 'text-slate-400'}`}>
-            <span>1. Specialist</span>
+            <span>{t('step1Short')}</span>
           </div>
           <div className={`p-2 rounded-xl transition ${currentStep === 2 ? 'bg-teal-600 text-white font-bold' : currentStep > 2 ? 'text-teal-700 font-semibold bg-teal-50' : 'text-slate-400'}`}>
-            <span>2. Time Slot</span>
+            <span>{t('step2Short')}</span>
           </div>
           <div className={`p-2 rounded-xl transition ${currentStep === 3 ? 'bg-teal-600 text-white font-bold' : currentStep > 3 ? 'text-teal-700 font-semibold bg-teal-50' : 'text-slate-400'}`}>
-            <span>3. Patient Info</span>
+            <span>{t('step3Short')}</span>
           </div>
           <div className={`p-2 rounded-xl transition ${currentStep === 4 ? 'bg-teal-600 text-white font-bold' : 'text-slate-400'}`}>
-            <span>4. Review & Confirm</span>
+            <span>{t('step4Short')}</span>
           </div>
         </div>
       </div>

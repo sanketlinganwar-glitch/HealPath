@@ -1,4 +1,4 @@
-import React, { useLayoutEffect } from 'react';
+import React, { Suspense, lazy, useLayoutEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
@@ -6,23 +6,39 @@ import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { ToastContainer } from './components/Toast';
 import { AIHealthAssistant } from './components/AIHealthAssistant';
-
 import { LandingPage } from './pages/LandingPage';
-import { LoginPage } from './pages/LoginPage';
-import { PatientRegisterPage } from './pages/PatientRegisterPage';
-import { PatientTrackPage } from './pages/PatientTrackPage';
-import { PatientLookupPage } from './pages/PatientLookupPage';
-import { ReceptionDashboard } from './pages/ReceptionDashboard';
-import { DoctorConsole } from './pages/DoctorConsole';
-import { AdminDashboard } from './pages/AdminDashboard';
-import { DisplayBoard } from './pages/DisplayBoard';
-import { DoctorsInfoPage } from './pages/DoctorsInfoPage';
-import { DemoControlsPage } from './pages/DemoControlsPage';
-import { AppointmentBookingPage } from './pages/AppointmentBookingPage';
-import { VoiceAssistantPage } from './pages/VoiceAssistantPage';
-import { PatientDashboard } from './pages/PatientDashboard';
-import { PrescriptionVerificationPage } from './pages/PrescriptionVerificationPage';
-import { QRCheckInPage } from './pages/QRCheckInPage';
+
+/** Lazily load secondary route modules from named exports to keep initial homepage JS small. */
+const lazyPage = (loader, exportName) =>
+  lazy(() => loader().then((mod) => ({ default: mod[exportName] })));
+
+const LoginPage = lazyPage(() => import('./pages/LoginPage'), 'LoginPage');
+const PatientRegisterPage = lazyPage(() => import('./pages/PatientRegisterPage'), 'PatientRegisterPage');
+const PatientTrackPage = lazyPage(() => import('./pages/PatientTrackPage'), 'PatientTrackPage');
+const PatientLookupPage = lazyPage(() => import('./pages/PatientLookupPage'), 'PatientLookupPage');
+const ReceptionDashboard = lazyPage(() => import('./pages/ReceptionDashboard'), 'ReceptionDashboard');
+const DoctorConsole = lazyPage(() => import('./pages/DoctorConsole'), 'DoctorConsole');
+const AdminDashboard = lazyPage(() => import('./pages/AdminDashboard'), 'AdminDashboard');
+const DisplayBoard = lazyPage(() => import('./pages/DisplayBoard'), 'DisplayBoard');
+const DoctorsInfoPage = lazyPage(() => import('./pages/DoctorsInfoPage'), 'DoctorsInfoPage');
+const DemoControlsPage = lazyPage(() => import('./pages/DemoControlsPage'), 'DemoControlsPage');
+const AppointmentBookingPage = lazyPage(() => import('./pages/AppointmentBookingPage'), 'AppointmentBookingPage');
+const VoiceAssistantPage = lazyPage(() => import('./pages/VoiceAssistantPage'), 'VoiceAssistantPage');
+const PatientDashboard = lazyPage(() => import('./pages/PatientDashboard'), 'PatientDashboard');
+const PrescriptionVerificationPage = lazyPage(
+  () => import('./pages/PrescriptionVerificationPage'),
+  'PrescriptionVerificationPage'
+);
+const QRCheckInPage = lazyPage(() => import('./pages/QRCheckInPage'), 'QRCheckInPage');
+
+function RouteFallback() {
+  return (
+    <div className="min-h-[55vh] flex flex-col items-center justify-center px-4 text-center space-y-3">
+      <div className="w-10 h-10 border-4 border-[#007C9E] border-t-transparent rounded-full animate-spin" />
+      <p className="text-xs font-semibold text-slate-500 tracking-wide">Loading clinical portal...</p>
+    </div>
+  );
+}
 
 // Protected Route by Role
 function ProtectedRoute({ children, allowedRoles }) {
@@ -55,6 +71,7 @@ function AppLayout() {
       {!isDisplayBoard && <Navbar />}
       
       <main className="flex-1">
+        <Suspense fallback={<RouteFallback />}>
         <Routes>
           {/* Public Pages */}
           <Route path="/" element={<LandingPage />} />
@@ -114,6 +131,7 @@ function AppLayout() {
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </main>
 
       {!isDisplayBoard && <Footer />}
