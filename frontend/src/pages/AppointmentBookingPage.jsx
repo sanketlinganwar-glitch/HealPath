@@ -198,14 +198,24 @@ export function AppointmentBookingPage() {
     return Object.keys(errs).length === 0;
   };
 
+  const scrollToPageTop = () => {
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+  };
+
   const nextStep = () => {
     if (validateStep(currentStep)) {
       setCurrentStep((prev) => Math.min(prev + 1, 4));
+      scrollToPageTop();
     }
   };
 
   const prevStep = () => {
     setCurrentStep((prev) => Math.max(prev - 1, 1));
+    scrollToPageTop();
   };
 
   const handleFinalSubmit = async (e) => {
@@ -232,6 +242,7 @@ export function AppointmentBookingPage() {
       });
 
       setBookedAppt(res);
+      scrollToPageTop();
       showToast(t('bookSuccess') || 'Appointment confirmed successfully!', 'success');
     } catch (err) {
       console.error('Booking failed', err);
