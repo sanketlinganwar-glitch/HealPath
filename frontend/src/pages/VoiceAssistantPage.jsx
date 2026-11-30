@@ -25,6 +25,7 @@ import { chat, createToken, resetConversation } from '../api/client';
 import { useLanguage } from '../context/LanguageContext';
 import { VoiceWaveform } from '../components/VoiceWaveform';
 import { QRCodeCard } from '../components/QRCodeCard';
+import { AIOrbLogo } from '../components/AIOrbLogo';
 import {
   createSpeechRecognizer,
   speakText,
@@ -331,9 +332,7 @@ export function VoiceAssistantPage() {
       <header className="bg-slate-950/80 backdrop-blur-md border-b border-slate-800 px-4 sm:px-8 py-3.5 sticky top-0 z-30">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-cyan-500/20">
-              <Mic className="w-6 h-6 animate-pulse" />
-            </div>
+            <AIOrbLogo size={44} isActive={isListening || isSpeaking || isLoading} />
             <div>
               <div className="flex items-center space-x-2">
                 <h1 className="text-base sm:text-lg font-black tracking-tight bg-gradient-to-r from-cyan-300 to-blue-200 bg-clip-text text-transparent">

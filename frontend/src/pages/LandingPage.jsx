@@ -32,6 +32,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { getDepartments, getDoctors } from '../api/client';
 import { resolveAssetUrl } from '../utils/assets';
+import { AIOrbLogo } from '../components/AIOrbLogo';
 
 export function LandingPage() {
   const [lookupPhone, setLookupPhone] = useState('');
@@ -389,8 +390,8 @@ export function LandingPage() {
             className="bg-gradient-to-br from-[#003B4D] via-[#005A75] to-[#007C9E] text-white p-5 rounded-2xl shadow-lg hover:shadow-xl transition-all group flex flex-col justify-between"
           >
             <div>
-              <div className="w-12 h-12 rounded-xl bg-[#FDB931] text-[#0F2A33] flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-md">
-                <Mic className="w-6 h-6 animate-pulse" />
+              <div className="mb-3">
+                <AIOrbLogo size={48} className="group-hover:scale-110 transition-transform" />
               </div>
               <h3 className="text-base font-bold text-white">
                 AI Voice Assistant

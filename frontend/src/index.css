@@ -85,3 +85,43 @@
   box-shadow: 0 12px 28px -6px rgba(0, 124, 158, 0.14), 0 8px 12px -6px rgba(0, 124, 158, 0.06);
   transform: translateY(-2px);
 }
+
+/* Animated AI Assistant Orb Logo */
+@keyframes aiOrbDrift1 {
+  0%, 100% { transform: translate(0%, 0%) scale(1); }
+  25% { transform: translate(16%, 10%) scale(1.07); }
+  50% { transform: translate(6%, 22%) scale(0.95); }
+  75% { transform: translate(-12%, 12%) scale(1.03); }
+}
+
+@keyframes aiOrbDrift2 {
+  0%, 100% { transform: translate(0%, 0%) scale(1); }
+  25% { transform: translate(-15%, -10%) scale(0.96); }
+  50% { transform: translate(-22%, 8%) scale(1.06); }
+  75% { transform: translate(-8%, -16%) scale(1.02); }
+}
+
+@keyframes aiOrbDrift3 {
+  0%, 100% { transform: translate(0%, 0%) scale(1); }
+  33% { transform: translate(18%, -14%) scale(1.08); }
+  66% { transform: translate(-8%, -20%) scale(0.94); }
+}
+
+@keyframes aiOrbDrift4 {
+  0%, 100% { transform: translate(0%, 0%) scale(1); }
+  25% { transform: translate(-24%, -20%) scale(1.14); }
+  50% { transform: translate(-10%, 24%) scale(0.92); }
+  75% { transform: translate(14%, -10%) scale(1.06); }
+}
+
+@keyframes aiOrbSlowSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.ai-orb-spin { animation: aiOrbSlowSpin 16s linear infinite; }
+.ai-orb-spin-active { animation: aiOrbSlowSpin 6s linear infinite; }
+.ai-orb-1 { animation: aiOrbDrift1 4.8s ease-in-out infinite; }
+.ai-orb-2 { animation: aiOrbDrift2 6.0s ease-in-out infinite; }
+.ai-orb-3 { animation: aiOrbDrift3 5.4s ease-in-out infinite; }
+.ai-orb-4 { animation: aiOrbDrift4 4.2s ease-in-out infinite; }

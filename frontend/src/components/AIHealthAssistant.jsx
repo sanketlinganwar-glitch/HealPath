@@ -29,6 +29,7 @@ import { chat, triageSymptoms, resetConversation, createToken } from '../api/cli
 import { useLanguage } from '../context/LanguageContext';
 import { VoiceWaveform } from './VoiceWaveform';
 import { QRCodeCard } from './QRCodeCard';
+import { AIOrbLogo } from './AIOrbLogo';
 import {
   createSpeechRecognizer,
   speakText,
@@ -448,23 +449,26 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
 
   return (
     <>
-      {/* Floating Launcher Button */}
+      {/* Floating Launcher Button (Apollo-Inspired Callout + Animated AI Orbs) */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-40 flex items-center space-x-2.5 px-4 py-3 bg-gradient-to-r from-[#003B4D] via-[#007C9E] to-[#2582A1] text-white rounded-full shadow-2xl hover:shadow-[#007C9E]/40 hover:scale-105 active:scale-95 transition-all duration-200 border border-[#FDB931]/40"
+          className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 group flex flex-col items-end focus:outline-none"
           aria-label="Open AI Health Assistant"
         >
-          <div className="relative">
-            <Mic className="w-5 h-5 text-[#FDB931] animate-pulse" />
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full animate-ping" />
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full" />
-          </div>
-          <span className="text-sm font-bold tracking-tight">
-            {lang === 'mr' ? 'आवाज सहाय्यक' : lang === 'hi' ? 'आवाज़ सहायक' : 'Voice Assistant'}
+          {/* Warm Gold Speech Bubble Callout */}
+          <span className="relative mb-2 mr-1 inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-full bg-[#FDB931] text-[#0F2A33] text-xs font-extrabold shadow-lg shadow-black/20 group-hover:scale-105 transition-transform">
+            <Sparkles className="w-3.5 h-3.5 text-[#003B4D]" />
+            <span>
+              {lang === 'mr' ? 'आवाज सहाय्यक • AI' : lang === 'hi' ? 'आवाज़ सहायक • AI' : 'Ask Sanjeevan AI'}
+            </span>
+            <span className="absolute -bottom-1.5 right-6 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[7px] border-t-[#FDB931]" />
           </span>
-          <span className="text-[10px] bg-[#FDB931] text-[#0F2A33] font-extrabold px-2 py-0.5 rounded-full">
-            AI 2.5
+
+          {/* Circular Animated Orbs Emblem */}
+          <span className="relative inline-flex items-center justify-center transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
+            <AIOrbLogo size={62} />
+            <span className="absolute top-0.5 right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white shadow-xs" />
           </span>
         </button>
       )}
@@ -475,9 +479,7 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
           {/* Header */}
           <div className="p-3.5 bg-gradient-to-r from-[#002633] via-[#003B4D] to-[#007C9E] text-white flex items-center justify-between shadow-md">
             <div className="flex items-center space-x-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-[#FDB931] flex items-center justify-center shadow-inner">
-                <Mic className="w-5 h-5 text-[#0F2A33] animate-pulse" />
-              </div>
+              <AIOrbLogo size={42} isActive={isListening || isSpeaking || isLoading} />
               <div>
                 <div className="flex items-center space-x-1.5">
                   <h3 className="text-sm font-extrabold leading-tight tracking-tight">
