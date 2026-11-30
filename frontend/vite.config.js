@@ -2,6 +2,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const BASE_PATH = process.env.VITE_BASE || '/';
+
 export default defineConfig({
   plugins: [
     react(),
@@ -11,31 +13,28 @@ export default defineConfig({
         clientsClaim: true,
         skipWaiting: true,
       },
-      includeAssets: ['favicon.ico', 'robots.txt', 'apple-touch-icon.png'],
+      includeAssets: ['hospital-cross.svg'],
       manifest: {
         name: 'HealPath - Hospital Queue & Staff Management',
         short_name: 'HealPath',
         description: 'Smart Hospital Token, Queue Management & Staff Dashboard',
-        theme_color: '#1e40af',
-        background_color: '#f8fafc',
+        theme_color: '#007C9E',
+        background_color: '#f4fafc',
         display: 'standalone',
-        start_url: '/',
+        start_url: BASE_PATH,
+        scope: BASE_PATH,
         icons: [
           {
-            src: 'pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png'
+            src: 'hospital-cross.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
+            purpose: 'any'
           }
         ]
       }
     })
   ],
-  base: process.env.VITE_BASE || '/',
+  base: BASE_PATH,
   server: {
     port: 5173,
     proxy: {
