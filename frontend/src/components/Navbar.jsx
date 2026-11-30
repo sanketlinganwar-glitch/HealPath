@@ -20,7 +20,8 @@ import {
   Clock,
   ShieldAlert,
   QrCode,
-  KeyRound
+  KeyRound,
+  Search
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -69,7 +70,9 @@ export function Navbar() {
     navigate('/');
   };
 
-  const isActive = (path) => location.pathname === path;
+  const isActive = (path) =>
+    location.pathname === path ||
+    (path === '/patient/lookup' && location.pathname.startsWith('/patient/track'));
 
   return (
     <>
@@ -172,7 +175,7 @@ export function Navbar() {
               { path: '/', label: t('navHome') || 'Home', icon: null, iconColor: '' },
               { path: '/doctors-info', label: t('navDoctors') || 'Doctors', icon: Stethoscope, iconColor: 'text-teal-600' },
               { path: '/book-appointment', label: t('navBook') || 'Book OPD', icon: Calendar, iconColor: 'text-emerald-600' },
-              { path: '/patient/dashboard', label: t('navWallet') || 'Wallet', icon: HeartPulse, iconColor: 'text-teal-600' },
+              { path: '/patient/lookup', label: t('navTrackOpd') || 'Track OPD', icon: Search, iconColor: 'text-cyan-600' },
               { path: '/voice', label: t('navVoice') || 'AI Voice', icon: Mic, iconColor: 'text-purple-600', activeClass: 'text-purple-700 bg-purple-50/90 border-purple-200 font-bold' },
               { path: '/display', label: t('navBoard') || 'Queue TV', icon: Monitor, iconColor: 'text-slate-500' },
               { path: '/checkin', label: t('navCheckIn') || 'QR Check-In', icon: QrCode, iconColor: 'text-teal-600' },
@@ -201,7 +204,7 @@ export function Navbar() {
           <div className="hidden lg:flex items-center space-x-2 shrink-0">
             {isAuthenticated ? (
               <div className="flex items-center space-x-2">
-                <div className="flex flex-col text-right max-w-[130px]">
+                <div className="flex flex-col text-right max-w-[95px] xl:max-w-[130px]">
                   <span className="text-xs font-bold text-slate-900 leading-tight truncate">
                     {user?.name || 'Authenticated User'}
                   </span>
@@ -213,10 +216,15 @@ export function Navbar() {
                 {user?.role === 'patient' ? (
                   <Link
                     to="/patient/dashboard"
-                    className="p-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 transition"
-                    title="Health Wallet"
+                    className={`whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl text-xs font-bold border transition ${
+                      isActive('/patient/dashboard')
+                        ? 'bg-[#007C9E] text-white border-[#007C9E] shadow-xs'
+                        : 'bg-teal-50 hover:bg-teal-100 text-teal-800 border-teal-200'
+                    }`}
+                    title={t('healthWallet') || 'My Health Records'}
                   >
-                    <HeartPulse className="w-5 h-5" />
+                    <HeartPulse className="w-4 h-4 shrink-0" />
+                    <span className="hidden xl:inline">{t('navRecords') || 'My Records'}</span>
                   </Link>
                 ) : (
                   <Link
@@ -290,8 +298,8 @@ export function Navbar() {
               { path: '/', label: t('home') || 'Home', icon: Activity, iconColor: 'text-teal-600' },
               { path: '/doctors-info', label: t('findDoctor') || 'Find My Doctor', icon: Stethoscope, iconColor: 'text-teal-600' },
               { path: '/book-appointment', label: t('bookAppointment') || 'Book Appointment', icon: Calendar, iconColor: 'text-emerald-600' },
-              { path: '/patient/dashboard', label: t('healthWallet') || 'Health Wallet', icon: HeartPulse, iconColor: 'text-teal-600' },
-              { path: '/patient', label: t('patientModule') || 'OPD Token Registration', icon: Activity, iconColor: 'text-cyan-600' },
+              { path: '/patient/lookup', label: t('trackToken') || 'Track OPD Token', icon: Search, iconColor: 'text-cyan-600' },
+              { path: '/patient', label: t('patientModule') || 'OPD Token Registration', icon: Activity, iconColor: 'text-teal-600' },
               { path: '/voice', label: t('voiceAssistantTitle') || 'Voice Assistant', icon: Mic, iconColor: 'text-purple-600', activeClass: 'bg-purple-50 text-purple-800 font-bold' },
               { path: '/display', label: t('displayBoard') || 'Queue Board', icon: Monitor, iconColor: 'text-slate-500' },
               { path: '/checkin', label: 'QR Self Check-In', icon: QrCode, iconColor: 'text-purple-600', activeClass: 'bg-purple-50 text-purple-800 font-bold' },
@@ -323,6 +331,16 @@ export function Navbar() {
                   <p className="text-[10px] text-teal-600 font-semibold uppercase">{user?.role}</p>
                 </div>
                 <div className="flex items-center space-x-2 shrink-0">
+                  {user?.role === 'patient' && (
+                    <Link
+                      to="/patient/dashboard"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition"
+                    >
+                      <HeartPulse className="w-3.5 h-3.5" />
+                      <span>{t('navRecords') || 'My Records'}</span>
+                    </Link>
+                  )}
                   {isStaff && (
                     <button
                       type="button"
