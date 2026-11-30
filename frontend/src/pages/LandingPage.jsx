@@ -170,13 +170,19 @@ export function LandingPage() {
                 <span>BOOK APPOINTMENT</span>
               </Link>
 
-              <a
-                href="#services"
-                className="px-5 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold text-sm sm:text-base rounded-xl border border-white/25 backdrop-blur-md flex items-center space-x-2 transition touch-target tracking-wide uppercase"
+              <button
+                type="button"
+                onClick={() => {
+                  const target = document.getElementById('services');
+                  if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }}
+                className="px-5 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold text-sm sm:text-base rounded-xl border border-white/25 backdrop-blur-md flex items-center space-x-2 transition touch-target tracking-wide uppercase cursor-pointer"
               >
                 <Stethoscope className="w-5 h-5 text-[#FDB931]" />
                 <span>EXPLORE SERVICES</span>
-              </a>
+              </button>
 
               <Link
                 to="/patient/dashboard"
@@ -294,7 +300,7 @@ export function LandingPage() {
       </section>
 
       {/* SECTION C: QUICK SERVICES (Apollo-Inspired 5-Card Action Grid) */}
-      <section id="services" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 sm:-mt-14 relative z-20">
+      <section id="services" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 sm:-mt-14 relative z-20 scroll-mt-24">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {/* Card 1: Book Appointment */}
           <Link
