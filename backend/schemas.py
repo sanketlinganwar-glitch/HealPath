@@ -532,6 +532,7 @@ class PatientOTPRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     phone: str = Field(..., min_length=10, max_length=15)
+    email: Optional[str] = Field(default=None, max_length=120)
 
 
 class PatientOTPVerifyRequest(BaseModel):

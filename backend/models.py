@@ -68,6 +68,7 @@ class Patient(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100), nullable=False)
     phone = Column(String(20), nullable=False, index=True)
+    email = Column(String(120), nullable=True)
     age = Column(Integer, nullable=False)
     gender = Column(String(20), nullable=False)  # "male" | "female" | "other"
     uhid = Column(String(30), unique=True, index=True, nullable=True)  # e.g. "SH-445001-0042"
@@ -305,6 +306,7 @@ class PatientOTP(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     phone = Column(String(20), nullable=False, index=True)
+    email = Column(String(120), nullable=True)
     otp_hash = Column(String(128), nullable=False)
     purpose = Column(String(40), default="patient_login", nullable=False)
     expires_at = Column(DateTime, nullable=False)

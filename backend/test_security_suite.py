@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 import unittest
 from unittest.mock import MagicMock, patch
@@ -307,7 +308,19 @@ class TestSecuritySuite(unittest.TestCase):
 
     def test_04_otp_fails_closed_in_production_without_sms_gateway(self):
         with patch.object(app_config, "IS_PRODUCTION", True):
-            with patch.dict(os.environ, {"TWILIO_ACCOUNT_SID": "", "TWILIO_AUTH_TOKEN": "", "FAST2SMS_API_KEY": ""}, clear=False):
+            with patch.dict(
+                os.environ,
+                {
+                    "TWILIO_ACCOUNT_SID": "",
+                    "TWILIO_AUTH_TOKEN": "",
+                    "TWILIO_FROM_NUMBER": "",
+                    "FAST2SMS_API_KEY": "",
+                    "BREVO_API_KEY": "",
+                    "RESEND_API_KEY": "",
+                    "OTP_FROM_EMAIL": "",
+                },
+                clear=False,
+            ):
                 r = client.post("/api/patient/auth/otp/request", json={"phone": "9876543210"})
                 self.assertEqual(r.status_code, 503)
 
@@ -920,6 +933,132 @@ class TestSecuritySuite(unittest.TestCase):
         # Past date returns empty cleanly; today past hours show unavailable_reason == 'past'
         past_date = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
         self.assertEqual(client.get(f"/api/appointments/slots?doctor_id={off_doc.id}&date_str={past_date}").json(), [])
+
+    def test_22_email_otp_brevo_resend_and_idor_guards(self):
+        """Verify HTTPS Email OTP (Brevo + Resend), email normalization, and account-binding IDOR protection."""
+        new_phone = "9111222333"
+        resend_phone = "9111222444"
+        for p in (new_phone, resend_phone):
+            self.db.query(PatientOTP).filter(PatientOTP.phone == p).delete()
+            self.db.query(Patient).filter(Patient.phone == p).delete()
+        self.db.commit()
+
+        captured = []
+
+        class _FakeResp:
+            def __init__(self, status_code=201):
+                self.status_code = status_code
+
+        class _FakeClient:
+            def __init__(self, status_code=201):
+                self.status_code = status_code
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def post(self, url, json=None, headers=None):
+                captured.append({"url": url, "json": json, "headers": headers})
+                return _FakeResp(self.status_code)
+
+        brevo_env = {
+            "TWILIO_ACCOUNT_SID": "",
+            "TWILIO_AUTH_TOKEN": "",
+            "TWILIO_FROM_NUMBER": "",
+            "FAST2SMS_API_KEY": "",
+            "BREVO_API_KEY": "brevo-test-key",
+            "RESEND_API_KEY": "",
+            "OTP_FROM_EMAIL": "noreply@healpath.test",
+        }
+        with patch.object(app_config, "IS_PRODUCTION", True):
+            with patch.dict(os.environ, brevo_env, clear=False):
+                with patch("backend.services.otp_service.httpx.Client", return_value=_FakeClient(201)):
+                    # Missing email rejected for brand-new patient when Email OTP active
+                    r_no_email = client.post("/api/patient/auth/otp/request", json={"phone": new_phone})
+                    self.assertEqual(r_no_email.status_code, 422)
+
+                    # Invalid email format rejected
+                    r_bad_email = client.post(
+                        "/api/patient/auth/otp/request",
+                        json={"phone": new_phone, "email": "not-an-email"},
+                    )
+                    self.assertEqual(r_bad_email.status_code, 422)
+
+                    # Existing phone without bound email cannot be hijacked via arbitrary email
+                    r_hijack_existing = client.post(
+                        "/api/patient/auth/otp/request",
+                        json={"phone": self.phone_a, "email": "attacker@example.com"},
+                    )
+                    self.assertEqual(r_hijack_existing.status_code, 403)
+
+                    # Valid new phone + email dispatches via Brevo REST endpoint and masks recipient
+                    r_ok = client.post(
+                        "/api/patient/auth/otp/request",
+                        json={"phone": new_phone, "email": "Patient.New@Example.com"},
+                    )
+                    self.assertEqual(r_ok.status_code, 200, r_ok.text)
+                    body_ok = r_ok.json()
+                    self.assertEqual(body_ok["delivery_channel"], "email")
+                    self.assertEqual(body_ok["masked_target"], "p***@example.com")
+                    self.assertEqual(len(captured), 1)
+                    self.assertEqual(captured[0]["url"], "https://api.brevo.com/v3/smtp/email")
+                    self.assertEqual(captured[0]["headers"].get("api-key"), "brevo-test-key")
+                    m = re.search(r"\b(\d{6})\b", captured[0]["json"]["textContent"])
+                    self.assertIsNotNone(m)
+                    dispatched_otp = m.group(1)
+
+                    # Verify OTP binds email onto created patient record cleanly
+                    r_ver = client.post("/api/patient/auth/otp/verify", json={"phone": new_phone, "otp": dispatched_otp})
+                    self.assertEqual(r_ver.status_code, 200, r_ver.text)
+                    created_patient = self.db.query(Patient).filter(Patient.phone == new_phone).first()
+                    self.assertIsNotNone(created_patient)
+                    self.assertEqual(created_patient.email, "patient.new@example.com")
+
+                    # Bound account blocks mismatched email & allows omitted email fallback
+                    self.db.query(PatientOTP).filter(PatientOTP.phone == new_phone).delete()
+                    self.db.commit()
+                    r_mismatch = client.post(
+                        "/api/patient/auth/otp/request",
+                        json={"phone": new_phone, "email": "attacker@example.com"},
+                    )
+                    self.assertEqual(r_mismatch.status_code, 403)
+
+                    r_reuse = client.post("/api/patient/auth/otp/request", json={"phone": new_phone})
+                    self.assertEqual(r_reuse.status_code, 200, r_reuse.text)
+                    self.assertEqual(captured[-1]["json"]["to"][0]["email"], "patient.new@example.com")
+
+                    # Same email cannot be claimed by another new phone
+                    r_dup_email = client.post(
+                        "/api/patient/auth/otp/request",
+                        json={"phone": resend_phone, "email": "patient.new@example.com"},
+                    )
+                    self.assertEqual(r_dup_email.status_code, 409)
+
+                # Upstream gateway error returns 503 cleanly
+                with patch("backend.services.otp_service.httpx.Client", return_value=_FakeClient(500)):
+                    self.db.query(PatientOTP).filter(PatientOTP.phone == resend_phone).delete()
+                    self.db.commit()
+                    r_fail = client.post(
+                        "/api/patient/auth/otp/request",
+                        json={"phone": resend_phone, "email": "resend.user@example.com"},
+                    )
+                    self.assertEqual(r_fail.status_code, 503)
+
+            # Resend HTTPS provider verification
+            resend_env = {**brevo_env, "BREVO_API_KEY": "", "RESEND_API_KEY": "re_test_123"}
+            with patch.dict(os.environ, resend_env, clear=False):
+                with patch("backend.services.otp_service.httpx.Client", return_value=_FakeClient(200)):
+                    self.db.query(PatientOTP).filter(PatientOTP.phone == resend_phone).delete()
+                    self.db.commit()
+                    r_resend = client.post(
+                        "/api/patient/auth/otp/request",
+                        json={"phone": resend_phone, "email": "resend.user@example.com"},
+                    )
+                    self.assertEqual(r_resend.status_code, 200, r_resend.text)
+                    self.assertEqual(captured[-1]["url"], "https://api.resend.com/emails")
+                    self.assertEqual(captured[-1]["headers"].get("Authorization"), "Bearer re_test_123")
 
 
 if __name__ == "__main__":

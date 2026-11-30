@@ -115,6 +115,7 @@ def migrate_db(eng):
             "patients",
             _cols("patients"),
             [
+                ("email", "email VARCHAR(120)", "IF NOT EXISTS email VARCHAR(120)"),
                 ("uhid", "uhid VARCHAR(30)", "IF NOT EXISTS uhid VARCHAR(30)"),
                 ("blood_group", "blood_group VARCHAR(10)", "IF NOT EXISTS blood_group VARCHAR(10)"),
                 ("allergies", "allergies VARCHAR(200)", "IF NOT EXISTS allergies VARCHAR(200)"),
@@ -123,6 +124,16 @@ def migrate_db(eng):
                 ("opted_out_at", "opted_out_at DATETIME", "IF NOT EXISTS opted_out_at TIMESTAMP"),
                 ("session_version", "session_version INTEGER DEFAULT 1 NOT NULL", "IF NOT EXISTS session_version INTEGER DEFAULT 1 NOT NULL"),
                 ("is_active", "is_active BOOLEAN DEFAULT 1 NOT NULL", "IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE NOT NULL"),
+            ],
+        )
+
+        _ensure_additive_columns(
+            conn,
+            dialect,
+            "patient_otps",
+            _cols("patient_otps"),
+            [
+                ("email", "email VARCHAR(120)", "IF NOT EXISTS email VARCHAR(120)"),
             ],
         )
 

@@ -40,8 +40,8 @@ export function AuthProvider({ children }) {
     return userData;
   };
 
-  const requestPatientOtp = async (phone) => {
-    return apiRequestPatientOtp(phone);
+  const requestPatientOtp = async (phone, email = null) => {
+    return apiRequestPatientOtp(phone, email);
   };
 
   const _persistPatientSession = (res) => {

@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   HeartPulse,
   Phone,
+  Mail,
   CheckCircle2,
   RefreshCw,
 } from 'lucide-react';
@@ -22,8 +23,10 @@ export function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [deliveryChannel, setDeliveryChannel] = useState('sms');
   const [resendCooldown, setResendCooldown] = useState(0);
   const [statusMsg, setStatusMsg] = useState('');
   const [loading, setLoading] = useState(false);
@@ -79,17 +82,33 @@ export function LoginPage() {
     setErrorMsg('');
     setStatusMsg('');
     try {
-      const res = await requestPatientOtp(cleanPhone);
+      const res = await requestPatientOtp(cleanPhone, email.trim() || null);
+      const channel = res.delivery_channel || 'sms';
+      setDeliveryChannel(channel);
       setOtpSent(true);
       setOtp('');
       setResendCooldown(res.resend_cooldown_seconds || 30);
-      setStatusMsg(res.message || 'Verification OTP sent to your registered mobile number.');
+      if (channel === 'dev_mock') {
+        setStatusMsg('');
+        setErrorMsg(
+          'Live SMS/Email OTP gateway is not configured on this server (dev_mock mode) — no external OTP was sent. Configure Twilio, Fast2SMS, Brevo, or Resend keys in backend environment.'
+        );
+      } else {
+        setStatusMsg(res.message || 'Verification OTP sent.');
+      }
     } catch (err) {
       const retry = err.response?.headers?.['retry-after'];
       if (retry && !Number.isNaN(Number(retry))) {
         setResendCooldown(Number(retry));
       }
-      setErrorMsg(err.response?.data?.detail || 'Unable to send verification OTP at this time.');
+      const rawDetail = err.response?.data?.detail;
+      const detail =
+        typeof rawDetail === 'string'
+          ? rawDetail
+          : Array.isArray(rawDetail)
+            ? rawDetail.map((d) => d?.msg || 'Validation error').join(', ')
+            : 'Unable to send verification OTP at this time.';
+      setErrorMsg(detail);
     } finally {
       setLoading(false);
     }
@@ -187,10 +206,16 @@ export function LoginPage() {
                 {otpSent && (
                   <button
                     type="button"
-                    onClick={() => { setOtpSent(false); setOtp(''); setStatusMsg(''); setErrorMsg(''); }}
+                    onClick={() => {
+                      setOtpSent(false);
+                      setOtp('');
+                      setDeliveryChannel('sms');
+                      setStatusMsg('');
+                      setErrorMsg('');
+                    }}
                     className="text-[11px] font-bold text-[#007C9E] hover:underline"
                   >
-                    Change Number
+                    Change Number / Email
                   </button>
                 )}
               </div>
@@ -210,10 +235,31 @@ export function LoginPage() {
               </div>
             </div>
 
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-slate-700">
+                Email Address <span className="font-normal text-slate-400">(for Email OTP fallback)</span>
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <Mail className="w-4 h-4 text-[#007C9E]" />
+                </div>
+                <input
+                  type="email"
+                  disabled={otpSent}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com (receives OTP if SMS is off)"
+                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#007C9E]/20 focus:border-[#007C9E] focus:bg-white font-medium disabled:opacity-70"
+                />
+              </div>
+            </div>
+
             {otpSent && (
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700">6-Digit SMS Verification OTP</label>
+                  <label className="text-xs font-bold text-slate-700">
+                    {deliveryChannel === 'email' ? '6-Digit Email Verification OTP' : '6-Digit Verification OTP'}
+                  </label>
                   <button
                     type="button"
                     disabled={loading || resendCooldown > 0}

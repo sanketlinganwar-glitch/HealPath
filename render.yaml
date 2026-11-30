@@ -44,5 +44,6 @@ services:
       # - DATABASE_URL (Render Managed PostgreSQL connection URI, postgres:// or postgresql://)
       # - REDIS_URL (Managed Redis URL, e.g. rediss://user:pass@host:port/0 for multi-worker rate limits)
       # - TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_FROM_NUMBER OR FAST2SMS_API_KEY
+      # - OR Free HTTPS Email OTP fallback: BREVO_API_KEY + OTP_FROM_EMAIL (or RESEND_API_KEY)
       # - WHATSAPP_APP_SECRET / WHATSAPP_WEBHOOK_VERIFY_TOKEN
       # - HARDWARE_DEVICE_SECRET

@@ -93,13 +93,19 @@ def _assert_phone_matches_patient(phone_param: Optional[str], current_patient: P
         )
 
 
-def _find_or_create_verified_patient(db: Session, clean_phone: str, name: Optional[str] = None) -> Patient:
+def _find_or_create_verified_patient(
+    db: Session,
+    clean_phone: str,
+    name: Optional[str] = None,
+    email: Optional[str] = None,
+) -> Patient:
     patient = db.query(Patient).filter(Patient.phone == clean_phone).first()
     if not patient:
         clean_name = name.strip() if name and name.strip() else f"Patient {clean_phone[-4:]}"
         patient = Patient(
             name=clean_name,
             phone=clean_phone,
+            email=email,
             age=35,
             gender="other",
             created_at=datetime.now(),
@@ -125,6 +131,7 @@ def request_login_otp(
         result = request_patient_otp(
             db,
             raw_phone=payload.phone,
+            raw_email=payload.email,
             request_ip=client_ip,
             purpose="patient_login",
         )
@@ -170,7 +177,7 @@ def verify_login_otp(
     client_ip = get_client_ip(request)
     try:
         clean_phone = normalize_phone(payload.phone)
-        verify_patient_otp(db, raw_phone=clean_phone, otp_code=payload.otp, purpose="patient_login")
+        verified_email = verify_patient_otp(db, raw_phone=clean_phone, otp_code=payload.otp, purpose="patient_login")
     except OTPError as exc:
         log_security_audit(
             db,
@@ -185,7 +192,7 @@ def verify_login_otp(
         )
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
-    patient = _find_or_create_verified_patient(db, clean_phone, name=payload.name)
+    patient = _find_or_create_verified_patient(db, clean_phone, name=payload.name, email=verified_email)
     token_bundle = _issue_patient_token(db, patient)
 
     log_security_audit(
@@ -235,7 +242,7 @@ def patient_login(
 
     try:
         clean_phone = normalize_phone(payload.phone)
-        verify_patient_otp(db, raw_phone=clean_phone, otp_code=payload.otp, purpose="patient_login")
+        verified_email = verify_patient_otp(db, raw_phone=clean_phone, otp_code=payload.otp, purpose="patient_login")
     except OTPError as exc:
         log_security_audit(
             db,
@@ -250,7 +257,7 @@ def patient_login(
         )
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
-    patient = _find_or_create_verified_patient(db, clean_phone)
+    patient = _find_or_create_verified_patient(db, clean_phone, email=verified_email)
     token_bundle = _issue_patient_token(db, patient)
 
     log_security_audit(
