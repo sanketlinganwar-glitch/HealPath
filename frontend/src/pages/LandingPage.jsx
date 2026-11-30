@@ -70,6 +70,34 @@ export function LandingPage() {
     'Orthopedics': Bone,
     'Pediatrics': Baby,
     'ENT': Eye,
+    'Gynecology': HeartPulse,
+    'Gynaecology': HeartPulse,
+    'Ophthalmology': Eye,
+    'Dermatology': Sparkles,
+    'Neurology': Activity,
+    'Dentistry': Stethoscope,
+    'General Surgery': Stethoscope,
+  };
+
+  const getDepartmentDescription = (name) => {
+    const map = {
+      'General Medicine': 'Primary diagnosis, chronic disease management, fever, infections, and 24/7 intensive critical care.',
+      'Cardiology': 'Comprehensive non-invasive cardiac evaluation, ECG, 2D Echo, hypertension, and ischemic heart conditions.',
+      'Orthopedics': 'Fracture management, joint replacement, arthroscopy, spine health, and digital sonography diagnostics.',
+      'Pediatrics': 'Comprehensive child health, pediatric acute care, neonatology, immunization, and growth monitoring.',
+      'ENT': 'Advanced diagnostic microscopy, sinus treatment, hearing evaluations, and head-and-neck surgical care.',
+      'Gynecology': 'Antenatal care, maternity services, laparoscopic gynecological care, and women’s wellness clinics.',
+      'Gynaecology': 'Antenatal care, maternity services, laparoscopic gynecological care, and women’s wellness clinics.',
+      'Ophthalmology': 'Comprehensive vision screening, cataract microsurgery, glaucoma clinics, and retinal diagnostics.',
+      'Dermatology': 'Clinical skin, hair, and nail care, allergy evaluation, and evidence-based dermatological procedures.',
+      'Neurology': 'Stroke triage, headache & migraine clinics, epilepsy care, and neuro-rehabilitation.',
+      'Dentistry': 'Preventive dental care, restorative endodontics, and oral maxillofacial procedures.',
+      'General Surgery': 'Minimally invasive laparoscopic surgery, trauma procedures, and post-operative surgical care.',
+    };
+    return (
+      map[name] ||
+      'Dedicated specialist OPD consultations, digital diagnostics, and streamlined queue-tracked hospital care.'
+    );
   };
 
   return (
@@ -218,8 +246,8 @@ export function LandingPage() {
               <div className="space-y-3">
                 <p className="text-xs uppercase tracking-wider text-slate-400 font-bold">Featured Hospital Specialists</p>
                 
-                <div className="bg-white/5 rounded-2xl p-3 border border-white/10 flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
+                <div className="bg-white/5 hover:bg-white/10 transition-colors rounded-2xl p-3 border border-white/10 flex items-center justify-between gap-2">
+                  <div className="flex items-center space-x-3 min-w-0">
                     <div className="w-12 h-12 rounded-xl overflow-hidden border border-teal-400/30 flex-shrink-0 bg-teal-950/40">
                       <img
                         src={resolveAssetUrl('/images/doctors/dr_sunil_agrawal.jpg')}
@@ -228,18 +256,18 @@ export function LandingPage() {
                         className="w-full h-full object-cover object-top"
                       />
                     </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-white">Dr. Sunil M. Agrawal</h4>
-                      <p className="text-xs text-teal-200">M.S. (Ortho & Surgery) • MMC 74218</p>
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-bold text-white truncate">Dr. Sunil M. Agrawal</h4>
+                      <p className="text-xs text-teal-200 truncate">M.S. (Ortho &amp; Surgery) • MMC 74218</p>
                     </div>
                   </div>
-                  <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
-                    OPD Available
+                  <span className="text-[10px] uppercase font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 shrink-0">
+                    Available
                   </span>
                 </div>
 
-                <div className="bg-white/5 rounded-2xl p-3 border border-white/10 flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
+                <div className="bg-white/5 hover:bg-white/10 transition-colors rounded-2xl p-3 border border-white/10 flex items-center justify-between gap-2">
+                  <div className="flex items-center space-x-3 min-w-0">
                     <div className="w-12 h-12 rounded-xl overflow-hidden border border-teal-400/30 flex-shrink-0 bg-teal-950/40">
                       <img
                         src={resolveAssetUrl('/images/doctors/dr_vijay_kawalkar.jpg')}
@@ -248,18 +276,18 @@ export function LandingPage() {
                         className="w-full h-full object-cover object-top"
                       />
                     </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-white">Dr. Vijay S. Kawalkar</h4>
-                      <p className="text-xs text-teal-200">M.S. (Gen Surgery), FIAGES • MMC 65192</p>
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-bold text-white truncate">Dr. Vijay S. Kawalkar</h4>
+                      <p className="text-xs text-teal-200 truncate">M.S. (Gen Surgery), FIAGES • MMC 65192</p>
                     </div>
                   </div>
-                  <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
-                    OPD Available
+                  <span className="text-[10px] uppercase font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 shrink-0">
+                    Available
                   </span>
                 </div>
 
-                <div className="bg-white/5 rounded-2xl p-3 border border-white/10 flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
+                <div className="bg-white/5 hover:bg-white/10 transition-colors rounded-2xl p-3 border border-white/10 flex items-center justify-between gap-2">
+                  <div className="flex items-center space-x-3 min-w-0">
                     <div className="w-12 h-12 rounded-xl overflow-hidden border border-teal-400/30 flex-shrink-0 bg-teal-950/40">
                       <img
                         src={resolveAssetUrl('/images/doctors/dr_vinay_pande.jpg')}
@@ -268,30 +296,34 @@ export function LandingPage() {
                         className="w-full h-full object-cover object-top"
                       />
                     </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-white">Dr. Vinay Pande</h4>
-                      <p className="text-xs text-teal-200">M.D. (Pulmonary Medicine) • MMC 81290</p>
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-bold text-white truncate">Dr. Vinay Pande</h4>
+                      <p className="text-xs text-teal-200 truncate">M.D. (Pulmonary Medicine) • MMC 81290</p>
                     </div>
                   </div>
-                  <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
-                    OPD Available
+                  <span className="text-[10px] uppercase font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 shrink-0">
+                    Available
                   </span>
                 </div>
               </div>
 
-              {/* Hospital Credentials Badges */}
-              <div className="pt-2 grid grid-cols-3 gap-2 text-center">
-                <div className="bg-white/5 p-2 rounded-xl border border-white/5">
-                  <p className="text-lg font-black text-teal-300">12+</p>
-                  <p className="text-[10px] text-slate-300">Specialists</p>
+              {/* Dynamic Live Hospital Credentials Badges */}
+              <div className="pt-2 grid grid-cols-3 gap-2.5 text-center">
+                <div className="bg-white/5 p-2.5 rounded-xl border border-white/10">
+                  <p className="text-lg font-black text-teal-300">
+                    {loading ? '—' : `${doctors.length || 32}+`}
+                  </p>
+                  <p className="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">Specialists</p>
                 </div>
-                <div className="bg-white/5 p-2 rounded-xl border border-white/5">
-                  <p className="text-lg font-black text-emerald-300">5</p>
-                  <p className="text-[10px] text-slate-300">Departments</p>
+                <div className="bg-white/5 p-2.5 rounded-xl border border-white/10">
+                  <p className="text-lg font-black text-emerald-300">
+                    {loading ? '—' : `${departments.length || 10}`}
+                  </p>
+                  <p className="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">Departments</p>
                 </div>
-                <div className="bg-white/5 p-2 rounded-xl border border-white/5">
-                  <p className="text-lg font-black text-teal-300">24/7</p>
-                  <p className="text-[10px] text-slate-300">Emergency</p>
+                <div className="bg-[#FDB931]/10 p-2.5 rounded-xl border border-[#FDB931]/30">
+                  <p className="text-lg font-black text-[#FDB931]">24/7</p>
+                  <p className="text-[10px] uppercase tracking-wider text-[#FEF6DF] font-semibold">Emergency</p>
                 </div>
               </div>
             </div>
@@ -440,62 +472,81 @@ export function LandingPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {departments.map((dept) => {
-            const Icon = departmentIcons[dept.name] || Activity;
-            const docCount = getDoctorCount(dept.id);
-
-            return (
+          {loading && departments.length === 0 ? (
+            [1, 2, 3, 4, 5, 6].map((n) => (
               <div
-                key={dept.id}
-                className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs hover:shadow-xl hover:border-teal-400 transition-all flex flex-col justify-between group space-y-4"
+                key={n}
+                className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4 animate-pulse"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <Icon className="w-6 h-6 stroke-[2.2]" />
-                    </div>
-                    <span className="text-[11px] font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">
-                      Code: {dept.code}
-                    </span>
-                  </div>
-
-                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-teal-700 transition-colors">
-                    {dept.name}
-                  </h3>
-
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    {dept.name === 'General Medicine' && 'Primary diagnosis, chronic disease management, fever, infections, and 24/7 intensive critical care.'}
-                    {dept.name === 'Cardiology' && 'Comprehensive non-invasive cardiac evaluation, ECG, 2D Echo, hypertension, and ischemic heart conditions.'}
-                    {dept.name === 'Orthopedics' && 'Fracture management, joint replacement, arthroscopy, spine health, and digital sonography diagnostics.'}
-                    {dept.name === 'Pediatrics' && 'Comprehensive child health, pediatric acute care, neonatology, immunization, and maternal gynecology.'}
-                    {dept.name === 'ENT' && 'Advanced diagnostic microscopy, sinus treatment, hearing evaluations, and head-and-neck surgical care.'}
-                  </p>
-
-                  <div className="flex items-center space-x-2 text-xs text-slate-600 font-medium">
-                    <Stethoscope className="w-4 h-4 text-teal-600" />
-                    <span>{docCount} Verified Specialist{docCount !== 1 ? 's' : ''} on Roster</span>
-                  </div>
+                <div className="flex items-center justify-between">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-200" />
+                  <div className="w-16 h-6 rounded-full bg-slate-100" />
                 </div>
-
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                  <Link
-                    to={`/doctors-info?dept=${dept.id}`}
-                    className="text-xs font-bold text-teal-600 hover:text-teal-800 transition flex items-center space-x-1"
-                  >
-                    <span>View Doctors</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </Link>
-
-                  <Link
-                    to={`/book-appointment?dept_id=${dept.id}`}
-                    className="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-xs transition"
-                  >
-                    Book OPD
-                  </Link>
+                <div className="h-5 w-2/3 bg-slate-200 rounded-lg" />
+                <div className="space-y-2">
+                  <div className="h-3 bg-slate-100 rounded" />
+                  <div className="h-3 w-5/6 bg-slate-100 rounded" />
+                </div>
+                <div className="pt-4 border-t border-slate-100 flex justify-between">
+                  <div className="h-4 w-24 bg-slate-100 rounded" />
+                  <div className="h-7 w-20 bg-slate-200 rounded-xl" />
                 </div>
               </div>
-            );
-          })}
+            ))
+          ) : (
+            departments.map((dept) => {
+              const Icon = departmentIcons[dept.name] || Activity;
+              const docCount = getDoctorCount(dept.id);
+
+              return (
+                <div
+                  key={dept.id}
+                  className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs hover:shadow-xl hover:border-teal-400 hover:-translate-y-0.5 transition-all flex flex-col justify-between group space-y-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-50 to-cyan-100/70 text-[#007C9E] border border-[#B8DFEB]/70 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <Icon className="w-6 h-6 stroke-[2.2]" />
+                      </div>
+                      <span className="text-[11px] font-bold text-[#003B4D] bg-[#E8F6FA] border border-[#B8DFEB] px-2.5 py-1 rounded-full">
+                        Code: {dept.code}
+                      </span>
+                    </div>
+
+                    <h3 className="text-lg font-bold text-slate-900 group-hover:text-[#007C9E] transition-colors">
+                      {dept.name}
+                    </h3>
+
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      {getDepartmentDescription(dept.name)}
+                    </p>
+
+                    <div className="flex items-center space-x-2 text-xs text-slate-600 font-medium">
+                      <Stethoscope className="w-4 h-4 text-[#007C9E]" />
+                      <span>{docCount} Verified Specialist{docCount !== 1 ? 's' : ''} on Roster</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <Link
+                      to={`/doctors-info?dept=${dept.id}`}
+                      className="text-xs font-bold text-[#007C9E] hover:text-[#003B4D] transition flex items-center space-x-1"
+                    >
+                      <span>View Doctors</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </Link>
+
+                    <Link
+                      to={`/book-appointment?dept_id=${dept.id}`}
+                      className="px-3.5 py-1.5 rounded-xl bg-[#E8F6FA] hover:bg-[#007C9E] text-[#003B4D] hover:text-white font-bold text-xs transition"
+                    >
+                      Book OPD
+                    </Link>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </section>
 
@@ -504,7 +555,7 @@ export function LandingPage() {
         <div className="max-w-7xl mx-auto space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Patient Care & OPD Instructions
+              Patient Care &amp; OPD Instructions
             </h2>
             <p className="text-slate-600 text-xs sm:text-sm">
               We have designed the hospital workflow to minimize physical lobby crowding and prioritize clinical attention.
@@ -512,45 +563,39 @@ export function LandingPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-sm">
-                1
+            {[
+              {
+                step: 1,
+                title: 'Choose Specialist',
+                desc: 'Select your required department or physician, or use our AI symptom assistant to guide you to the right specialty.',
+              },
+              {
+                step: 2,
+                title: 'Book Guaranteed Slot',
+                desc: 'Select an available consultation time slot. You receive an instant booking code and verifiable digital QR pass.',
+              },
+              {
+                step: 3,
+                title: 'QR Entrance Check-In',
+                desc: 'On hospital arrival, flash your mobile QR code at our entrance scanner kiosk to confirm your arrival instantly.',
+              },
+              {
+                step: 4,
+                title: 'Relax & Track Turn',
+                desc: "Monitor live queue progress on lobby TV screens or your phone. Proceed directly to the doctor's room when called.",
+              },
+            ].map((item) => (
+              <div
+                key={item.step}
+                className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-[#7AC3D9] hover:-translate-y-0.5 hover:shadow-lg transition-all shadow-xs space-y-3"
+              >
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#007C9E] to-[#003B4D] text-white flex items-center justify-center font-black text-sm shadow-sm shadow-[#007C9E]/30">
+                  {item.step}
+                </div>
+                <h3 className="text-base font-bold text-slate-900">{item.title}</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
               </div>
-              <h3 className="text-base font-bold text-slate-900">Choose Specialist</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Select your required department or physician, or use our AI symptom assistant to guide you to the right specialty.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-sm">
-                2
-              </div>
-              <h3 className="text-base font-bold text-slate-900">Book Guaranteed Slot</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Select an available consultation time slot. You receive an instant booking code and verifiable digital QR pass.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-sm">
-                3
-              </div>
-              <h3 className="text-base font-bold text-slate-900">QR Entrance Check-In</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                On hospital arrival, flash your mobile QR code at our entrance scanner kiosk to confirm your arrival instantly.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-sm">
-                4
-              </div>
-              <h3 className="text-base font-bold text-slate-900">Relax & Track Turn</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Monitor live queue progress on lobby TV screens or your phone. Proceed directly to the doctor's room when called.
-              </p>
-            </div>
+            ))}
           </div>
 
           {/* Hospital Operating Hours & Timings */}
@@ -571,9 +616,9 @@ export function LandingPage() {
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">Emergency & Trauma</h4>
+                <h4 className="text-sm font-bold text-slate-900">Emergency &amp; Trauma</h4>
                 <p className="text-xs text-slate-600">24 Hours / 7 Days Active Emergency Care</p>
-                <p className="text-[11px] text-rose-600 font-semibold">Dedicated trauma & resuscitation unit</p>
+                <p className="text-[11px] text-rose-600 font-semibold">Dedicated trauma &amp; resuscitation unit</p>
               </div>
             </div>
 
@@ -582,9 +627,9 @@ export function LandingPage() {
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">Pharmacy & Diagnostics</h4>
+                <h4 className="text-sm font-bold text-slate-900">Pharmacy &amp; Diagnostics</h4>
                 <p className="text-xs text-slate-600">In-house pharmacy open 24/7</p>
-                <p className="text-[11px] text-emerald-600 font-semibold">Digital X-Ray, Sonography & Lab on site</p>
+                <p className="text-[11px] text-emerald-600 font-semibold">Digital X-Ray, Sonography &amp; Lab on site</p>
               </div>
             </div>
           </div>
@@ -599,11 +644,11 @@ export function LandingPage() {
             <div className="space-y-6">
               <div className="inline-flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-[#FDB931] bg-white/10 px-3 py-1 rounded-full border border-[#FDB931]/30">
                 <MapPin className="w-3.5 h-3.5" />
-                <span>Hospital Location & Contact</span>
+                <span>Hospital Location &amp; Contact</span>
               </div>
 
               <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                Sanjeevan Multispecialty Hospital & Research Institute
+                Sanjeevan Multispecialty Hospital &amp; Research Institute
               </h3>
 
               <div className="space-y-4 text-xs sm:text-sm text-slate-300">
@@ -620,7 +665,7 @@ export function LandingPage() {
                 <div className="flex items-start space-x-3">
                   <PhoneCall className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-white">24/7 Helpline & Ambulance:</strong>
+                    <strong className="text-white">24/7 Helpline &amp; Ambulance:</strong>
                     <p className="text-rose-300 font-bold text-base mt-0.5">+91 95526 25262</p>
                   </div>
                 </div>
@@ -635,34 +680,45 @@ export function LandingPage() {
               </div>
             </div>
 
-            <div className="pt-6 border-t border-slate-800 text-xs text-slate-400">
+            <div className="pt-6 border-t border-white/15 text-xs text-slate-300">
               <p>Conveniently located near Mahadev Mandir in Ratanlal Plots with dedicated ambulance parking and wheelchair accessibility.</p>
             </div>
           </div>
 
-          {/* Interactive Map Visualizer / Guidance Card */}
+          {/* Interactive Campus Map Visualizer / Guidance Card */}
           <div className="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-between space-y-6 bg-slate-50">
             <div>
-              <h4 className="text-lg font-bold text-slate-900 mb-2">Hospital Map & Directions</h4>
+              <h4 className="text-lg font-bold text-slate-900 mb-2">Hospital Map &amp; Directions</h4>
               <p className="text-xs text-slate-600 leading-relaxed mb-6">
                 Direct route access from Yavatmal Bus Stand (approx. 1.8 km) via Darwha Road. Follow signs toward Mahadev Mandir, Ratanlal Plots.
               </p>
 
-              {/* Map Illustration Box */}
-              <div className="w-full h-64 rounded-2xl bg-slate-200 border border-slate-300 relative overflow-hidden flex items-center justify-center text-center p-6 shadow-inner">
-                <div className="space-y-3">
-                  <div className="w-12 h-12 rounded-full bg-teal-600 text-white flex items-center justify-center mx-auto shadow-lg animate-bounce">
-                    <MapPin className="w-6 h-6" />
+              {/* Stylized Vector Campus Map Card */}
+              <div className="w-full h-64 rounded-2xl bg-campus-grid border border-[#B8DFEB] relative overflow-hidden flex items-center justify-center text-center p-6 shadow-inner">
+                {/* Road lines accent */}
+                <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-3 bg-white/80 border-y border-[#B8DFEB]/70" />
+                <div className="pointer-events-none absolute inset-y-0 left-1/3 w-3 bg-white/80 border-x border-[#B8DFEB]/70 rotate-12" />
+                <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-white/95 border border-[#B8DFEB] text-[10px] font-bold text-[#003B4D] shadow-xs absolute top-3 left-3">
+                  Darwha Rd &bull; Bus Stand (1.8 km)
+                </span>
+                <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-white/95 border border-[#B8DFEB] text-[10px] font-bold text-[#007C9E] shadow-xs absolute bottom-3 right-3">
+                  Mahadev Mandir Rd
+                </span>
+
+                <div className="relative z-10 bg-white/95 backdrop-blur-md px-6 py-5 rounded-2xl border border-[#B8DFEB] shadow-lg space-y-2.5 max-w-xs w-full">
+                  <div className="w-11 h-11 rounded-full bg-[#007C9E] text-white flex items-center justify-center mx-auto shadow-md relative">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#007C9E]/40" />
+                    <MapPin className="w-5 h-5 relative z-10" />
                   </div>
                   <div>
-                    <h5 className="text-sm font-bold text-slate-800">Sanjeevan Multispecialty Hospital</h5>
-                    <p className="text-xs text-slate-500">Ratanlal Plots, Yavatmal, MH 445001</p>
+                    <h5 className="text-sm font-extrabold text-[#003B4D]">Sanjeevan Multispecialty Hospital</h5>
+                    <p className="text-[11px] text-slate-500">Ratanlal Plots, Yavatmal, MH 445001</p>
                   </div>
                   <a
                     href="https://maps.google.com/?q=Sanjeevan+Hospital+Yavatmal"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center space-x-1.5 px-4 py-2 bg-white text-teal-700 hover:bg-teal-50 border border-teal-300 font-bold text-xs rounded-xl shadow-xs transition"
+                    className="inline-flex items-center space-x-1.5 px-4 py-2 bg-[#007C9E] hover:bg-[#00617D] text-white font-bold text-xs rounded-xl shadow-xs transition"
                   >
                     <span>Open in Google Maps</span>
                     <ArrowRight className="w-3.5 h-3.5" />

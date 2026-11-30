@@ -12,6 +12,8 @@ import {
   Mail,
   CheckCircle2,
   RefreshCw,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { getPatientAuthConfig } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -23,6 +25,7 @@ export function LoginPage() {
   const [activeTab, setActiveTab] = useState('patient'); // 'patient' | 'staff'
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showStaffPassword, setShowStaffPassword] = useState(false);
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
@@ -516,12 +519,20 @@ export function LoginPage() {
                   <Key className="w-4 h-4 text-[#007C9E]" />
                 </div>
                 <input
-                  type="password"
+                  type={showStaffPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#007C9E]/20 focus:border-[#007C9E] focus:bg-white font-medium"
+                  className="w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#007C9E]/20 focus:border-[#007C9E] focus:bg-white font-medium"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowStaffPassword((v) => !v)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
+                  aria-label="Toggle staff password visibility"
+                >
+                  {showStaffPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 

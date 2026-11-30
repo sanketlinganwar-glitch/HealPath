@@ -125,3 +125,20 @@
 .ai-orb-2 { animation: aiOrbDrift2 6.0s ease-in-out infinite; }
 .ai-orb-3 { animation: aiOrbDrift3 5.4s ease-in-out infinite; }
 .ai-orb-4 { animation: aiOrbDrift4 4.2s ease-in-out infinite; }
+
+@keyframes fadeInSlide {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fadeIn {
+  animation: fadeInSlide 0.18s ease-out;
+}
+
+.bg-campus-grid {
+  background-color: #eef6f9;
+  background-image:
+    linear-gradient(to right, rgba(0, 124, 158, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 124, 158, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+}

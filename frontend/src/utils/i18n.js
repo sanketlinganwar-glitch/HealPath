@@ -164,6 +164,17 @@ export const translations = {
     notificationsLog: "Notification Delivery Logs",
     offlineNotice: "Offline Mode: Showing cached data",
     reconnectedNotice: "Back Online: Synchronized with hospital server",
+
+    // Compact Top Navigation Labels
+    navHome: "Home",
+    navDoctors: "Doctors",
+    navBook: "Book OPD",
+    navWallet: "Wallet",
+    navVoice: "AI Voice",
+    navBoard: "Queue TV",
+    navCheckIn: "QR Check-In",
+    navPatientLogin: "Patient Login",
+    navStaffLogin: "Staff",
   },
   hi: {
     hospitalName: "हीलपाथ (HealPath)",
@@ -330,6 +341,17 @@ export const translations = {
     notificationsLog: "नोटिफिकेशन डिलीवरी लॉग",
     offlineNotice: "ऑफलाइन मोड: कैश्ड डेटा दिखाया जा रहा है",
     reconnectedNotice: "ऑनलाइन: सर्वर से पुनः कनेक्ट हुआ",
+
+    // Compact Top Navigation Labels
+    navHome: "होम",
+    navDoctors: "डॉक्टर",
+    navBook: "अपॉइंटमेंट",
+    navWallet: "वॉलेट",
+    navVoice: "एआई आवाज़",
+    navBoard: "लाइव बोर्ड",
+    navCheckIn: "QR चेक-इन",
+    navPatientLogin: "मरीज लॉगिन",
+    navStaffLogin: "स्टाफ",
   },
   mr: {
     hospitalName: "हीलपाथ (HealPath)",
@@ -496,5 +518,16 @@ export const translations = {
     notificationsLog: "नोटिफिकेशन डिलिव्हरी लॉग",
     offlineNotice: "ऑफलाइन मोड: कॅश केलेला डेटा दाखवला जात आहे",
     reconnectedNotice: "ऑनलाइन: रुग्णालय सर्व्हरशी कनेक्ट झाले",
+
+    // Compact Top Navigation Labels
+    navHome: "मुख्य",
+    navDoctors: "डॉक्टर",
+    navBook: "अपॉइंटमेंट",
+    navWallet: "वॉलेट",
+    navVoice: "एआय आवाज",
+    navBoard: "थेट बोर्ड",
+    navCheckIn: "QR चेक-इन",
+    navPatientLogin: "रुग्ण लॉगिन",
+    navStaffLogin: "कर्मचारी",
   }
 };

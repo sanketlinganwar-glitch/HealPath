@@ -142,108 +142,67 @@ export function Navbar() {
 
       {/* Main Navbar Navigation */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+        <div className="flex items-center justify-between gap-3 h-[72px]">
           {/* Hospital Logo & Identity */}
-          <Link to="/" className="flex items-center space-x-3 group">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#007C9E] to-[#2582A1] flex items-center justify-center text-white shadow-md shadow-[#007C9E]/25 group-hover:scale-105 transition-transform">
-              <Activity className="w-6 h-6 stroke-[2.5]" />
+          <Link to="/" className="flex items-center space-x-2.5 group shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#007C9E] to-[#2582A1] flex items-center justify-center text-white shadow-md shadow-[#007C9E]/25 group-hover:scale-105 transition-transform">
+              <Activity className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>
-              <div className="flex items-center space-x-1.5">
-                <span className="text-xl font-extrabold text-[#003B4D] tracking-tight">
+              <div className="flex items-center space-x-1.5 whitespace-nowrap">
+                <span className="text-lg xl:text-xl font-extrabold text-[#003B4D] tracking-tight">
                   Sanjeevan<span className="text-[#007C9E]">Care</span>
                 </span>
                 <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#FEF6DF] text-[#0F2A33] border border-[#FDB931]">
                   HealPath
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium tracking-tight -mt-0.5 hidden sm:block">
-                Multispecialty Hospital & Research Institute, Yavatmal
+              <p className="text-[11px] text-slate-500 font-medium tracking-tight -mt-0.5 hidden xl:block whitespace-nowrap">
+                Multispecialty Hospital &amp; Research Institute, Yavatmal
               </p>
             </div>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center space-x-1 xl:space-x-2">
-            <Link
-              to="/"
-              className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-colors touch-target ${
-                isActive('/') ? 'text-teal-700 bg-teal-50/80 font-bold' : 'text-slate-700 hover:text-teal-700 hover:bg-slate-50'
-              }`}
-            >
-              {t('home') || 'Home'}
-            </Link>
-
-            <Link
-              to="/doctors-info"
-              className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-colors flex items-center space-x-1.5 touch-target ${
-                isActive('/doctors-info') ? 'text-teal-700 bg-teal-50/80 font-bold' : 'text-slate-700 hover:text-teal-700 hover:bg-slate-50'
-              }`}
-            >
-              <Stethoscope className="w-4 h-4 text-teal-600" />
-              <span>{t('findDoctor') || 'Find My Doctor'}</span>
-            </Link>
-
-            <Link
-              to="/book-appointment"
-              className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-colors flex items-center space-x-1.5 touch-target ${
-                isActive('/book-appointment') ? 'text-teal-700 bg-teal-50/80 font-bold' : 'text-slate-700 hover:text-teal-700 hover:bg-slate-50'
-              }`}
-            >
-              <Calendar className="w-4 h-4 text-emerald-600" />
-              <span>{t('bookAppointment') || 'Book Appointment'}</span>
-            </Link>
-
-            <Link
-              to="/patient/dashboard"
-              className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-colors flex items-center space-x-1.5 touch-target ${
-                isActive('/patient/dashboard') ? 'text-teal-700 bg-teal-50/80 font-bold' : 'text-slate-700 hover:text-teal-700 hover:bg-slate-50'
-              }`}
-            >
-              <HeartPulse className="w-4 h-4 text-teal-600" />
-              <span>{t('healthWallet') || 'Health Wallet'}</span>
-            </Link>
-
-            <Link
-              to="/voice"
-              className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-colors flex items-center space-x-1.5 touch-target ${
-                isActive('/voice') ? 'text-purple-700 bg-purple-50 font-bold' : 'text-slate-700 hover:text-purple-700 hover:bg-slate-50'
-              }`}
-            >
-              <Mic className="w-4 h-4 text-purple-600" />
-              <span>{t('voiceAssistantTitle') || 'Voice Assistant'}</span>
-            </Link>
-
-            <Link
-              to="/display"
-              className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-colors flex items-center space-x-1.5 touch-target ${
-                isActive('/display') ? 'text-teal-700 bg-teal-50/80 font-bold' : 'text-slate-700 hover:text-teal-700 hover:bg-slate-50'
-              }`}
-            >
-              <Monitor className="w-4 h-4 text-slate-500" />
-              <span>{t('displayBoard') || 'Queue Board'}</span>
-            </Link>
-
-            <Link
-              to="/checkin"
-              className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-colors flex items-center space-x-1.5 touch-target ${
-                isActive('/checkin') ? 'text-teal-700 bg-teal-50 font-bold' : 'text-slate-700 hover:text-teal-700 hover:bg-slate-50'
-              }`}
-            >
-              <QrCode className="w-4 h-4 text-teal-600" />
-              <span>QR Check-In</span>
-            </Link>
+          {/* Desktop Navigation Links (Single-line layout across all laptop viewports) */}
+          <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1">
+            {[
+              { path: '/', label: t('navHome') || 'Home', icon: null, iconColor: '' },
+              { path: '/doctors-info', label: t('navDoctors') || 'Doctors', icon: Stethoscope, iconColor: 'text-teal-600' },
+              { path: '/book-appointment', label: t('navBook') || 'Book OPD', icon: Calendar, iconColor: 'text-emerald-600' },
+              { path: '/patient/dashboard', label: t('navWallet') || 'Wallet', icon: HeartPulse, iconColor: 'text-teal-600' },
+              { path: '/voice', label: t('navVoice') || 'AI Voice', icon: Mic, iconColor: 'text-purple-600', activeClass: 'text-purple-700 bg-purple-50/90 border-purple-200 font-bold' },
+              { path: '/display', label: t('navBoard') || 'Queue TV', icon: Monitor, iconColor: 'text-slate-500' },
+              { path: '/checkin', label: t('navCheckIn') || 'QR Check-In', icon: QrCode, iconColor: 'text-teal-600' },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item.path);
+              const activeStyle = item.activeClass || 'text-[#007C9E] bg-[#E8F6FA] border-[#B8DFEB] font-bold';
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-2.5 xl:px-3 h-10 rounded-xl text-xs xl:text-[13px] font-semibold border transition-all ${
+                    active
+                      ? activeStyle
+                      : 'text-slate-700 border-transparent hover:text-[#007C9E] hover:bg-slate-50'
+                  }`}
+                >
+                  {Icon && <Icon className={`w-3.5 h-3.5 shrink-0 ${item.iconColor}`} />}
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
           </nav>
 
           {/* Right Action: Auth / User Menu */}
-          <div className="hidden lg:flex items-center space-x-3">
+          <div className="hidden lg:flex items-center space-x-2 shrink-0">
             {isAuthenticated ? (
               <div className="flex items-center space-x-2">
-                <div className="flex flex-col text-right">
-                  <span className="text-xs font-bold text-slate-900 leading-tight">
+                <div className="flex flex-col text-right max-w-[130px]">
+                  <span className="text-xs font-bold text-slate-900 leading-tight truncate">
                     {user?.name || 'Authenticated User'}
                   </span>
-                  <span className="text-[10px] uppercase font-semibold text-teal-600 tracking-wider">
+                  <span className="text-[10px] uppercase font-semibold text-teal-600 tracking-wider truncate">
                     {user?.role === 'patient' ? `UHID: ${user?.uhid || 'Verified'}` : user?.role}
                   </span>
                 </div>
@@ -288,19 +247,19 @@ export function Navbar() {
                 </button>
               </div>
             ) : (
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-1.5">
                 <Link
                   to="/login"
-                  className="px-4 py-2.5 rounded-xl text-xs xl:text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-md shadow-teal-600/20 flex items-center space-x-2 transition transform hover:-translate-y-0.5 touch-target"
+                  className="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 h-10 rounded-xl text-xs font-bold text-white bg-[#007C9E] hover:bg-[#00617D] shadow-sm shadow-[#007C9E]/25 transition"
                 >
-                  <LogIn className="w-4 h-4" />
-                  <span>{t('patientLogin') || 'Patient Portal'}</span>
+                  <LogIn className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('navPatientLogin') || 'Patient Login'}</span>
                 </Link>
                 <Link
                   to="/login"
-                  className="px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-teal-700 hover:bg-slate-100 border border-slate-200 transition touch-target"
+                  className="whitespace-nowrap inline-flex items-center px-3 h-10 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#007C9E] hover:bg-slate-50 border border-slate-200 transition"
                 >
-                  <span>Staff</span>
+                  <span>{t('navStaffLogin') || 'Staff'}</span>
                 </Link>
               </div>
             )}
@@ -324,93 +283,33 @@ export function Navbar() {
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-3 shadow-xl animate-fadeIn">
           <nav className="flex flex-col space-y-1">
-            <Link
-              to="/"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
-                isActive('/') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <Activity className="w-5 h-5 text-teal-600" />
-              <span>{t('home') || 'Home'}</span>
-            </Link>
-
-            <Link
-              to="/doctors-info"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
-                isActive('/doctors-info') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <Stethoscope className="w-5 h-5 text-teal-600" />
-              <span>{t('findDoctor') || 'Find My Doctor'}</span>
-            </Link>
-
-            <Link
-              to="/book-appointment"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
-                isActive('/book-appointment') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <Calendar className="w-5 h-5 text-emerald-600" />
-              <span>{t('bookAppointment') || 'Book Appointment'}</span>
-            </Link>
-
-            <Link
-              to="/patient/dashboard"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
-                isActive('/patient/dashboard') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <HeartPulse className="w-5 h-5 text-teal-600" />
-              <span>{t('healthWallet') || 'Health Wallet'}</span>
-            </Link>
-
-            <Link
-              to="/patient"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
-                isActive('/patient') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <Activity className="w-5 h-5 text-cyan-600" />
-              <span>{t('patientModule') || 'OPD Token Registration'}</span>
-            </Link>
-
-            <Link
-              to="/voice"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
-                isActive('/voice') ? 'bg-purple-50 text-purple-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <Mic className="w-5 h-5 text-purple-600" />
-              <span>{t('voiceAssistantTitle') || 'Voice Assistant'}</span>
-            </Link>
-
-            <Link
-              to="/display"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
-                isActive('/display') ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <Monitor className="w-5 h-5 text-slate-500" />
-              <span>{t('displayBoard') || 'Queue Board'}</span>
-            </Link>
-
-            <Link
-              to="/checkin"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
-                isActive('/checkin') ? 'bg-purple-50 text-purple-800 font-bold' : 'text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <QrCode className="w-5 h-5 text-purple-600" />
-              <span>QR Self Check-In</span>
-            </Link>
+            {[
+              { path: '/', label: t('home') || 'Home', icon: Activity, iconColor: 'text-teal-600' },
+              { path: '/doctors-info', label: t('findDoctor') || 'Find My Doctor', icon: Stethoscope, iconColor: 'text-teal-600' },
+              { path: '/book-appointment', label: t('bookAppointment') || 'Book Appointment', icon: Calendar, iconColor: 'text-emerald-600' },
+              { path: '/patient/dashboard', label: t('healthWallet') || 'Health Wallet', icon: HeartPulse, iconColor: 'text-teal-600' },
+              { path: '/patient', label: t('patientModule') || 'OPD Token Registration', icon: Activity, iconColor: 'text-cyan-600' },
+              { path: '/voice', label: t('voiceAssistantTitle') || 'Voice Assistant', icon: Mic, iconColor: 'text-purple-600', activeClass: 'bg-purple-50 text-purple-800 font-bold' },
+              { path: '/display', label: t('displayBoard') || 'Queue Board', icon: Monitor, iconColor: 'text-slate-500' },
+              { path: '/checkin', label: 'QR Self Check-In', icon: QrCode, iconColor: 'text-purple-600', activeClass: 'bg-purple-50 text-purple-800 font-bold' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
+                    isActive(item.path)
+                      ? item.activeClass || 'bg-teal-50 text-teal-800 font-bold'
+                      : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <Icon className={`w-5 h-5 ${item.iconColor}`} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
           </nav>
 
           <div className="pt-3 border-t border-slate-100 flex flex-col space-y-2">
