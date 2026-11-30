@@ -295,7 +295,7 @@ export function DoctorsInfoPage() {
                   {/* Top Doctor Avatar & Status */}
                   <div className="flex items-start justify-between gap-3">
                     {doc.image_url ? (
-                      <div className="relative w-20 h-24 sm:w-24 sm:h-28 rounded-2xl overflow-hidden shadow-md border-2 border-teal-500/20 group-hover:border-teal-500 group-hover:shadow-lg transition-all bg-slate-100 shrink-0">
+                      <div className="relative w-20 sm:w-24 aspect-[9/10] rounded-2xl overflow-hidden shadow-md border-2 border-teal-500/20 group-hover:border-teal-500 group-hover:shadow-lg transition-all bg-slate-100 shrink-0">
                         <img
                           src={resolveAssetUrl(doc.image_url)}
                           alt={doc.name}

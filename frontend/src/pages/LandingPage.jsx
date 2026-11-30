@@ -541,42 +541,64 @@ export function LandingPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {featuredConsultants.map((doc) => {
             const duty = getDutyMeta(doc);
+            const initials = (doc.name || 'Dr')
+              .replace(/^Dr\.?\s+/i, '')
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((part) => part[0])
+              .join('')
+              .toUpperCase();
             return (
               <div
                 key={doc.id}
                 className="bg-white rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-xl hover:border-[#7AC3D9] transition-all overflow-hidden flex flex-col justify-between group"
               >
                 <div>
-                  <div className="relative h-56 bg-slate-100 overflow-hidden">
-                    <img
-                      src={resolveAssetUrl(doc.image_url)}
-                      alt={doc.name}
-                      loading="lazy"
-                      className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-900/60 to-transparent" />
+                  <div className="px-5 pt-4 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#007C9E] bg-[#E8F6FA] px-2.5 py-1 rounded-full truncate">
+                      {doc.department_name || 'Specialist Care'}
+                    </span>
                     <span
-                      className={`absolute top-3 right-3 inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border backdrop-blur-xs ${duty.pill}`}
+                      className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${duty.pill}`}
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${duty.dot}`} />
                       <span>{duty.label}</span>
                     </span>
-                    {doc.registration_number && (
-                      <span className="absolute bottom-3 left-3 px-2.5 py-0.5 rounded-md bg-white/95 text-[10px] font-bold text-[#003344] shadow-xs">
-                        {doc.registration_number}
+                  </div>
+
+                  <div className="mt-3 bg-gradient-to-b from-[#EAF5F8] via-[#F2F9FB] to-white px-5 pt-3 pb-2 flex justify-center border-y border-slate-100/80">
+                    <div className="relative w-48 sm:w-52 aspect-[9/10] rounded-2xl overflow-hidden border border-[#CBE4ED] bg-gradient-to-b from-[#E8F4F8] to-[#D8EEF5] shadow-xs flex items-center justify-center">
+                      <span className="text-2xl font-extrabold text-[#005C78] select-none">
+                        {initials || 'DR'}
                       </span>
-                    )}
+                      {doc.image_url && (
+                        <img
+                          src={resolveAssetUrl(doc.image_url)}
+                          alt={doc.name}
+                          loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                          className="relative z-10 w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
+                        />
+                      )}
+                    </div>
                   </div>
 
                   <div className="p-5 space-y-2">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#007C9E]">
-                      {doc.department_name || 'Specialist Care'}
-                    </p>
                     <h3 className="text-lg font-extrabold text-slate-900">{doc.name}</h3>
                     <p className="text-xs font-semibold text-slate-700">{doc.qualification}</p>
                     <p className="text-xs text-slate-500">{doc.specialization}</p>
+                    {doc.registration_number && (
+                      <div className="pt-0.5">
+                        <span className="inline-block px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200/80 text-[10px] font-bold text-[#003344]">
+                          {doc.registration_number}
+                        </span>
+                      </div>
+                    )}
 
-                    <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100">
+                    <div className="pt-2 flex items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-slate-100">
                       <span className="font-medium truncate">{doc.room || 'OPD Wing'}</span>
                       <span className="font-semibold text-slate-700 shrink-0">
                         {doc.shift_start || '09:00'} – {doc.shift_end || '17:00'}
