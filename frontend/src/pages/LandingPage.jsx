@@ -568,20 +568,29 @@ export function LandingPage() {
                   </div>
 
                   <div className="mt-3 bg-gradient-to-b from-[#EAF5F8] via-[#F2F9FB] to-white px-5 pt-3 pb-2 flex justify-center border-y border-slate-100/80">
-                    <div className="relative w-48 sm:w-52 aspect-[9/10] rounded-2xl overflow-hidden border border-[#CBE4ED] bg-gradient-to-b from-[#E8F4F8] to-[#D8EEF5] shadow-xs flex items-center justify-center">
-                      <span className="text-2xl font-extrabold text-[#005C78] select-none">
-                        {initials || 'DR'}
-                      </span>
-                      {doc.image_url && (
-                        <img
-                          src={resolveAssetUrl(doc.image_url)}
-                          alt={doc.name}
-                          loading="lazy"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                          className="relative z-10 w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
-                        />
+                    <div className="relative w-48 sm:w-52 aspect-[9/10] rounded-2xl overflow-hidden border border-[#CBE4ED] bg-[#E8F4F8] shadow-xs">
+                      {doc.image_url ? (
+                        <>
+                          <img
+                            src={resolveAssetUrl(doc.image_url)}
+                            alt={doc.name}
+                            loading="lazy"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                              if (e.currentTarget.nextElementSibling) {
+                                e.currentTarget.nextElementSibling.style.display = 'flex';
+                              }
+                            }}
+                            className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
+                          />
+                          <div className="w-full h-full hidden items-center justify-center bg-gradient-to-b from-[#E8F4F8] to-[#D8EEF5] text-2xl font-extrabold text-[#005C78] select-none">
+                            {initials || 'DR'}
+                          </div>
+                        </>
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#E8F4F8] to-[#D8EEF5] text-2xl font-extrabold text-[#005C78] select-none">
+                          {initials || 'DR'}
+                        </div>
                       )}
                     </div>
                   </div>
