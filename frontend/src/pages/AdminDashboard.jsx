@@ -28,8 +28,10 @@ import {
   Cpu,
   Wifi,
   Eye,
-  Smartphone
+  Smartphone,
+  KeyRound
 } from 'lucide-react';
+import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import {
   getStats,
   getDoctors,
@@ -254,14 +256,26 @@ export function AdminDashboard() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handlePrintReport}
-          className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer"
-        >
-          <Printer className="w-4 h-4" />
-          <span>Print Daily Summary</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={openChangePasswordModal}
+            className="inline-flex items-center justify-center space-x-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer"
+            title="Change staff account password"
+          >
+            <KeyRound className="w-4 h-4 text-teal-600" />
+            <span>Change Password</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePrintReport}
+            className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Print Daily Summary</span>
+          </button>
+        </div>
       </div>
 
       {/* Printable Report Title (Only visible in Print) */}

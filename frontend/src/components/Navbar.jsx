@@ -19,10 +19,12 @@ import {
   X,
   Clock,
   ShieldAlert,
-  QrCode
+  QrCode,
+  KeyRound
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { ChangePasswordModal } from './ChangePasswordModal';
 
 export function Navbar() {
   const { user, logout, isAuthenticated } = useAuth();
@@ -31,6 +33,18 @@ export function Navbar() {
   const location = useLocation();
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showChangePwdModal, setShowChangePwdModal] = useState(false);
+  const isStaff = isAuthenticated && ['admin', 'receptionist', 'doctor'].includes(user?.role);
+
+  useEffect(() => {
+    if (!isStaff) {
+      setShowChangePwdModal(false);
+      return;
+    }
+    const handleOpenChangePwd = () => setShowChangePwdModal(true);
+    window.addEventListener('healpath-open-change-password', handleOpenChangePwd);
+    return () => window.removeEventListener('healpath-open-change-password', handleOpenChangePwd);
+  }, [isStaff]);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -58,6 +72,7 @@ export function Navbar() {
   const isActive = (path) => location.pathname === path;
 
   return (
+    <>
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
       {/* Offline Alert Strip */}
       {!isOnline && (
@@ -251,6 +266,18 @@ export function Navbar() {
                   </Link>
                 )}
 
+                {isStaff && (
+                  <button
+                    type="button"
+                    onClick={() => setShowChangePwdModal(true)}
+                    className="p-2 rounded-xl text-slate-500 hover:text-teal-700 hover:bg-teal-50 border border-transparent hover:border-teal-200 transition cursor-pointer"
+                    title="Change Password"
+                    aria-label="Change Password"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -388,18 +415,33 @@ export function Navbar() {
 
           <div className="pt-3 border-t border-slate-100 flex flex-col space-y-2">
             {isAuthenticated ? (
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div>
-                  <p className="text-xs font-bold text-slate-900">{user?.name}</p>
+              <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">{user?.name}</p>
                   <p className="text-[10px] text-teal-600 font-semibold uppercase">{user?.role}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 transition"
-                >
-                  Logout
-                </button>
+                <div className="flex items-center space-x-2 shrink-0">
+                  {isStaff && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setShowChangePwdModal(true);
+                      }}
+                      className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>Password</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 transition"
+                  >
+                    Logout
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-2">
@@ -421,5 +463,12 @@ export function Navbar() {
         </div>
       )}
     </header>
+    {isStaff && (
+      <ChangePasswordModal
+        isOpen={showChangePwdModal}
+        onClose={() => setShowChangePwdModal(false)}
+      />
+    )}
+    </>
   );
 }

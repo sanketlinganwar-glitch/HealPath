@@ -70,10 +70,10 @@ export function AuthProvider({ children }) {
     return _persistPatientSession(res);
   };
 
-  const logout = () => {
+  const logout = (skipServerLogout = false) => {
     const activeRole = user?.role;
     const activeToken = localStorage.getItem('healpath_token');
-    if (activeToken) {
+    if (activeToken && !skipServerLogout) {
       const req = activeRole === 'patient' ? apiLogoutPatient(false) : apiLogoutStaff(false);
       Promise.resolve(req).catch(() => {});
     }

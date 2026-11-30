@@ -18,8 +18,10 @@ import {
   Stethoscope,
   Phone,
   Filter,
-  QrCode
+  QrCode,
+  KeyRound
 } from 'lucide-react';
+import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import {
   getDepartments,
   getQueue,
@@ -289,6 +291,16 @@ export function ReceptionDashboard() {
           >
             <ArrowRightLeft className="w-3.5 h-3.5 text-slate-600" />
             <span>Reassign Queue</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openChangePasswordModal}
+            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl border border-slate-300 transition"
+            title="Change staff account password"
+          >
+            <KeyRound className="w-3.5 h-3.5 text-slate-600" />
+            <span>Change Password</span>
           </button>
 
           <button

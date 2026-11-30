@@ -18,8 +18,10 @@ import {
   ShieldAlert,
   Coffee,
   X,
-  Calendar
+  Calendar,
+  KeyRound
 } from 'lucide-react';
+import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import {
   getDoctorCurrent,
   callNext,
@@ -333,6 +335,16 @@ export function DoctorConsole() {
             <span className="text-[10px] text-blue-200 block uppercase font-bold tracking-wider">Queue</span>
             <span className="text-xl font-black text-cyan-300">{waitingCount} waiting</span>
           </div>
+
+          <button
+            type="button"
+            onClick={openChangePasswordModal}
+            className="inline-flex items-center space-x-1.5 px-3.5 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl font-bold text-xs backdrop-blur-xs transition cursor-pointer"
+            title="Change account password"
+          >
+            <KeyRound className="w-4 h-4 text-cyan-300" />
+            <span>Change Password</span>
+          </button>
         </div>
       </div>
 
