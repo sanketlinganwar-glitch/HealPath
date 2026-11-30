@@ -730,11 +730,11 @@ export function PatientDashboard() {
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
               <div className="flex items-center space-x-2">
                 <div className="w-8 h-8 rounded-xl bg-teal-600 flex items-center justify-center text-white font-black text-sm">
-                  S
+                  H
                 </div>
                 <div>
-                  <h4 className="text-xs font-black tracking-tight leading-tight">Sanjeevan Care</h4>
-                  <p className="text-[9px] text-teal-300">Yavatmal Hospital ID</p>
+                  <h4 className="text-xs font-black tracking-tight leading-tight">HealPath Health ID</h4>
+                  <p className="text-[9px] text-teal-300">Sanjeevan Hospital, Yavatmal</p>
                 </div>
               </div>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-200 border border-teal-400/30">

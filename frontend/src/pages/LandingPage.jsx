@@ -172,7 +172,7 @@ export function LandingPage() {
           <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
             <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/25 text-[#FEF6DF] text-xs font-bold tracking-wide uppercase backdrop-blur-md">
               <Building2 className="w-3.5 h-3.5 text-[#FDB931]" />
-              <span>Sanjeevan Multispecialty Hospital &amp; Research Institute</span>
+              <span>HealPath &bull; Sanjeevan Multispecialty Hospital</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-black tracking-tight leading-[1.12]">
@@ -181,7 +181,7 @@ export function LandingPage() {
             </h1>
 
             <p className="text-sm sm:text-lg text-slate-100/95 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-              Trusted tertiary care in Yavatmal with 24/7 Emergency &amp; Trauma ICU, senior consultants across Medicine, Cardiology, Orthopedics &amp; Pediatrics, and online OPD scheduling.
+              Official HealPath digital OPD &amp; clinical care portal of Sanjeevan Hospital, Yavatmal — with 24/7 Emergency &amp; Trauma ICU, senior consultants across Medicine, Cardiology, Orthopedics &amp; Pediatrics, and smart online scheduling.
             </p>
 
             {/* Primary Hospital CTAs */}

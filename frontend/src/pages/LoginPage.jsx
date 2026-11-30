@@ -251,7 +251,7 @@ export function LoginPage() {
             <Activity className="w-8 h-8 stroke-[2.5]" />
           </div>
           <h2 className="text-2xl font-black text-[#003B4D] tracking-tight">
-            Sanjeevan Hospital Portal
+            HealPath &bull; Sanjeevan Portal
           </h2>
           <p className="text-xs text-slate-500 font-medium">
             Sanjeevan Multispecialty Hospital & Research Institute, Yavatmal

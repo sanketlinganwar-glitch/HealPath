@@ -154,11 +154,14 @@ export function Navbar() {
             <div>
               <div className="flex items-center space-x-1.5 whitespace-nowrap">
                 <span className="text-lg xl:text-xl font-extrabold text-[#003344] tracking-tight">
-                  Sanjeevan<span className="text-[#007C9E]">Hospital</span>
+                  Heal<span className="text-[#007C9E]">Path</span>
+                </span>
+                <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#E8F6FA] border border-[#B8DFEB] text-[10px] font-bold text-[#005C78]">
+                  Sanjeevan
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 font-semibold tracking-tight -mt-0.5 hidden xl:block whitespace-nowrap">
-                Multispecialty &amp; Research Institute, Yavatmal
+                Sanjeevan Multispecialty Hospital, Yavatmal
               </p>
             </div>
           </Link>

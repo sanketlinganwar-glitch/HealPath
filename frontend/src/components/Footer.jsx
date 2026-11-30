@@ -63,13 +63,17 @@ export function Footer() {
               <div className="w-9 h-9 rounded-xl bg-[#007C9E] flex items-center justify-center text-white shadow-md shadow-[#007C9E]/20">
                 <Activity className="w-5 h-5 stroke-[2.5]" />
               </div>
-              <div>
-                <span className="font-black tracking-tight text-white">Sanjeevan</span>
-                <span className="text-[#7AC3D9]"> Hospital</span>
+              <div className="flex items-center space-x-2">
+                <span className="font-black tracking-tight text-white">
+                  Heal<span className="text-[#7AC3D9]">Path</span>
+                </span>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#004C63] text-[#7AC3D9]">
+                  Sanjeevan Hospital
+                </span>
               </div>
             </div>
             <p className="text-slate-400 text-xs leading-relaxed">
-              <strong>Sanjeevan Multispecialty Hospital &amp; Research Institute</strong> provides 24/7 emergency &amp; trauma care, specialist outpatient clinics, ICU/NICU, and diagnostic imaging in Yavatmal.
+              <strong>HealPath</strong> powers the official digital OPD, queue &amp; patient portal for <strong>Sanjeevan Multispecialty Hospital &amp; Research Institute</strong> — providing 24/7 emergency &amp; trauma care, specialist clinics, ICU/NICU, and diagnostic imaging in Yavatmal.
             </p>
             <div className="pt-2 text-xs space-y-1.5 text-slate-300">
               <p className="flex items-start space-x-2">
@@ -190,7 +194,7 @@ export function Footer() {
 
         {/* Bottom copyright & helpline */}
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-3">
-          <p>© 2026 Sanjeevan Multispecialty Hospital &amp; Research Institute, Yavatmal. All rights reserved.</p>
+          <p>© 2026 HealPath &bull; Sanjeevan Multispecialty Hospital &amp; Research Institute, Yavatmal. All rights reserved.</p>
           <div className="flex items-center space-x-2 text-slate-300">
             <span>24/7 Emergency Helpline:</span>
             <a href="tel:+919552625262" className="font-bold text-[#FDB931] hover:underline">
