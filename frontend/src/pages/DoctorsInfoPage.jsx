@@ -36,18 +36,11 @@ function getDoctorInitials(name) {
   return clean.slice(0, 2).toUpperCase();
 }
 
-// Helper to audit and evaluate authentic clinical status
+// Helper to derive live clinical duty status & registration verification
 function getDoctorStatusConfig(doc) {
-  const isVerified = Boolean(doc.image_url && doc.image_url.startsWith('/images/doctors/'));
-  
-  if (!isVerified) {
-    return {
-      label: 'NOT VERIFIED',
-      badgeClass: 'bg-slate-100 text-slate-600 border border-slate-200',
-      dotClass: 'bg-slate-400',
-      isVerified: false
-    };
-  }
+  const isVerified = Boolean(
+    doc.registration_number || (doc.image_url && doc.image_url.startsWith('/images/doctors/'))
+  );
 
   const dutyStatus = doc.duty_status || doc.status;
   if (dutyStatus === 'busy' || doc.status === 'busy') {
@@ -55,7 +48,7 @@ function getDoctorStatusConfig(doc) {
       label: 'CONSULTING',
       badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200',
       dotClass: 'bg-amber-500 animate-pulse',
-      isVerified: true
+      isVerified
     };
   }
   if (dutyStatus === 'on_break') {
@@ -63,7 +56,7 @@ function getDoctorStatusConfig(doc) {
       label: 'ON BREAK',
       badgeClass: 'bg-purple-100 text-purple-800 border border-purple-200',
       dotClass: 'bg-purple-500',
-      isVerified: true
+      isVerified
     };
   }
   if (dutyStatus === 'off_duty' || doc.status === 'off') {
@@ -71,14 +64,14 @@ function getDoctorStatusConfig(doc) {
       label: 'OFF DUTY',
       badgeClass: 'bg-slate-100 text-slate-700 border border-slate-200',
       dotClass: 'bg-slate-400',
-      isVerified: true
+      isVerified
     };
   }
   return {
     label: 'IN OPD',
     badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
     dotClass: 'bg-emerald-500',
-    isVerified: true
+    isVerified
   };
 }
 

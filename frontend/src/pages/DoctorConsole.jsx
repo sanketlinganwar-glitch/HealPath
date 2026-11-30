@@ -154,16 +154,33 @@ export function DoctorConsole() {
   const handleSavePrescription = async (e) => {
     e.preventDefault();
     if (!consoleData?.current?.id) return;
-    if (!prescriptionForm.diagnosis.trim()) {
-      showToast('Please provide a medical diagnosis', 'error');
+    const patientId = consoleData.current.patient?.id || consoleData.current.patient_id;
+    const resolvedDoctorId = doctor?.id || doctorId;
+    if (!patientId) {
+      showToast('Patient record missing for active token.', 'error');
+      return;
+    }
+    if (!prescriptionForm.diagnosis.trim() || prescriptionForm.diagnosis.trim().length < 2) {
+      showToast('Please provide a medical diagnosis (at least 2 characters).', 'error');
       return;
     }
 
     try {
-      const validMeds = prescriptionForm.medicines.filter((m) => m.name.trim());
+      const validMeds = prescriptionForm.medicines
+        .filter((m) => m.name && m.name.trim())
+        .map((m) => ({
+          name: m.name.trim(),
+          dosage: m.dosage?.trim() || '1 tab',
+          frequency: m.frequency?.trim() || '1-0-1',
+          duration: m.duration?.trim() || '5 days',
+          instructions: m.instructions?.trim() || 'After food',
+        }));
+
       const payload = {
         token_id: consoleData.current.id,
         appointment_id: consoleData.current.appointment_id || undefined,
+        patient_id: patientId,
+        doctor_id: resolvedDoctorId,
         diagnosis: prescriptionForm.diagnosis.trim(),
         clinical_notes: prescriptionForm.clinical_notes.trim() || undefined,
         follow_up_date: prescriptionForm.follow_up_date || undefined,
@@ -175,7 +192,7 @@ export function DoctorConsole() {
       showToast('Digital prescription saved and signed!', 'success');
       setShowPrescriptionModal(false);
     } catch (err) {
-      showToast(err.message || 'Failed to save prescription', 'error');
+      showToast(err.response?.data?.detail || err.message || 'Failed to save prescription', 'error');
     }
   };
 
@@ -578,7 +595,7 @@ export function DoctorConsole() {
                   HealPath OPD Prescription Pad
                 </span>
                 <h3 className="text-lg font-black text-slate-900 mt-1">
-                  Dr. {doctor?.name} • {doctor?.department_name}
+                  {doctor?.name} • {doctor?.department_name}
                 </h3>
               </div>
               <button
@@ -643,7 +660,7 @@ export function DoctorConsole() {
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                   {prescriptionForm.medicines.map((med, idx) => (
                     <div key={idx} className="p-3 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs">
-                      <div className="sm:col-span-4">
+                      <div className="sm:col-span-3">
                         <input
                           type="text"
                           placeholder="Medicine name & dose"
@@ -670,7 +687,16 @@ export function DoctorConsole() {
                           className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white"
                         />
                       </div>
-                      <div className="sm:col-span-3">
+                      <div className="sm:col-span-2">
+                        <input
+                          type="text"
+                          placeholder="Duration (5 days)"
+                          value={med.duration}
+                          onChange={(e) => handleMedicineChange(idx, 'duration', e.target.value)}
+                          className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
                         <input
                           type="text"
                           placeholder="Instructions"

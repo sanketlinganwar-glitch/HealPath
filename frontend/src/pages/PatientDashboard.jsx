@@ -392,7 +392,7 @@ export function PatientDashboard() {
                   <div className="flex-1">
                     <p className="font-bold text-slate-900">Appointment Scheduled: {appointments[0].appointment_code}</p>
                     <p className="text-slate-600 mt-0.5">
-                      Dr. {appointments[0].doctor_name} ({appointments[0].room}) at {new Date(appointments[0].slot_time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.
+                      {appointments[0].doctor_name} ({appointments[0].room}) at {new Date(appointments[0].slot_time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.
                     </p>
                   </div>
                 </div>

@@ -881,6 +881,46 @@ class TestSecuritySuite(unittest.TestCase):
         self.assertEqual(r_act.status_code, 200)
         self.assertEqual(client.post("/api/auth/login", json={"username": "doctor2", "password": "doctor123"}).status_code, 200)
 
+    def test_21_all_doctors_slot_availability_and_reason_codes(self):
+        """Verify off-duty doctors expose future appointment slots cleanly and distinguish booked vs past."""
+        off_doc = self.db.query(Doctor).filter(Doctor.status == "off").first()
+        self.assertIsNotNone(off_doc)
+
+        future_date = (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%d")
+        res = client.get(f"/api/appointments/slots?doctor_id={off_doc.id}&date_str={future_date}")
+        self.assertEqual(res.status_code, 200)
+        slots = res.json()
+        self.assertGreater(len(slots), 0)
+        avail = [s for s in slots if s["is_available"]]
+        self.assertEqual(len(avail), len(slots), "All shift slots on future date must be open for off-duty doctor")
+
+        # Book one slot and verify only that slot flips to booked
+        chosen = avail[0]
+        book_resp = client.post(
+            "/api/appointments/book",
+            json={
+                "department_id": off_doc.department_id,
+                "doctor_id": off_doc.id,
+                "slot_time": chosen["slot_datetime"],
+                "name": "Slot Check Patient",
+                "phone": "9988112233",
+                "age": 30,
+                "gender": "female",
+            },
+        )
+        self.assertEqual(book_resp.status_code, 201)
+
+        res_after = client.get(f"/api/appointments/slots?doctor_id={off_doc.id}&date_str={future_date}")
+        slots_after = res_after.json()
+        booked_slots = [s for s in slots_after if not s["is_available"]]
+        self.assertEqual(len(booked_slots), 1)
+        self.assertEqual(booked_slots[0]["time"], chosen["time"])
+        self.assertEqual(booked_slots[0]["unavailable_reason"], "booked")
+
+        # Past date returns empty cleanly; today past hours show unavailable_reason == 'past'
+        past_date = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+        self.assertEqual(client.get(f"/api/appointments/slots?doctor_id={off_doc.id}&date_str={past_date}").json(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

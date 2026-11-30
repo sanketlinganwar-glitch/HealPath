@@ -784,7 +784,7 @@ export function AdminDashboard() {
                 <tbody className="divide-y divide-slate-100">
                   {velocityData?.doctor_workload?.map((doc) => (
                     <tr key={doc.doctor_id} className="hover:bg-slate-50/60">
-                      <td className="py-3 px-4 font-bold text-slate-900">Dr. {doc.doctor_name}</td>
+                      <td className="py-3 px-4 font-bold text-slate-900">{doc.doctor_name}</td>
                       <td className="py-3 px-4 text-slate-600">{doc.specialization}</td>
                       <td className="py-3 px-4 font-bold text-slate-700">{doc.assigned_tokens}</td>
                       <td className="py-3 px-4 font-bold text-emerald-600">{doc.completed_tokens}</td>
@@ -1240,8 +1240,8 @@ export function AdminDashboard() {
                       {new Date(ap.slot_time).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                     </span>
                   </div>
-                  <div className="font-extrabold text-sm text-slate-900 mt-1">{ap.patient_name}</div>
-                  <div className="text-xs text-slate-500">Dr. {ap.doctor_name || 'Assigned'}</div>
+                  <div className="font-extrabold text-sm text-slate-900 mt-1">{ap.patient?.name || ap.patient_name || 'Patient'}</div>
+                  <div className="text-xs text-slate-500">{ap.doctor_name || 'Assigned Specialist'}</div>
                   <div className="text-[11px] text-slate-400 font-semibold">
                     {new Date(ap.slot_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </div>

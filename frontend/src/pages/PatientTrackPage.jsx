@@ -48,12 +48,12 @@ export function PatientTrackPage() {
       await submitFeedback({
         token_id: tokenData.id,
         rating: feedbackRating,
-        comment: feedbackComment.trim() || undefined
+        comments: feedbackComment.trim() || undefined
       });
       setFeedbackSubmitted(true);
       showToast('Thank you! Your feedback has been recorded.', 'success');
     } catch (err) {
-      showToast(err.message || 'Failed to submit feedback', 'error');
+      showToast(err.response?.data?.detail || err.message || 'Failed to submit feedback', 'error');
     } finally {
       setSubmittingFeedback(false);
     }

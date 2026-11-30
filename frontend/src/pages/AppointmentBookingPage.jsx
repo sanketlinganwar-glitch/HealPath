@@ -518,30 +518,54 @@ export function AppointmentBookingPage() {
                   No slots available on this date. Doctor may be off duty or slots are fully booked. Please choose another date.
                 </div>
               ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
-                  {slots.map((slot, idx) => {
-                    const open = isSlotOpen(slot);
-                    return (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
+                    {slots.map((slot, idx) => {
+                      const open = isSlotOpen(slot);
+                      const closedLabel =
+                        slot.unavailable_reason === 'past'
+                          ? 'Passed'
+                          : slot.unavailable_reason === 'off_duty'
+                          ? 'Off Duty'
+                          : 'Booked';
+                      return (
+                        <button
+                          type="button"
+                          key={idx}
+                          disabled={!open}
+                          onClick={() => setSelectedSlot(slot)}
+                          className={`p-2.5 rounded-xl text-center text-xs font-bold transition flex flex-col items-center justify-center touch-target ${
+                            !open
+                              ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-60'
+                              : selectedSlot?.time === slot.time
+                              ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30 ring-2 ring-teal-500'
+                              : 'bg-white text-slate-800 border border-slate-200 hover:border-teal-500 hover:bg-teal-50'
+                          }`}
+                        >
+                          <span>{slot.time}</span>
+                          <span className="text-[9px] font-normal mt-0.5">
+                            {open ? 'Available' : closedLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {slots.filter(isSlotOpen).length === 0 && (
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+                      <span>No open slots remain for {selectedDate}.</span>
                       <button
                         type="button"
-                        key={idx}
-                        disabled={!open}
-                        onClick={() => setSelectedSlot(slot)}
-                        className={`p-2.5 rounded-xl text-center text-xs font-bold transition flex flex-col items-center justify-center touch-target ${
-                          !open
-                            ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-60'
-                            : selectedSlot?.time === slot.time
-                            ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30 ring-2 ring-teal-500'
-                            : 'bg-white text-slate-800 border border-slate-200 hover:border-teal-500 hover:bg-teal-50'
-                        }`}
+                        onClick={() => {
+                          const base = new Date(`${selectedDate}T00:00:00`);
+                          base.setDate(base.getDate() + 1);
+                          setSelectedDate(formatLocalDate(base));
+                        }}
+                        className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg transition"
                       >
-                        <span>{slot.time}</span>
-                        <span className="text-[9px] font-normal mt-0.5">
-                          {open ? 'Available' : 'Booked'}
-                        </span>
+                        Check Next Day&apos;s Slots
                       </button>
-                    );
-                  })}
+                    </div>
+                  )}
                 </div>
               )}
               {errors.slot && <p className="text-xs text-rose-600 font-medium">{errors.slot}</p>}

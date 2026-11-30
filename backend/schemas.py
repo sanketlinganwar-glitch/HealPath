@@ -367,6 +367,7 @@ class AppointmentSlot(BaseModel):
     time: str  # "09:30"
     slot_datetime: str  # ISO string
     is_available: bool
+    unavailable_reason: Optional[Literal["booked", "past", "off_duty"]] = None
     doctor_id: int
     doctor_name: str
 

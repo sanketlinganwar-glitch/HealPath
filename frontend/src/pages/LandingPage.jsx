@@ -480,7 +480,7 @@ export function LandingPage() {
                   </Link>
 
                   <Link
-                    to={`/book-appointment`}
+                    to={`/book-appointment?dept_id=${dept.id}`}
                     className="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-xs transition"
                   >
                     Book OPD

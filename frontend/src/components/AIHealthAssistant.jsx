@@ -391,6 +391,8 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
       setIsOpen(false);
     } else if (action === 'view_doctors') {
       handleSend('Which doctors are currently available on duty?');
+    } else if (action === 'emergency') {
+      handleSend('Emergency help and casualty helpline number');
     } else if (action === 'track_token') {
       window.location.hash = '#/patient/lookup';
       setIsOpen(false);

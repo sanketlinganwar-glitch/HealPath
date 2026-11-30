@@ -138,13 +138,20 @@ def get_available_slots(
         # Check if past current time if target is today
         is_past = (target_date == date.today() and curr_dt <= now)
 
-        is_available = not (in_break or is_booked or is_past or doctor.status == "off")
+        unavailable_reason = None
+        if is_booked:
+            unavailable_reason = "booked"
+        elif is_past:
+            unavailable_reason = "past"
+
+        is_available = not (in_break or is_booked or is_past)
 
         if not in_break:
             slots.append({
                 "time": time_label,
                 "slot_datetime": curr_dt.isoformat(),
                 "is_available": is_available,
+                "unavailable_reason": unavailable_reason,
                 "doctor_id": doctor.id,
                 "doctor_name": doctor.name,
             })

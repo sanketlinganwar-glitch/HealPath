@@ -178,7 +178,7 @@ export function ReceptionDashboard() {
       fetchQueue();
     } catch (err) {
       console.error(err);
-      showToast('Failed to generate walk-in token', 'error');
+      showToast(err.response?.data?.detail || 'Failed to generate walk-in token', 'error');
     }
   };
 
