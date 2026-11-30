@@ -34,7 +34,6 @@ from backend.services.google_auth import (
 )
 from backend.services.otp_service import (
     OTPError,
-    mask_email,
     normalize_phone,
     mask_phone,
     request_patient_otp,
@@ -300,7 +299,7 @@ def patient_google_login(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    """Verify Google Identity Services ID token and sign in or collect phone for a patient."""
+    """Verify Google Identity Services ID token and sign in or create patient immediately."""
     client_ip = get_client_ip(request)
     try:
         claims = verify_google_id_token(payload.credential)
@@ -308,6 +307,7 @@ def patient_google_login(
             db,
             verified_email=claims["email"],
             display_name=claims["name"],
+            google_sub=claims["sub"],
             raw_phone=payload.phone,
         )
     except GoogleAuthError as exc:
@@ -323,13 +323,6 @@ def patient_google_login(
             ip_address=client_ip,
         )
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
-
-    if not patient:
-        return {
-            "status": "phone_required",
-            "name": claims["name"],
-            "email_masked": mask_email(claims["email"]),
-        }
 
     token_bundle = _issue_patient_token(db, patient)
     log_security_audit(

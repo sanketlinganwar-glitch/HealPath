@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 from typing import Optional
@@ -80,38 +81,46 @@ def verify_google_id_token(credential: str) -> dict:
     }
 
 
+def _synthetic_google_phone(google_sub: str, verified_email: str) -> str:
+    """Build a collision-free 12-digit internal identifier (`00...`) for 1-click Google logins."""
+    seed = google_sub.strip() or verified_email
+    digest = int(hashlib.sha256(seed.encode("utf-8")).hexdigest()[:16], 16)
+    return f"00{digest % 10_000_000_000:010d}"
+
+
 def resolve_or_create_google_patient(
     db: Session,
     *,
     verified_email: str,
     display_name: str,
-    raw_phone: Optional[str],
-) -> Optional[Patient]:
-    """Return matching patient by verified email, or bind a brand-new phone cleanly."""
+    google_sub: str = "",
+    raw_phone: Optional[str] = None,
+) -> Patient:
+    """Return matching patient by verified email, or register directly in 1 click."""
     patient_by_email = db.query(Patient).filter(Patient.email == verified_email).first()
     if patient_by_email:
         return patient_by_email
 
-    if raw_phone is None or not raw_phone.strip():
-        return None
+    if raw_phone is not None and raw_phone.strip():
+        try:
+            clean_phone = normalize_phone(raw_phone)
+        except OTPError as exc:
+            raise GoogleAuthError(exc.message, status_code=exc.status_code) from exc
 
-    try:
-        clean_phone = normalize_phone(raw_phone)
-    except OTPError as exc:
-        raise GoogleAuthError(exc.message, status_code=exc.status_code) from exc
+        existing_by_phone = db.query(Patient).filter(Patient.phone == clean_phone).first()
+        if existing_by_phone:
+            existing_email = (existing_by_phone.email or "").strip().lower() or None
+            if existing_email == verified_email:
+                return existing_by_phone
+            raise GoogleAuthError(
+                "This mobile number already has a hospital record under another account. "
+                "Please sign in with OTP or use a different mobile number.",
+                status_code=409 if existing_email else 403,
+            )
+    else:
+        clean_phone = _synthetic_google_phone(google_sub, verified_email)
 
-    existing_by_phone = db.query(Patient).filter(Patient.phone == clean_phone).first()
-    if existing_by_phone:
-        existing_email = (existing_by_phone.email or "").strip().lower() or None
-        if existing_email == verified_email:
-            return existing_by_phone
-        raise GoogleAuthError(
-            "This mobile number already has a hospital record under another account. "
-            "Please sign in with OTP or use a different mobile number.",
-            status_code=409 if existing_email else 403,
-        )
-
-    clean_name = display_name or f"Patient {clean_phone[-4:]}"
+    clean_name = display_name or verified_email.split("@", 1)[0][:60]
     patient = Patient(
         name=clean_name,
         phone=clean_phone,

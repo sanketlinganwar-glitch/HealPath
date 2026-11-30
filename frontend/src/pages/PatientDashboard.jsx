@@ -195,7 +195,11 @@ export function PatientDashboard() {
               </div>
               <p className="text-xs sm:text-sm text-teal-100/90 flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span>{patient.age} Yrs • {patient.gender?.toUpperCase()}</span>
-                <span>Phone: +91 {patient.phone}</span>
+                <span>
+                  {String(patient.phone || '').startsWith('00')
+                    ? 'Account: Google Verified'
+                    : `Phone: +91 ${patient.phone}`}
+                </span>
                 <span>Hospital: Sanjeevan Multispecialty, Yavatmal</span>
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1.5">
@@ -747,7 +751,11 @@ export function PatientDashboard() {
                 </div>
                 <div>
                   <span className="text-[10px] text-teal-300 font-bold uppercase">Mobile:</span>
-                  <p className="font-mono font-bold">+91 {patient.phone}</p>
+                  <p className="font-mono font-bold">
+                    {String(patient.phone || '').startsWith('00')
+                      ? 'Google Auth'
+                      : `+91 ${patient.phone}`}
+                  </p>
                 </div>
                 <div>
                   <span className="text-[10px] text-teal-300 font-bold uppercase">Blood Group:</span>

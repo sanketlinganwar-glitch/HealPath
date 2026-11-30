@@ -1118,6 +1118,27 @@ class TestSecuritySuite(unittest.TestCase):
                 r_unver = client.post("/api/patient/auth/google", json={"credential": "valid." + "b" * 25})
                 self.assertEqual(r_unver.status_code, 401)
 
+            direct_claims = {
+                "aud": test_client_id,
+                "iss": "https://accounts.google.com",
+                "sub": "google-sub-direct",
+                "email": "Direct.Google@Example.com",
+                "email_verified": True,
+                "name": "Direct Google Patient",
+            }
+            self.db.query(Patient).filter(Patient.email == "direct.google@example.com").delete()
+            self.db.commit()
+            with patch("backend.services.google_auth.google_id_token.verify_oauth2_token", return_value=direct_claims):
+                # True 1-click sign-in without phone immediately logs in & exposes Health Wallet
+                r_direct = client.post("/api/patient/auth/google", json={"credential": "valid." + "e" * 25})
+                self.assertEqual(r_direct.status_code, 200, r_direct.text)
+                d_body = r_direct.json()
+                self.assertEqual(d_body["status"], "authenticated")
+                self.assertTrue(d_body["phone"].startswith("00"))
+                self.assertEqual(len(d_body["phone"]), 12)
+                w_direct = client.get("/api/patient/wallet", headers={"Authorization": f"Bearer {d_body['access_token']}"})
+                self.assertEqual(w_direct.status_code, 200, w_direct.text)
+
             valid_claims = {
                 "aud": test_client_id,
                 "iss": "https://accounts.google.com",
@@ -1127,12 +1148,6 @@ class TestSecuritySuite(unittest.TestCase):
                 "name": "Aarav Google",
             }
             with patch("backend.services.google_auth.google_id_token.verify_oauth2_token", return_value=valid_claims):
-                # 1st login without phone asks for mobile link cleanly
-                r_need_phone = client.post("/api/patient/auth/google", json={"credential": "valid." + "c" * 25})
-                self.assertEqual(r_need_phone.status_code, 200, r_need_phone.text)
-                self.assertEqual(r_need_phone.json()["status"], "phone_required")
-                self.assertEqual(r_need_phone.json()["email_masked"], "g***@example.com")
-
                 # Existing hospital phone without matching email cannot be hijacked
                 r_hijack = client.post(
                     "/api/patient/auth/google",
@@ -1140,7 +1155,7 @@ class TestSecuritySuite(unittest.TestCase):
                 )
                 self.assertEqual(r_hijack.status_code, 403)
 
-                # Valid new phone links account and issues valid patient JWT
+                # Explicit new phone still links cleanly and issues valid patient JWT
                 r_created = client.post(
                     "/api/patient/auth/google",
                     json={"credential": "valid." + "c" * 25, "phone": g_phone},
