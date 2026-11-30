@@ -13,7 +13,8 @@ import {
   HeartPulse,
   Monitor,
   CheckCircle2,
-  Lock
+  Lock,
+  Search
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -115,6 +116,12 @@ export function Footer() {
                 <Link to="/patient" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <Activity className="w-3.5 h-3.5 text-cyan-400" />
                   <span>OPD Token Registration</span>
+                </Link>
+              </li>
+              <li>
+                <Link to="/patient/lookup" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
+                  <Search className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Track Active OPD Token</span>
                 </Link>
               </li>
               <li>

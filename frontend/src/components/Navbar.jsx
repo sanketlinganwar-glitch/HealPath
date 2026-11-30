@@ -175,7 +175,6 @@ export function Navbar() {
               { path: '/', label: t('navHome') || 'Home', icon: null, iconColor: '' },
               { path: '/doctors-info', label: t('navDoctors') || 'Doctors', icon: Stethoscope, iconColor: 'text-teal-600' },
               { path: '/book-appointment', label: t('navBook') || 'Book OPD', icon: Calendar, iconColor: 'text-emerald-600' },
-              { path: '/patient/lookup', label: t('navTrackOpd') || 'Track OPD', icon: Search, iconColor: 'text-cyan-600' },
               { path: '/voice', label: t('navVoice') || 'AI Voice', icon: Mic, iconColor: 'text-purple-600', activeClass: 'text-purple-700 bg-purple-50/90 border-purple-200 font-bold' },
               { path: '/display', label: t('navBoard') || 'Queue TV', icon: Monitor, iconColor: 'text-slate-500' },
               { path: '/checkin', label: t('navCheckIn') || 'QR Check-In', icon: QrCode, iconColor: 'text-teal-600' },
