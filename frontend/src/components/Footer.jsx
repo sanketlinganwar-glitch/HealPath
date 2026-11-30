@@ -14,9 +14,17 @@ import {
   Monitor,
   CheckCircle2,
   Lock,
-  Search
+  Search,
+  Users
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+
+const TEAM_MEMBERS = [
+  'Sanjana Gudwar',
+  'Sanket Linganwar',
+  'Anand Mohod',
+  'Seval Ade'
+];
 
 export function Footer() {
   const { t } = useLanguage();
@@ -199,8 +207,29 @@ export function Footer() {
           </div>
         </div>
 
+        {/* Team BuildBridge Credits */}
+        <div className="py-4 border-b border-slate-800/90 flex flex-col md:flex-row items-center justify-between gap-3">
+          <div className="flex items-center space-x-2 text-xs text-slate-300">
+            <Users className="w-4 h-4 text-[#7AC3D9] shrink-0" />
+            <span>Developed by</span>
+            <span className="px-2.5 py-0.5 rounded-md bg-[#004C63] text-[#7AC3D9] font-extrabold tracking-wide border border-[#007C9E]/40">
+              Team BuildBridge
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {TEAM_MEMBERS.map((member) => (
+              <span
+                key={member}
+                className="px-2.5 py-1 rounded-lg bg-[#001B24] border border-[#004C63]/80 text-[11px] font-semibold text-slate-200"
+              >
+                {member}
+              </span>
+            ))}
+          </div>
+        </div>
+
         {/* Bottom copyright & helpline */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-3">
+        <div className="pt-5 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-3">
           <p>© 2026 HealPath &bull; Sanjeevan Multispecialty Hospital &amp; Research Institute, Yavatmal. All rights reserved.</p>
           <div className="flex items-center space-x-2 text-slate-300">
             <span>24/7 Emergency Helpline:</span>
