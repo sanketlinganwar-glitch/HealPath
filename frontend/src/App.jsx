@@ -51,7 +51,7 @@ function AppLayout() {
   const isVoicePage = location.pathname.startsWith('/voice');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4FAFC] text-[#1E2B2E]">
+    <div className="min-h-screen flex flex-col bg-[#F7FAFC] text-[#1E2B2E]">
       {!isDisplayBoard && <Navbar />}
       
       <main className="flex-1">

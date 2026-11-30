@@ -60,69 +60,69 @@ export function Footer() {
           {/* Col 1: Hospital Identity */}
           <div className="space-y-4">
             <div className="flex items-center space-x-2.5 text-white font-bold text-lg">
-              <div className="w-9 h-9 rounded-xl bg-teal-600 flex items-center justify-center text-white shadow-md shadow-teal-500/20">
+              <div className="w-9 h-9 rounded-xl bg-[#007C9E] flex items-center justify-center text-white shadow-md shadow-[#007C9E]/20">
                 <Activity className="w-5 h-5 stroke-[2.5]" />
               </div>
               <div>
                 <span className="font-black tracking-tight text-white">Sanjeevan</span>
-                <span className="text-teal-400">Care</span>
+                <span className="text-[#7AC3D9]"> Hospital</span>
               </div>
             </div>
             <p className="text-slate-400 text-xs leading-relaxed">
-              <strong>Sanjeevan Multispecialty Hospital & Research Institute</strong> is Yavatmal's premier tertiary healthcare destination, combining clinical excellence, advanced diagnostics, and intelligent zero-wait patient flow systems.
+              <strong>Sanjeevan Multispecialty Hospital &amp; Research Institute</strong> provides 24/7 emergency &amp; trauma care, specialist outpatient clinics, ICU/NICU, and diagnostic imaging in Yavatmal.
             </p>
-            <div className="pt-2 text-xs space-y-1 text-slate-400">
+            <div className="pt-2 text-xs space-y-1.5 text-slate-300">
               <p className="flex items-start space-x-2">
-                <MapPin className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
+                <MapPin className="w-4 h-4 text-[#7AC3D9] shrink-0 mt-0.5" />
                 <span>Mahadev Mandir Road, Ratanlal Plots, Yavatmal, Maharashtra 445001</span>
               </p>
               <p className="flex items-center space-x-2">
-                <Clock className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>OPD: Mon – Sat (9:00 AM – 6:00 PM)</span>
+                <Clock className="w-4 h-4 text-[#7AC3D9] shrink-0" />
+                <span>OPD Hours: Mon – Sat (9:00 AM – 6:00 PM)</span>
               </p>
             </div>
           </div>
 
           {/* Col 2: Patient Portals & Services */}
           <div>
-            <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-4 border-l-2 border-teal-500 pl-2">
-              Patient Services
+            <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-4 border-l-2 border-[#007C9E] pl-2">
+              Patient Care &amp; Portals
             </h4>
             <ul className="space-y-2.5 text-xs text-slate-300">
               <li>
-                <Link to="/doctors-info" className="hover:text-teal-400 transition flex items-center space-x-1.5">
-                  <Stethoscope className="w-3.5 h-3.5 text-teal-500" />
+                <Link to="/doctors-info" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
+                  <Stethoscope className="w-3.5 h-3.5 text-[#7AC3D9]" />
                   <span>Find a Specialist Doctor</span>
                 </Link>
               </li>
               <li>
-                <Link to="/book-appointment" className="hover:text-teal-400 transition flex items-center space-x-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Online OPD Consultation Booking</span>
+                <Link to="/book-appointment" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Book OPD Consultation</span>
                 </Link>
               </li>
               <li>
-                <Link to="/patient/dashboard" className="hover:text-teal-400 transition flex items-center space-x-1.5">
-                  <HeartPulse className="w-3.5 h-3.5 text-teal-400" />
-                  <span>Digital Health Wallet & Records</span>
+                <Link to="/patient/dashboard" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
+                  <HeartPulse className="w-3.5 h-3.5 text-[#7AC3D9]" />
+                  <span>Medical Records &amp; Prescriptions</span>
                 </Link>
               </li>
               <li>
-                <Link to="/patient" className="hover:text-teal-400 transition flex items-center space-x-1.5">
+                <Link to="/patient" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <Activity className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Digital OPD Token Registration</span>
+                  <span>OPD Token Registration</span>
                 </Link>
               </li>
               <li>
-                <Link to="/display" className="hover:text-teal-400 transition flex items-center space-x-1.5">
-                  <Monitor className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Lobby Smart TV Waiting Board</span>
+                <Link to="/display" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
+                  <Monitor className="w-3.5 h-3.5 text-sky-400" />
+                  <span>OPD Live Queue Display</span>
                 </Link>
               </li>
               <li>
-                <Link to="/voice" className="hover:text-teal-400 transition flex items-center space-x-1.5">
-                  <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></span>
-                  <span>Trilingual Voice Assistant (mr/hi/en)</span>
+                <Link to="/voice" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#FDB931]" />
+                  <span>Multilingual Care Assistant (MR / HI / EN)</span>
                 </Link>
               </li>
             </ul>
@@ -130,72 +130,72 @@ export function Footer() {
 
           {/* Col 3: Medical Specialities */}
           <div>
-            <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-4 border-l-2 border-teal-500 pl-2">
-              Key Specialities
+            <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-4 border-l-2 border-[#007C9E] pl-2">
+              Centres of Excellence
             </h4>
             <ul className="space-y-2 text-xs text-slate-300">
               <li className="flex items-center space-x-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-teal-500" />
-                <span>General Medicine & Critical Care</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#7AC3D9]" />
+                <span>General Medicine &amp; Critical Care ICU</span>
               </li>
               <li className="flex items-center space-x-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-teal-500" />
-                <span>Cardiology & Non-Invasive Cardiac Lab</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#7AC3D9]" />
+                <span>Cardiology, ECG &amp; 2D Echo Lab</span>
               </li>
               <li className="flex items-center space-x-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-teal-500" />
-                <span>Orthopedics & Joint Replacement</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#7AC3D9]" />
+                <span>Orthopedics, Spine &amp; Joint Care</span>
               </li>
               <li className="flex items-center space-x-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-teal-500" />
-                <span>Pediatrics, Neonatology & Maternal Health</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#7AC3D9]" />
+                <span>Pediatrics, NICU &amp; Gynecology</span>
               </li>
               <li className="flex items-center space-x-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-teal-500" />
-                <span>ENT & Advanced Head-Neck Surgery</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#7AC3D9]" />
+                <span>Ophthalmology &amp; ENT Microsurgery</span>
               </li>
               <li className="flex items-center space-x-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-teal-500" />
-                <span>Laparoscopic & General Surgery</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#7AC3D9]" />
+                <span>Laparoscopic &amp; General Surgery</span>
               </li>
             </ul>
           </div>
 
-          {/* Col 4: Clinical Governance & Privacy */}
+          {/* Col 4: Governance, TPA & Medical Notice */}
           <div className="space-y-3">
-            <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-4 border-l-2 border-teal-500 pl-2">
-              Clinical Safety & Privacy
+            <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-4 border-l-2 border-[#007C9E] pl-2">
+              Insurance &amp; Patient Privacy
             </h4>
-            <div className="bg-slate-900 p-3.5 rounded-xl border border-slate-800 space-y-2">
-              <div className="flex items-center space-x-1.5 text-teal-400 font-semibold text-xs">
+            <div className="bg-[#001B24] p-3.5 rounded-xl border border-[#004C63] space-y-1.5">
+              <div className="flex items-center space-x-1.5 text-[#7AC3D9] font-semibold text-xs">
                 <Lock className="w-4 h-4" />
-                <span>DPDP Act 2023 Compliant</span>
+                <span>Cashless Desk &amp; DPDP Act 2023</span>
               </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Patient records and public verification QR codes use zero-knowledge cryptographic hashes without disclosing diagnoses or medications.
+              <p className="text-[11px] text-slate-300/90 leading-relaxed">
+                TPA insurance, MJPJAY &amp; PM-JAY billing support available at Ground Floor Reception. All patient records follow DPDP privacy protection.
               </p>
             </div>
 
-            <div className="bg-amber-950/30 p-3.5 rounded-xl border border-amber-900/40 space-y-1.5">
-              <div className="flex items-center space-x-1.5 text-amber-400 font-semibold text-xs">
+            <div className="bg-amber-950/35 p-3.5 rounded-xl border border-amber-800/45 space-y-1.5">
+              <div className="flex items-center space-x-1.5 text-[#FDB931] font-semibold text-xs">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
-                <span>Clinical Triage Notice</span>
+                <span>Emergency Medical Disclaimer</span>
               </div>
-              <p className="text-[11px] text-amber-200/80 leading-relaxed">
-                AI and voice assistants provide navigational triage and do not constitute a definitive medical diagnosis. In critical situations, contact +91 95526 25262 immediately.
+              <p className="text-[11px] text-amber-100/80 leading-relaxed">
+                Online department guidance is for OPD navigation only and does not replace a doctor&apos;s examination. For medical emergencies, dial +91 95526 25262 or 112 immediately.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Bottom copyright & attribution */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-3">
-          <p>© 2026 Sanjeevan Multispecialty Hospital & Research Institute, Yavatmal. All rights reserved.</p>
-          <div className="flex items-center space-x-1 text-slate-400">
-            <span>Powered by HealPath (QueueCare) Smart Hospital Platform</span>
-            <span>•</span>
-            <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500 inline" />
-            <span>Dedicated to rural healthcare innovation</span>
+        {/* Bottom copyright & helpline */}
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-3">
+          <p>© 2026 Sanjeevan Multispecialty Hospital &amp; Research Institute, Yavatmal. All rights reserved.</p>
+          <div className="flex items-center space-x-2 text-slate-300">
+            <span>24/7 Emergency Helpline:</span>
+            <a href="tel:+919552625262" className="font-bold text-[#FDB931] hover:underline">
+              +91 95526 25262
+            </a>
           </div>
         </div>
       </div>

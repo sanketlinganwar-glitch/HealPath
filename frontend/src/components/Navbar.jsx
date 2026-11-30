@@ -82,18 +82,21 @@ export function Navbar() {
         </div>
       )}
 
-      {/* Top Clinical Utility Bar (Apollo-inspired) */}
-      <div className="bg-[#003B4D] text-slate-200 text-xs py-1.5 px-4 sm:px-6 lg:px-8 border-b border-[#005A75]">
+      {/* Top Clinical Utility Bar */}
+      <div className="bg-[#003344] text-slate-200 text-xs py-1.5 px-4 sm:px-6 lg:px-8 border-b border-[#004D66]">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center space-x-4">
             <span className="hidden sm:flex items-center space-x-1.5 text-slate-200">
               <MapPin className="w-3.5 h-3.5 text-[#FDB931]" />
-              <span>Sanjeevan Hospital & Research Institute, Yavatmal (445001)</span>
+              <span>Ratanlal Plots, Yavatmal (445001) &bull; Multispecialty Care</span>
             </span>
-            <span className="flex items-center space-x-1.5 text-[#FEF6DF] font-semibold">
-              <PhoneCall className="w-3.5 h-3.5 text-[#FDB931] animate-pulse" />
-              <span>Emergency 24/7: <strong className="text-[#FDB931]">+91 95526 25262</strong></span>
-            </span>
+            <a
+              href="tel:+919552625262"
+              className="flex items-center space-x-1.5 text-[#FEF6DF] hover:text-white font-semibold transition"
+            >
+              <PhoneCall className="w-3.5 h-3.5 text-[#FDB931]" />
+              <span>24/7 Emergency &amp; Trauma: <strong className="text-[#FDB931]">+91 95526 25262</strong></span>
+            </a>
           </div>
 
           <div className="flex items-center space-x-3">
@@ -104,7 +107,7 @@ export function Navbar() {
             </span>
 
             {/* Language Switcher */}
-            <div className="flex items-center bg-[#002633] rounded-md p-0.5 border border-[#005A75]">
+            <div className="flex items-center bg-[#00222E] rounded-md p-0.5 border border-[#005A75]">
               <button
                 type="button"
                 onClick={() => setLang('en')}
@@ -142,23 +145,20 @@ export function Navbar() {
 
       {/* Main Navbar Navigation */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-3 h-[72px]">
+        <div className="flex items-center justify-between gap-3 h-[74px]">
           {/* Hospital Logo & Identity */}
           <Link to="/" className="flex items-center space-x-2.5 group shrink-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#007C9E] to-[#2582A1] flex items-center justify-center text-white shadow-md shadow-[#007C9E]/25 group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#006685] to-[#0088AE] flex items-center justify-center text-white shadow-md shadow-[#007C9E]/20 border border-[#7AC3D9]/30 group-hover:scale-105 transition-transform">
               <Activity className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>
               <div className="flex items-center space-x-1.5 whitespace-nowrap">
-                <span className="text-lg xl:text-xl font-extrabold text-[#003B4D] tracking-tight">
-                  Sanjeevan<span className="text-[#007C9E]">Care</span>
-                </span>
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#FEF6DF] text-[#0F2A33] border border-[#FDB931]">
-                  HealPath
+                <span className="text-lg xl:text-xl font-extrabold text-[#003344] tracking-tight">
+                  Sanjeevan<span className="text-[#007C9E]">Hospital</span>
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium tracking-tight -mt-0.5 hidden xl:block whitespace-nowrap">
-                Multispecialty Hospital &amp; Research Institute, Yavatmal
+              <p className="text-[11px] text-slate-500 font-semibold tracking-tight -mt-0.5 hidden xl:block whitespace-nowrap">
+                Multispecialty &amp; Research Institute, Yavatmal
               </p>
             </div>
           </Link>
