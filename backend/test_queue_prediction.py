@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from backend.main import app
 from backend.db import SessionLocal
 from backend.models import Department, Doctor, Patient, Token
+from backend.rate_limit import rate_limiter
 from backend.services.queue_prediction import queue_prediction_service
 
 client = TestClient(app)
@@ -23,8 +24,10 @@ client = TestClient(app)
 
 class TestQueuePrediction(unittest.TestCase):
     def setUp(self):
-        # Reset database to known baseline state before each test
-        client.post("/api/demo/reset")
+        rate_limiter.clear()
+        r_admin = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"})
+        headers = {"Authorization": f"Bearer {r_admin.json()['access_token']}"}
+        client.post("/api/demo/reset", headers=headers)
 
     # 1. Empty Queue Verification
     def test_01_empty_queue_wait_time(self):

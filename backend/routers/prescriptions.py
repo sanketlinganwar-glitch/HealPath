@@ -1,23 +1,26 @@
 import json
 import secrets
 import hashlib
-from datetime import datetime, date
+from datetime import datetime
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Response, Request
 from sqlalchemy.orm import Session
 
+import backend.config as app_config
 from backend.db import get_db
 from backend.models import Prescription, Doctor, Patient, Token, Appointment, User, PrescriptionVerificationLog
 from backend.schemas import (
     PrescriptionCreate,
     PrescriptionResponse,
     PrescriptionVerificationResponse,
-    MedicineItem
 )
-from backend.auth import require_staff, get_current_user_optional, get_current_patient, get_current_actor
+from backend.auth import require_staff, get_current_actor, log_security_audit
+from backend.rate_limit import rate_limit, get_client_ip
+from backend.services.otp_service import OTPError, normalize_phone
 from backend.services.prescription_pdf import generate_prescription_pdf
 
 router = APIRouter(prefix="/api/prescriptions", tags=["prescriptions"])
+
 
 def generate_prescription_number(db: Session) -> str:
     year = datetime.now().year
@@ -25,17 +28,123 @@ def generate_prescription_number(db: Session) -> str:
     rand_suffix = secrets.token_hex(2).upper()
     return f"RX-{year}-{count:04d}-{rand_suffix}"
 
+
+def _doctor_is_authorized_for_patient(db: Session, doctor_id: Optional[int], patient_id: int) -> bool:
+    """Verify a clinician has treated or has a scheduled encounter with the patient."""
+    if not doctor_id:
+        return False
+    has_rx = (
+        db.query(Prescription.id)
+        .filter(Prescription.patient_id == patient_id, Prescription.doctor_id == doctor_id)
+        .first()
+    )
+    if has_rx:
+        return True
+    has_token = (
+        db.query(Token.id)
+        .filter(Token.patient_id == patient_id, Token.doctor_id == doctor_id)
+        .first()
+    )
+    if has_token:
+        return True
+    has_appt = (
+        db.query(Appointment.id)
+        .filter(Appointment.patient_id == patient_id, Appointment.doctor_id == doctor_id)
+        .first()
+    )
+    return bool(has_appt)
+
+
+def _authorize_prescription_read(db: Session, actor: dict, rx: Prescription) -> None:
+    """Enforce strict ownership & clinical RBAC on single-prescription reads/PDF downloads."""
+    role = actor.get("role")
+    if actor["type"] == "patient":
+        if rx.patient_id != actor["patient"].id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access forbidden: you may only access your own prescriptions.",
+            )
+        return
+
+    user: User = actor["user"]
+    if role == "admin":
+        return
+    if role == "doctor":
+        if rx.doctor_id == user.doctor_id or _doctor_is_authorized_for_patient(db, user.doctor_id, rx.patient_id):
+            return
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: doctor is not authorized for this patient's prescription.",
+        )
+
+    # Receptionists and unknown roles do not get unapproved clinical prescription contents.
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Access forbidden: insufficient clinical privileges for prescription access.",
+    )
+
+
+def _audit_actor(db: Session, actor: dict, action: str, resource_type: str, resource_id: str, ip: str, outcome: str = "success") -> None:
+    if actor["type"] == "patient":
+        actor_type = "patient"
+        actor_id = actor["patient"].id
+    else:
+        actor_type = actor["role"]
+        actor_id = actor["user"].id
+    log_security_audit(
+        db,
+        actor_type=actor_type,
+        actor_id=actor_id,
+        action=action,
+        resource_type=resource_type,
+        resource_id=resource_id,
+        outcome=outcome,
+        ip_address=ip,
+    )
+
+
 @router.post("", response_model=PrescriptionResponse, status_code=status.HTTP_201_CREATED)
 def create_digital_prescription(
     payload: PrescriptionCreate,
+    request: Request,
     current_user: User = Depends(require_staff),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
-    Clinician action: Issue an official digital prescription linked to an active or completed consultation.
-    Stores structured medicine dosages, clinical advice, recommended tests, follow-up timeline,
-    and attaches a cryptographic digital signature and verification token.
+    Clinician action: Issue an official digital prescription (doctor or admin only).
     """
+    client_ip = get_client_ip(request)
+    if current_user.role not in ["doctor", "admin"]:
+        log_security_audit(
+            db,
+            actor_type=current_user.role,
+            actor_id=current_user.id,
+            action="create_prescription",
+            resource_type="prescription",
+            outcome="denied",
+            ip_address=client_ip,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: only doctors or admins can issue prescriptions.",
+        )
+
+    if current_user.role == "doctor" and current_user.doctor_id and current_user.doctor_id != payload.doctor_id:
+        log_security_audit(
+            db,
+            actor_type="doctor",
+            actor_id=current_user.id,
+            action="create_prescription",
+            resource_type="prescription",
+            outcome="denied",
+            detail="Doctor attempted to issue prescription for another clinician",
+            ip_address=client_ip,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: doctors can only issue prescriptions under their own clinical profile.",
+        )
+
     doctor = db.query(Doctor).filter(Doctor.id == payload.doctor_id).first()
     if not doctor:
         raise HTTPException(status_code=404, detail="Doctor not found")
@@ -44,11 +153,9 @@ def create_digital_prescription(
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
 
-    # Ensure patient has UHID
     if not patient.uhid:
         patient.uhid = f"SH-445001-{patient.id:04d}"
 
-    # Serialize medicines into JSON string
     meds_data = [m.model_dump() for m in payload.medicines]
 
     follow_up = None
@@ -62,7 +169,6 @@ def create_digital_prescription(
     rx_num = generate_prescription_number(db)
     v_token = secrets.token_hex(16)
 
-    # Compute digital signature digest
     doc_reg = doctor.registration_number or "MMC 74218"
     raw_sig = f"{rx_num}:{doctor.name}:{doc_reg}:{patient.id}:{now.isoformat()}:{v_token}"
     sig_hash = hashlib.sha256(raw_sig.encode()).hexdigest()
@@ -83,114 +189,157 @@ def create_digital_prescription(
         signed_at=now,
         signature_hash=sig_hash,
         status="active",
-        created_at=now
+        created_at=now,
     )
     db.add(rx)
     db.commit()
     db.refresh(rx)
+
+    log_security_audit(
+        db,
+        actor_type=current_user.role,
+        actor_id=current_user.id,
+        action="create_prescription",
+        resource_type="prescription",
+        resource_id=str(rx.id),
+        outcome="success",
+        ip_address=client_ip,
+    )
 
     return format_prescription_response(rx)
 
 
 @router.get("/patient/my", response_model=List[PrescriptionResponse])
 def get_my_prescriptions(
-    phone: Optional[str] = Query(None, description="Optional phone query for patient lookup"),
-    db: Session = Depends(get_db)
+    request: Request,
+    phone: Optional[str] = Query(None, description="Optional phone filter (admin/authorized doctor lookup or own check)"),
+    actor: dict = Depends(get_current_actor),
+    db: Session = Depends(get_db),
 ):
     """
-    Retrieve chronological list of prescriptions for a patient by phone number.
+    Retrieve authenticated patient's own prescriptions, or authorized clinician/admin patient lookup.
+    Unauthenticated and global cross-patient dumps are strictly rejected.
     """
-    if not phone:
-        # Return recent prescriptions
-        prescriptions = db.query(Prescription).order_by(Prescription.created_at.desc()).limit(20).all()
+    client_ip = get_client_ip(request)
+
+    if actor["type"] == "patient":
+        patient: Patient = actor["patient"]
+        if phone and phone.strip():
+            try:
+                clean_phone = normalize_phone(phone)
+            except OTPError:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
+            if clean_phone != patient.phone:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access forbidden: cannot view another patient's prescriptions.",
+                )
+        prescriptions = (
+            db.query(Prescription)
+            .filter(Prescription.patient_id == patient.id)
+            .order_by(Prescription.created_at.desc())
+            .all()
+        )
+        _audit_actor(db, actor, "list_patient_prescriptions", "prescription", str(patient.id), client_ip)
         return [format_prescription_response(rx) for rx in prescriptions]
 
-    clean_phone = "".join(filter(str.isdigit, phone))[-10:]
-    prescriptions = db.query(Prescription).join(Patient).filter(
-        Patient.phone == clean_phone
-    ).order_by(Prescription.created_at.desc()).all()
+    user: User = actor["user"]
+    role = actor["role"]
+    if role == "receptionist":
+        _audit_actor(db, actor, "list_patient_prescriptions", "prescription", "denied", client_ip, outcome="denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: receptionists cannot access clinical prescriptions.",
+        )
 
+    if not phone or not phone.strip():
+        if role == "doctor" and user.doctor_id:
+            prescriptions = (
+                db.query(Prescription)
+                .filter(Prescription.doctor_id == user.doctor_id)
+                .order_by(Prescription.created_at.desc())
+                .limit(50)
+                .all()
+            )
+            _audit_actor(db, actor, "list_doctor_prescriptions", "prescription", f"doctor:{user.doctor_id}", client_ip)
+            return [format_prescription_response(rx) for rx in prescriptions]
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Explicit patient phone filter is required for administrative prescription lookup.",
+        )
+
+    try:
+        clean_phone = normalize_phone(phone)
+    except OTPError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+    target_patient = db.query(Patient).filter(Patient.phone == clean_phone).first()
+    if not target_patient:
+        return []
+
+    if role == "doctor" and not _doctor_is_authorized_for_patient(db, user.doctor_id, target_patient.id):
+        _audit_actor(db, actor, "list_patient_prescriptions", "prescription", str(target_patient.id), client_ip, outcome="denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: doctor has no clinical care relationship with this patient.",
+        )
+
+    prescriptions = (
+        db.query(Prescription)
+        .filter(Prescription.patient_id == target_patient.id)
+        .order_by(Prescription.created_at.desc())
+        .all()
+    )
+    _audit_actor(db, actor, "list_patient_prescriptions", "prescription", str(target_patient.id), client_ip)
     return [format_prescription_response(rx) for rx in prescriptions]
 
 
 @router.get("/token/{token_id}", response_model=Optional[PrescriptionResponse])
-def get_prescription_for_token(token_id: int, db: Session = Depends(get_db)):
-    """Fetch digital prescription associated with a consultation token."""
-    rx = db.query(Prescription).filter(Prescription.token_id == token_id).order_by(Prescription.created_at.desc()).first()
-    if not rx:
-        return None
-    return format_prescription_response(rx)
-
-
-@router.get("/{id}", response_model=PrescriptionResponse)
-def get_prescription_by_id(id: int, db: Session = Depends(get_db)):
-    """Retrieve full prescription details by prescription ID."""
-    rx = db.query(Prescription).filter(Prescription.id == id).first()
-    if not rx:
-        raise HTTPException(status_code=404, detail="Prescription not found")
-    return format_prescription_response(rx)
-
-
-@router.get("/{id}/pdf")
-def download_prescription_pdf(
-    id: int,
+def get_prescription_for_token(
+    token_id: int,
     request: Request,
-    db: Session = Depends(get_db)
+    actor: dict = Depends(get_current_actor),
+    db: Session = Depends(get_db),
 ):
-    """
-    Generates and streams a professional, signed digital prescription PDF.
-    Contains hospital letterhead, doctor credentials, patient details, medicine schedule,
-    cryptographic signature hash, and verification QR code.
-    """
-    rx = db.query(Prescription).filter(Prescription.id == id).first()
-    if not rx:
-        raise HTTPException(status_code=404, detail="Prescription not found")
-
-    # Format prescription data
-    rx_dict = format_prescription_response(rx)
-
-    # Determine base verification URL
-    base_url = "http://localhost:5173/#/verify-rx"
-    host_header = request.headers.get("host")
-    if host_header and "localhost" not in host_header:
-        proto = "https" if request.url.is_secure else "http"
-        base_url = f"{proto}://{host_header}/#/verify-rx"
-
-    pdf_bytes = generate_prescription_pdf(rx_dict, verification_base_url=base_url)
-    rx_num = rx.prescription_number or f"RX-{rx.id:04d}"
-    filename = f"HealPath_Prescription_{rx_num}.pdf"
-
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'inline; filename="{filename}"',
-            "Cache-Control": "no-cache, no-store, must-revalidate"
-        }
+    """Fetch digital prescription associated with a consultation token (authorized actor only)."""
+    client_ip = get_client_ip(request)
+    rx = (
+        db.query(Prescription)
+        .filter(Prescription.token_id == token_id)
+        .order_by(Prescription.created_at.desc())
+        .first()
     )
+    if not rx:
+        token = db.query(Token).filter(Token.id == token_id).first()
+        if token and actor["type"] == "patient" and token.patient_id != actor["patient"].id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
+        if actor["type"] == "staff" and actor["role"] not in ["admin", "doctor"]:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
+        return None
+
+    _authorize_prescription_read(db, actor, rx)
+    _audit_actor(db, actor, "read_token_prescription", "prescription", str(rx.id), client_ip)
+    return format_prescription_response(rx)
 
 
-@router.get("/verify/{verification_token}", response_model=PrescriptionVerificationResponse)
+@router.get("/verify/{verification_token}", response_model=PrescriptionVerificationResponse, dependencies=[Depends(rate_limit(scope="verify_rx", max_requests=40, window_seconds=60))])
 def verify_prescription_qr(
     verification_token: str,
     request: Request,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Public QR Verification Endpoint:
-    Validates cryptographic authenticity and integrity of an issued prescription.
-    Exposes only essential validation metadata (Doctor, Hospital, Issue Date, Validity Status).
-    Protects private patient medical history from public exposure.
+    Validates cryptographic authenticity of an issued prescription without exposing patient PII or medicines.
     """
     rx = db.query(Prescription).filter(Prescription.verification_token == verification_token).first()
     if not rx:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Prescription not found or verification token is invalid."
+            detail="Prescription not found or verification token is invalid.",
         )
 
-    # Audit logging of verification check
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     user_agent = request.headers.get("user-agent", "unknown")[:200]
     log_entry = PrescriptionVerificationLog(
         prescription_id=rx.id,
@@ -198,7 +347,7 @@ def verify_prescription_qr(
         ip_address=client_ip,
         user_agent=user_agent,
         status="valid",
-        verified_at=datetime.now()
+        verified_at=datetime.now(),
     )
     db.add(log_entry)
     db.commit()
@@ -217,8 +366,73 @@ def verify_prescription_qr(
         "is_signed": rx.is_signed if rx.is_signed is not None else True,
         "signed_at": rx.signed_at.isoformat() if rx.signed_at else (rx.created_at.isoformat() if rx.created_at else None),
         "signature_hash": f"SHA256:{rx.signature_hash}" if rx.signature_hash and not rx.signature_hash.startswith("SHA256:") else (rx.signature_hash or "SHA256:VERIFIED-OFFICIAL-CLINICAL-RECORD"),
-        "integrity_status": "Clinically verified & cryptographically authentic"
+        "integrity_status": "Clinically verified & cryptographically authentic",
     }
+
+
+@router.get("/{id}", response_model=PrescriptionResponse)
+def get_prescription_by_id(
+    id: int,
+    request: Request,
+    actor: dict = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+):
+    """Retrieve full prescription details by ID strictly for owner patient or authorized doctor/admin."""
+    client_ip = get_client_ip(request)
+    rx = db.query(Prescription).filter(Prescription.id == id).first()
+    if not rx:
+        raise HTTPException(status_code=404, detail="Prescription not found")
+
+    try:
+        _authorize_prescription_read(db, actor, rx)
+    except HTTPException:
+        _audit_actor(db, actor, "read_prescription", "prescription", str(id), client_ip, outcome="denied")
+        raise
+
+    _audit_actor(db, actor, "read_prescription", "prescription", str(rx.id), client_ip)
+    return format_prescription_response(rx)
+
+
+@router.get("/{id}/pdf", dependencies=[Depends(rate_limit(scope="prescription_pdf", max_requests=30, window_seconds=60))])
+def download_prescription_pdf(
+    id: int,
+    request: Request,
+    actor: dict = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+):
+    """
+    Generate and stream signed digital prescription PDF strictly to the owning patient
+    or authorized clinician/admin.
+    """
+    client_ip = get_client_ip(request)
+    rx = db.query(Prescription).filter(Prescription.id == id).first()
+    if not rx:
+        raise HTTPException(status_code=404, detail="Prescription not found")
+
+    try:
+        _authorize_prescription_read(db, actor, rx)
+    except HTTPException:
+        _audit_actor(db, actor, "download_prescription_pdf", "prescription", str(id), client_ip, outcome="denied")
+        raise
+
+    rx_dict = format_prescription_response(rx)
+    base_url = f"{app_config.FRONTEND_BASE_URL}/#/verify-rx"
+
+    pdf_bytes = generate_prescription_pdf(rx_dict, verification_base_url=base_url)
+    rx_num = rx.prescription_number or f"RX-{rx.id:04d}"
+    filename = f"HealPath_Prescription_{rx_num}.pdf"
+
+    _audit_actor(db, actor, "download_prescription_pdf", "prescription", str(rx.id), client_ip)
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{filename}"',
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+        },
+    )
 
 
 def format_prescription_response(rx: Prescription) -> dict:

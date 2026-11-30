@@ -1,14 +1,29 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { login as apiLogin, patientLogin as apiPatientLogin } from '../api/client';
+import React, { createContext, useContext, useState } from 'react';
+import {
+  login as apiLogin,
+  logoutPatient as apiLogoutPatient,
+  logoutStaff as apiLogoutStaff,
+  patientLogin as apiPatientLogin,
+  requestPatientOtp as apiRequestPatientOtp,
+  verifyPatientOtp as apiVerifyPatientOtp,
+} from '../api/client';
 
 const AuthContext = createContext(null);
 
-export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem('healpath_token'));
-  const [user, setUser] = useState(() => {
+function readStoredUser() {
+  try {
     const saved = localStorage.getItem('healpath_user');
     return saved ? JSON.parse(saved) : null;
-  });
+  } catch {
+    localStorage.removeItem('healpath_user');
+    localStorage.removeItem('healpath_token');
+    return null;
+  }
+}
+
+export function AuthProvider({ children }) {
+  const [token, setToken] = useState(() => localStorage.getItem('healpath_token'));
+  const [user, setUser] = useState(readStoredUser);
 
   const login = async (username, password) => {
     const res = await apiLogin(username, password);
@@ -25,10 +40,13 @@ export function AuthProvider({ children }) {
     return userData;
   };
 
-  const patientLogin = async (phone, pin = '1234') => {
-    const res = await apiPatientLogin(phone, pin);
+  const requestPatientOtp = async (phone) => {
+    return apiRequestPatientOtp(phone);
+  };
+
+  const _persistPatientSession = (res) => {
     const userData = {
-      username: `patient_${res.phone}`,
+      username: `patient:${res.patient_id}`,
       role: 'patient',
       name: res.name,
       phone: res.phone,
@@ -42,7 +60,23 @@ export function AuthProvider({ children }) {
     return userData;
   };
 
+  const verifyPatientOtp = async (phone, otp, name = null) => {
+    const res = await apiVerifyPatientOtp(phone, otp, name);
+    return _persistPatientSession(res);
+  };
+
+  const patientLogin = async (phone, otp) => {
+    const res = await apiPatientLogin(phone, otp);
+    return _persistPatientSession(res);
+  };
+
   const logout = () => {
+    const activeRole = user?.role;
+    const activeToken = localStorage.getItem('healpath_token');
+    if (activeToken) {
+      const req = activeRole === 'patient' ? apiLogoutPatient(false) : apiLogoutStaff(false);
+      Promise.resolve(req).catch(() => {});
+    }
     setToken(null);
     setUser(null);
     localStorage.removeItem('healpath_token');
@@ -50,7 +84,18 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ token, user, login, patientLogin, logout, isAuthenticated: !!token }}>
+    <AuthContext.Provider
+      value={{
+        token,
+        user,
+        login,
+        requestPatientOtp,
+        verifyPatientOtp,
+        patientLogin,
+        logout,
+        isAuthenticated: !!token && !!user,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

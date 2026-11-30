@@ -4,12 +4,14 @@ Provides real-time multi-factor waiting time forecasts, statistical ranges,
 doctor queue clearance predictions, and department throughput analysis.
 """
 
+import hmac
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from backend.db import get_db
 from backend.models import Token, Doctor, Department
+from backend.rate_limit import rate_limit
 from backend.schemas import (
     QueuePredictionResponse,
     DoctorQueuePredictionResponse,
@@ -20,7 +22,11 @@ from backend.services.queue_prediction import queue_prediction_service
 router = APIRouter(prefix="/api/queue", tags=["queue-prediction"])
 
 
-@router.get("/prediction/{token_id}", response_model=QueuePredictionResponse)
+@router.get(
+    "/prediction/{token_id}",
+    response_model=QueuePredictionResponse,
+    dependencies=[Depends(rate_limit(scope="queue_pred", max_requests=60, window_seconds=60))],
+)
 def get_token_queue_prediction(
     token_id: int,
     phone: Optional[str] = Query(None, description="Optional phone validation for patient security"),
@@ -46,7 +52,7 @@ def get_token_queue_prediction(
             detail="Unauthorized: Phone number does not match registered token"
         )
 
-    if secure_hash and token.secure_hash and token.secure_hash != secure_hash.strip():
+    if secure_hash and token.secure_hash and not hmac.compare_digest(token.secure_hash, secure_hash.strip()):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Unauthorized: Invalid secure token hash"
@@ -75,10 +81,10 @@ def get_doctor_queue_prediction(
     try:
         prediction = queue_prediction_service.predict_doctor_queue(db, doctor_id)
         return prediction
-    except Exception as e:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Prediction calculation error: {str(e)}"
+            detail="Unable to compute doctor queue prediction"
         )
 
 
@@ -101,8 +107,8 @@ def get_department_queue_prediction(
     try:
         prediction = queue_prediction_service.predict_department_queue(db, department_id)
         return prediction
-    except Exception as e:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Prediction calculation error: {str(e)}"
+            detail="Unable to compute department queue prediction"
         )

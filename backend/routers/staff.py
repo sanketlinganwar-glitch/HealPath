@@ -42,7 +42,8 @@ from backend.services.queue import (
     get_active_doctors_count
 )
 from backend.services.notification import notification_service
-from backend.auth import require_staff, require_admin
+from backend.auth import require_staff, require_admin, log_security_audit
+from backend.rate_limit import get_client_ip
 
 router = APIRouter(prefix="/api", tags=["staff"])
 
@@ -663,6 +664,7 @@ def update_doctor_duty_roster(
         "break_end": doctor.break_end,
     }
 
+
 @router.post("/doctors/{id}/reassign-queue")
 def reassign_doctor_queue(
     id: int,
@@ -1027,4 +1029,124 @@ def update_doctor_status(
         "shift_end": doctor.shift_end,
         "break_start": doctor.break_start,
         "break_end": doctor.break_end,
+    }
+
+
+@router.get("/admin/users")
+def list_staff_users(
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Admin only: list staff accounts with active/session status (never exposes password hashes)."""
+    users = db.query(User).order_by(User.id.asc()).all()
+    return [
+        {
+            "id": u.id,
+            "username": u.username,
+            "name": u.name,
+            "role": u.role,
+            "doctor_id": u.doctor_id,
+            "is_active": getattr(u, "is_active", True),
+            "session_version": getattr(u, "session_version", 1),
+        }
+        for u in users
+    ]
+
+
+@router.post("/staff/users/{user_id}/deactivate")
+def deactivate_staff_user(
+    user_id: int,
+    request_ip: str = Depends(get_client_ip),
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Admin only: deactivate a staff user and immediately invalidate all their JWT sessions."""
+    if user_id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Administrator cannot deactivate their own active account.",
+        )
+
+    target = db.query(User).filter(User.id == user_id).first()
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff user not found")
+
+    target.is_active = False
+    target.session_version = int(getattr(target, "session_version", 1) or 1) + 1
+    db.commit()
+
+    log_security_audit(
+        db,
+        actor_type=current_user.role,
+        actor_id=current_user.id,
+        action="staff_deactivate_user",
+        resource_type="user",
+        resource_id=str(target.id),
+        outcome="success",
+        detail=f"username={target.username}",
+        ip_address=request_ip,
+    )
+    return {
+        "status": "deactivated",
+        "user_id": target.id,
+        "is_active": target.is_active,
+        "session_version": target.session_version,
+    }
+
+
+@router.post("/staff/users/{user_id}/activate")
+def activate_staff_user(
+    user_id: int,
+    request_ip: str = Depends(get_client_ip),
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Admin only: reactivate a previously deactivated staff account."""
+    target = db.query(User).filter(User.id == user_id).first()
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff user not found")
+
+    target.is_active = True
+    db.commit()
+    log_security_audit(
+        db,
+        actor_type=current_user.role,
+        actor_id=current_user.id,
+        action="staff_activate_user",
+        resource_type="user",
+        resource_id=str(target.id),
+        outcome="success",
+        ip_address=request_ip,
+    )
+    return {"status": "active", "user_id": target.id, "is_active": True}
+
+
+@router.post("/staff/users/{user_id}/revoke-sessions")
+def revoke_staff_user_sessions(
+    user_id: int,
+    request_ip: str = Depends(get_client_ip),
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Admin only: increment staff user's session_version to force immediate re-authentication."""
+    target = db.query(User).filter(User.id == user_id).first()
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff user not found")
+
+    target.session_version = int(getattr(target, "session_version", 1) or 1) + 1
+    db.commit()
+    log_security_audit(
+        db,
+        actor_type=current_user.role,
+        actor_id=current_user.id,
+        action="staff_revoke_sessions",
+        resource_type="user",
+        resource_id=str(target.id),
+        outcome="success",
+        ip_address=request_ip,
+    )
+    return {
+        "status": "revoked",
+        "user_id": target.id,
+        "session_version": target.session_version,
     }

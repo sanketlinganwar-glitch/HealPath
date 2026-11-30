@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from backend.main import app
+from backend.rate_limit import rate_limiter
 from backend.services.ai_service import (
     classify_voice_intent,
     detect_emergency_red_flags,
@@ -24,7 +25,10 @@ client = TestClient(app)
 
 class TestVoiceAssistant(unittest.TestCase):
     def setUp(self):
-        client.post("/api/demo/reset")
+        rate_limiter.clear()
+        r_admin = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"})
+        headers = {"Authorization": f"Bearer {r_admin.json()['access_token']}"}
+        client.post("/api/demo/reset", headers=headers)
 
     # 1. Intent Classification: Hospital Contact & Location
     def test_01_intent_hospital_contact_trilingual(self):

@@ -7,7 +7,9 @@ from typing import Optional, Dict, Any, List
 from sqlalchemy.orm import Session
 from dotenv import load_dotenv
 
+import backend.config as app_config
 from backend.models import NotificationLog, Patient
+from backend.services.otp_service import mask_phone
 
 logger = logging.getLogger(__name__)
 load_dotenv()
@@ -102,7 +104,7 @@ class NotificationService:
         )
         db.add(log_entry)
         db.commit()
-        logger.info(f"Patient {clean_phone} successfully opted out of notifications.")
+        logger.info("Patient opted out of notifications (phone=%s).", mask_phone(clean_phone))
         return True
 
     def opt_in_patient(self, db: Session, phone: str) -> bool:
@@ -133,7 +135,7 @@ class NotificationService:
         )
         db.add(log_entry)
         db.commit()
-        logger.info(f"Patient {clean_phone} consent restored.")
+        logger.info("Patient consent restored (phone=%s).", mask_phone(clean_phone))
         return True
 
     def dispatch(
@@ -161,12 +163,12 @@ class NotificationService:
         ).order_by(NotificationLog.created_at.desc()).first()
 
         if recent_log and (datetime.now() - recent_log.created_at).total_seconds() < 120:
-            logger.info(f"Duplicate notification prevented for {recipient_phone} ({event_type})")
+            logger.info("Duplicate notification suppressed (phone=%s, event=%s).", mask_phone(recipient_phone), event_type)
             return recent_log
 
         # Opt-out check
         if channel == "whatsapp" and self.is_patient_opted_out(db, recipient_phone):
-            logger.info(f"Notification skipped: {recipient_phone} is opted out.")
+            logger.info("Notification skipped due to opt-out (phone=%s).", mask_phone(recipient_phone))
             log_entry = NotificationLog(
                 recipient_phone=recipient_phone,
                 recipient_name=recipient_name,
@@ -239,11 +241,11 @@ class NotificationService:
                         if attempt < max_retries:
                             time.sleep(0.5 * (attempt + 1))
             else:
-                # Controlled simulation mode
+                # Controlled simulation mode (never log full phone, patient name, or message body)
                 status = "simulated"
                 delivery_status = "simulated"
                 meta_message_id = f"sim_wa_{int(time.time()*1000)}"
-                logger.info(f"[SIMULATED WHATSAPP] to {formatted_phone} ({recipient_name}): {message_body}")
+                logger.info("[SIMULATED WHATSAPP] queued event=%s phone=%s", event_type, mask_phone(formatted_phone))
 
         elif channel == "sms":
             if self.sms_account_sid and self.sms_auth_token:
@@ -268,7 +270,7 @@ class NotificationService:
                 status = "simulated"
                 delivery_status = "simulated"
                 meta_message_id = f"sim_sms_{int(time.time()*1000)}"
-                logger.info(f"[SIMULATED SMS] to {formatted_phone} ({recipient_name}): {message_body}")
+                logger.info("[SIMULATED SMS] queued event=%s phone=%s", event_type, mask_phone(formatted_phone))
 
         # Persist notification history
         log_entry = NotificationLog(
@@ -426,7 +428,8 @@ class NotificationService:
     def notify_token_generated(self, db: Session, token, patient, lang: str = "en"):
         wait_min = token.seq * 8
         dept_name = token.department.name if token.department else "General OPD"
-        track_url = f"http://localhost:5173/#/patient/track/{token.id}"
+        secure_q = f"?secure={token.secure_hash}" if getattr(token, "secure_hash", None) else ""
+        track_url = f"{app_config.FRONTEND_BASE_URL}/#/patient/track/{token.id}{secure_q}"
 
         if lang == "hi":
             body = (
@@ -456,7 +459,8 @@ class NotificationService:
 
     def notify_checkin_confirmed(self, db: Session, token, patient, lang: str = "en"):
         dept_name = token.department.name if token.department else "OPD"
-        track_url = f"http://localhost:5173/#/patient/track/{token.id}"
+        secure_q = f"?secure={token.secure_hash}" if getattr(token, "secure_hash", None) else ""
+        track_url = f"{app_config.FRONTEND_BASE_URL}/#/patient/track/{token.id}{secure_q}"
 
         if lang == "hi":
             body = (
@@ -532,7 +536,7 @@ class NotificationService:
         )
 
     def notify_consultation_completed(self, db: Session, token, patient, lang: str = "en"):
-        wallet_url = f"http://localhost:5173/#/patient/wallet?phone={patient.phone}"
+        wallet_url = f"{app_config.FRONTEND_BASE_URL}/#/patient/dashboard"
 
         if lang == "hi":
             body = (

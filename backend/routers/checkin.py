@@ -7,12 +7,16 @@ from datetime import datetime, date
 from typing import Optional, Any, Dict
 from urllib.parse import urlparse, parse_qs
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+import backend.config as app_config
+from backend.auth import get_current_actor_optional, log_security_audit
 from backend.db import get_db
 from backend.models import Appointment, Patient, Token, Message
+from backend.rate_limit import rate_limit, get_client_ip
+from backend.services.otp_service import mask_phone
 from backend.routers.appointments import (
     convert_appointment_to_token,
     format_appointment_response,
@@ -21,8 +25,6 @@ from backend.services.queue import serialize_token, trigger_near_turn_notificati
 from backend.services.notification import notification_service
 
 router = APIRouter(prefix="/api/checkin", tags=["checkin"])
-
-QR_SECRET = os.getenv("QR_SECRET", "healpath_qr_checkin_secret_key_2026")
 
 
 class QRCheckInRequest(BaseModel):
@@ -38,7 +40,7 @@ def _verify_hmac_sig(value: str, sig: str) -> bool:
     if not value or not sig:
         return False
     expected = hmac.new(
-        QR_SECRET.encode("utf-8"),
+        app_config.QR_SECRET.encode("utf-8"),
         value.strip().encode("utf-8"),
         hashlib.sha256,
     ).hexdigest()
@@ -145,6 +147,11 @@ def _parse_qr_payload(payload: QRCheckInRequest) -> Dict[str, Any]:
 
     # 3. Direct identifier classification if no URL/JSON overrides resolved
     candidate = extracted["code"] or extracted["token_number"] or raw
+    if candidate.lower().startswith("appointment_id="):
+        try:
+            extracted["appointment_id"] = int(candidate.split("=", 1)[1].strip())
+        except ValueError:
+            pass
     upper_cand = candidate.upper()
     if upper_cand.startswith("APT-"):
         extracted["code"] = upper_cand
@@ -161,6 +168,38 @@ def _parse_qr_payload(payload: QRCheckInRequest) -> Dict[str, Any]:
     return extracted
 
 
+def _redact_checkin_payload(
+    *,
+    token_dict: Optional[dict],
+    appt_dict: Optional[dict],
+    actor: Optional[dict],
+    patient_id: Optional[int],
+) -> tuple[Optional[dict], Optional[dict]]:
+    """Redact phone numbers and clinical notes from unauthenticated kiosk QR check-in responses."""
+    is_authorized_full = bool(
+        actor and (
+            actor["type"] == "staff"
+            or (actor["type"] == "patient" and patient_id and actor["patient"].id == patient_id)
+        )
+    )
+    if is_authorized_full:
+        return token_dict, appt_dict
+
+    if token_dict and isinstance(token_dict, dict):
+        if isinstance(token_dict.get("patient"), dict) and token_dict["patient"].get("phone"):
+            token_dict["patient"]["phone"] = mask_phone(token_dict["patient"]["phone"])
+        if "symptoms" in token_dict:
+            token_dict["symptoms"] = None
+
+    if appt_dict and isinstance(appt_dict, dict):
+        if isinstance(appt_dict.get("patient"), dict) and appt_dict["patient"].get("phone"):
+            appt_dict["patient"]["phone"] = mask_phone(appt_dict["patient"]["phone"])
+        if "notes" in appt_dict:
+            appt_dict["notes"] = None
+
+    return token_dict, appt_dict
+
+
 def _build_checkin_response(
     *,
     checkin_status: str,
@@ -169,7 +208,15 @@ def _build_checkin_response(
     message: str,
     token_dict: Optional[dict],
     appt_dict: Optional[dict],
+    actor: Optional[dict] = None,
+    patient_id: Optional[int] = None,
 ) -> dict:
+    token_dict, appt_dict = _redact_checkin_payload(
+        token_dict=token_dict,
+        appt_dict=appt_dict,
+        actor=actor,
+        patient_id=patient_id,
+    )
     patient_obj = (token_dict or {}).get("patient") or (appt_dict or {}).get("patient") or {}
     return {
         "success": True,
@@ -193,7 +240,12 @@ def _build_checkin_response(
     }
 
 
-def _handle_appointment_checkin(db: Session, appt: Appointment, input_phone: str) -> dict:
+def _handle_appointment_checkin(
+    db: Session,
+    appt: Appointment,
+    input_phone: str,
+    actor: Optional[dict] = None,
+) -> dict:
     if input_phone and appt.patient:
         acct_phone = _clean_phone_digits(appt.patient.phone)
         if acct_phone and acct_phone != input_phone:
@@ -222,6 +274,8 @@ def _handle_appointment_checkin(db: Session, appt: Appointment, input_phone: str
             message=f"Already checked in for {appt.appointment_code}. Proceed to waiting lobby.",
             token_dict=serialize_token(linked_token, db) if linked_token else None,
             appt_dict=format_appointment_response(appt),
+            actor=actor,
+            patient_id=appt.patient_id,
         )
 
     if appt.status != "booked":
@@ -239,10 +293,19 @@ def _handle_appointment_checkin(db: Session, appt: Appointment, input_phone: str
         message=f"Arrival verified! OPD Token {token.token_number} issued.",
         token_dict=serialize_token(token, db),
         appt_dict=format_appointment_response(appt),
+        actor=actor,
+        patient_id=appt.patient_id,
     )
 
 
-def _handle_token_verification(db: Session, token_obj: Token, input_phone: str) -> dict:
+def _handle_token_verification(
+    db: Session,
+    token_obj: Token,
+    input_phone: str,
+    *,
+    has_cryptographic_proof: bool = False,
+    actor: Optional[dict] = None,
+) -> dict:
     if input_phone and token_obj.patient:
         acct_phone = _clean_phone_digits(token_obj.patient.phone)
         if acct_phone and acct_phone != input_phone:
@@ -259,9 +322,29 @@ def _handle_token_verification(db: Session, token_obj: Token, input_phone: str) 
             message=f"Consultation for Token {token_obj.token_number} is already completed.",
             token_dict=serialize_token(token_obj, db),
             appt_dict=None,
+            actor=actor,
+            patient_id=token_obj.patient_id,
         )
 
     if token_obj.status == "skipped":
+        # Prevent arbitrary modification of skipped tokens via guessable sequential token numbers alone
+        is_owner_or_staff = bool(
+            actor and (
+                actor["type"] == "staff"
+                or (actor["type"] == "patient" and actor["patient"].id == token_obj.patient_id)
+            )
+        )
+        phone_confirmed = bool(
+            input_phone
+            and token_obj.patient
+            and _clean_phone_digits(token_obj.patient.phone) == input_phone
+        )
+        if not (has_cryptographic_proof or phone_confirmed or is_owner_or_staff):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Mobile number verification or signed QR pass is required to restore a skipped token.",
+            )
+
         now = datetime.now()
         token_obj.status = "waiting"
         token_obj.sort_time = now
@@ -287,6 +370,8 @@ def _handle_token_verification(db: Session, token_obj: Token, input_phone: str) 
             message=f"Welcome back! Token {token_obj.token_number} has been restored to the active waiting queue.",
             token_dict=serialize_token(token_obj, db),
             appt_dict=None,
+            actor=actor,
+            patient_id=token_obj.patient_id,
         )
 
     # waiting or in_progress
@@ -301,11 +386,20 @@ def _handle_token_verification(db: Session, token_obj: Token, input_phone: str) 
         ),
         token_dict=serialize_token(token_obj, db),
         appt_dict=None,
+        actor=actor,
+        patient_id=token_obj.patient_id,
     )
 
 
-def _execute_universal_checkin(payload: QRCheckInRequest, db: Session) -> dict:
+def _execute_universal_checkin(
+    payload: QRCheckInRequest,
+    db: Session,
+    *,
+    request: Optional[Request] = None,
+    actor: Optional[dict] = None,
+) -> dict:
     hints = _parse_qr_payload(payload)
+    has_sig = False
 
     # Verify HMAC signature ONLY if explicitly provided (legacy Express QR passes)
     if hints["sig"]:
@@ -315,6 +409,7 @@ def _execute_universal_checkin(payload: QRCheckInRequest, db: Session) -> dict:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid or tampered QR pass cryptographic signature.",
             )
+        has_sig = True
 
     if not any([
         hints["code"],
@@ -331,6 +426,16 @@ def _execute_universal_checkin(payload: QRCheckInRequest, db: Session) -> dict:
             detail="Please scan a valid QR pass or enter an Appointment Code, Token Number, UHID, or Mobile Number.",
         )
 
+    # Guard against unauthenticated sequential integer ID enumeration
+    is_authenticated_staff = bool(actor and actor["type"] == "staff")
+    if (hints["appointment_id"] or hints["token_id"]) and not (
+        is_authenticated_staff or hints["phone"] or hints["secure_hash"] or has_sig
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sequential pass lookup requires mobile number verification or staff login.",
+        )
+
     # 1. Appointment lookup by Appointment ID or Appointment Code (APT-...)
     appt = None
     if hints["appointment_id"]:
@@ -341,12 +446,26 @@ def _execute_universal_checkin(payload: QRCheckInRequest, db: Session) -> dict:
         appt = db.query(Appointment).filter(Appointment.appointment_code.ilike(hints["raw"])).first()
 
     if appt:
-        return _handle_appointment_checkin(db, appt, hints["phone"])
+        resp = _handle_appointment_checkin(db, appt, hints["phone"], actor=actor)
+        log_security_audit(
+            db,
+            actor_type=actor["role"] if actor else "kiosk_public",
+            actor_id=(actor["user"].id if actor and actor["type"] == "staff" else (actor["patient"].id if actor else None)),
+            action="qr_checkin_appointment",
+            resource_type="appointment",
+            resource_id=str(appt.id),
+            outcome="success",
+            ip_address=get_client_ip(request) if request else None,
+        )
+        return resp
 
     # 2. Token lookup by secure_hash, token_id, or token_number
     tok = None
+    has_secure_proof = has_sig
     if hints["secure_hash"]:
         tok = db.query(Token).filter(Token.secure_hash == hints["secure_hash"]).first()
+        if tok:
+            has_secure_proof = True
     if not tok and hints["token_id"]:
         tok = db.query(Token).filter(Token.id == hints["token_id"]).first()
     if not tok and hints["token_number"]:
@@ -366,7 +485,24 @@ def _execute_universal_checkin(payload: QRCheckInRequest, db: Session) -> dict:
             )
 
     if tok:
-        return _handle_token_verification(db, tok, hints["phone"])
+        resp = _handle_token_verification(
+            db,
+            tok,
+            hints["phone"],
+            has_cryptographic_proof=has_secure_proof,
+            actor=actor,
+        )
+        log_security_audit(
+            db,
+            actor_type=actor["role"] if actor else "kiosk_public",
+            actor_id=(actor["user"].id if actor and actor["type"] == "staff" else (actor["patient"].id if actor else None)),
+            action="qr_checkin_token",
+            resource_type="token",
+            resource_id=str(tok.id),
+            outcome="success",
+            ip_address=get_client_ip(request) if request else None,
+        )
+        return resp
 
     # 3. Patient lookup by UHID or 10-digit Phone Number
     patient = None
@@ -384,7 +520,7 @@ def _execute_universal_checkin(payload: QRCheckInRequest, db: Session) -> dict:
             .first()
         )
         if booked_appt:
-            return _handle_appointment_checkin(db, booked_appt, hints["phone"])
+            return _handle_appointment_checkin(db, booked_appt, hints["phone"], actor=actor)
 
         # Next check if patient already has an active waiting/in_progress/skipped token
         active_tok = (
@@ -397,7 +533,13 @@ def _execute_universal_checkin(payload: QRCheckInRequest, db: Session) -> dict:
             .first()
         )
         if active_tok:
-            return _handle_token_verification(db, active_tok, hints["phone"])
+            return _handle_token_verification(
+                db,
+                active_tok,
+                hints["phone"],
+                has_cryptographic_proof=has_sig,
+                actor=actor,
+            )
 
         # Or checked-in appointment
         checked_appt = (
@@ -407,7 +549,7 @@ def _execute_universal_checkin(payload: QRCheckInRequest, db: Session) -> dict:
             .first()
         )
         if checked_appt:
-            return _handle_appointment_checkin(db, checked_appt, hints["phone"])
+            return _handle_appointment_checkin(db, checked_appt, hints["phone"], actor=actor)
 
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -420,22 +562,46 @@ def _execute_universal_checkin(payload: QRCheckInRequest, db: Session) -> dict:
     )
 
 
-@router.post("/verify")
-def verify_qr_checkin(payload: QRCheckInRequest, db: Session = Depends(get_db)):
+@router.post(
+    "/verify",
+    dependencies=[Depends(rate_limit(scope="qr_checkin", max_requests=30, window_seconds=60))],
+)
+def verify_qr_checkin(
+    payload: QRCheckInRequest,
+    request: Request,
+    actor: Optional[dict] = Depends(get_current_actor_optional),
+    db: Session = Depends(get_db),
+):
     """
     Universal Self QR Check-In endpoint for mobile passes, kiosk cameras, and manual token entry.
-    Supports appointment codes (APT-...), OPD tokens (G-003), secure hashes, UHIDs, and tracking URLs.
+    Supports appointment codes (APT-...), OPD tokens (G-003), secure hashes, and UHIDs.
     """
-    return _execute_universal_checkin(payload, db)
+    return _execute_universal_checkin(payload, db, request=request, actor=actor)
 
 
-@router.post("/self-verify")
-def legacy_self_verify(payload: QRCheckInRequest, db: Session = Depends(get_db)):
+@router.post(
+    "/self-verify",
+    dependencies=[Depends(rate_limit(scope="qr_checkin", max_requests=30, window_seconds=60))],
+)
+def legacy_self_verify(
+    payload: QRCheckInRequest,
+    request: Request,
+    actor: Optional[dict] = Depends(get_current_actor_optional),
+    db: Session = Depends(get_db),
+):
     """Compatibility alias for kiosk self-verify requests."""
-    return _execute_universal_checkin(payload, db)
+    return _execute_universal_checkin(payload, db, request=request, actor=actor)
 
 
-@router.post("/manual-verify")
-def legacy_manual_verify(payload: QRCheckInRequest, db: Session = Depends(get_db)):
+@router.post(
+    "/manual-verify",
+    dependencies=[Depends(rate_limit(scope="qr_checkin", max_requests=30, window_seconds=60))],
+)
+def legacy_manual_verify(
+    payload: QRCheckInRequest,
+    request: Request,
+    actor: Optional[dict] = Depends(get_current_actor_optional),
+    db: Session = Depends(get_db),
+):
     """Compatibility alias for manual arrival verification requests."""
-    return _execute_universal_checkin(payload, db)
+    return _execute_universal_checkin(payload, db, request=request, actor=actor)

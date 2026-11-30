@@ -4,6 +4,7 @@ import hashlib
 from datetime import datetime, date, timedelta
 from sqlalchemy.orm import Session
 
+import backend.config as app_config
 from backend.models import (
     Department, Doctor, User, Patient, Token, Appointment, OTSchedule, Message,
     EmergencyAuditLog, NotificationLog, Prescription, Feedback
@@ -43,8 +44,10 @@ DOCTORS_DATA = [
 ]
 
 def seed_database(db: Session, force_reset: bool = False):
-    """Seed initial data if empty or on force_reset."""
+    """Seed initial data if empty or on force_reset (explicitly blocked in production)."""
     if force_reset:
+        if app_config.is_production():
+            raise RuntimeError("Destructive database reset via seed_database(force_reset=True) is blocked in production.")
         db.query(EmergencyAuditLog).delete()
         db.query(NotificationLog).delete()
         db.query(Prescription).delete()

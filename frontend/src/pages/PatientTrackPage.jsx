@@ -70,7 +70,7 @@ export function PatientTrackPage() {
       } catch (pErr) {
         // Fallback to data fields if standalone endpoint fails
       }
-      const msgs = await getTokenMessages(id);
+      const msgs = await getTokenMessages(id, data.secure_hash || null).catch(() => []);
       setMessages(msgs);
     } catch (err) {
       console.error(err);
@@ -87,9 +87,13 @@ export function PatientTrackPage() {
     try {
       const updated = await rescheduleToken(id, delayMin);
       setTokenData((prev) => ({ ...prev, ...updated }));
-      const msgs = await getTokenMessages(id);
+      const msgs = await getTokenMessages(id, updated?.secure_hash || tokenData?.secure_hash || null).catch(() => []);
       setMessages(msgs);
+      showToast(`Token rescheduled by ${delayMin} minutes.`, 'success');
     } catch (err) {
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        showToast('Sign in to your Patient Health Wallet via OTP to delay your queue turn.', 'warning');
+      }
       console.error(err);
     } finally {
       setRescheduling(false);

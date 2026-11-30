@@ -37,10 +37,13 @@ api.interceptors.response.use(
     const config = error.config;
     if (config) {
       config.__retryCount = config.__retryCount || 0;
+      const status = error.response?.status;
+      const url = config.url || '';
+      const isAuthOrWebhook = url.includes('/auth/') || url.includes('/webhook/');
       const isColdStartOrNetwork =
         !error.response ||
         error.code === 'ECONNABORTED' ||
-        [502, 503, 504].includes(error.response?.status);
+        (!isAuthOrWebhook && [502, 503, 504].includes(status));
 
       if (isColdStartOrNetwork && config.__retryCount < 3) {
         config.__retryCount += 1;
@@ -60,13 +63,19 @@ api.interceptors.response.use(
       ['/api/departments', '/api/doctors', '/api/display', '/api/health'].some((p) => error.config?.url?.includes(p));
 
     if (!isSilentEndpoint) {
-      showToast(detail, status >= 500 ? 'error' : 'warning');
+      if (status === 403) {
+        showToast(detail || 'Access forbidden for your current role.', 'error');
+      } else if (status === 429) {
+        showToast(detail || 'Too many requests. Please wait before retrying.', 'warning');
+      } else {
+        showToast(detail, status >= 500 ? 'error' : 'warning');
+      }
     }
 
-    if (status === 401) {
+    if (status === 401 && !error.config?.url?.includes('/auth/')) {
       localStorage.removeItem('healpath_token');
       localStorage.removeItem('healpath_user');
-      if (!window.location.hash.includes('/login') && !window.location.hash.includes('/patient')) {
+      if (!window.location.hash.includes('/login')) {
         window.location.hash = '#/login';
       }
     }
@@ -148,6 +157,14 @@ export const getDisplay = async (deptId) => {
 
 // --- Auth APIs ---
 export const login = (username, password) => api.post('/api/auth/login', { username, password }).then(r => r.data);
+export const logoutStaff = (allSessions = false) =>
+  api.post('/api/auth/logout', { all_sessions: allSessions }, { skipToast: true }).then(r => r.data);
+export const changeStaffPassword = (currentPassword, newPassword) =>
+  api.post('/api/auth/change-password', { current_password: currentPassword, new_password: newPassword }).then(r => r.data);
+export const logoutPatient = (allSessions = false) =>
+  api.post('/api/patient/auth/logout', { all_sessions: allSessions }, { skipToast: true }).then(r => r.data);
+export const logoutAllPatientSessions = () =>
+  api.post('/api/patient/auth/logout-all', {}, { skipToast: true }).then(r => r.data);
 
 // --- Token & Patient APIs ---
 export const createToken = (data) => api.post('/api/tokens', data).then(r => r.data);
@@ -155,12 +172,13 @@ export const getToken = (id) => api.get(`/api/tokens/${id}`).then(r => r.data);
 export const getTokenBySecureHash = (hash) => api.get(`/api/tokens/secure/${hash}`).then(r => r.data);
 export const lookupTokens = (phone) => api.get('/api/tokens/lookup', { params: { phone } }).then(r => r.data);
 export const rescheduleToken = (id, delayMinutes) => api.post(`/api/tokens/${id}/reschedule`, { delay_minutes: delayMinutes }).then(r => r.data);
-export const getTokenMessages = (id) => api.get(`/api/tokens/${id}/messages`).then(r => r.data);
+export const getTokenMessages = (id, secureHash = null) =>
+  api.get(`/api/tokens/${id}/messages`, { params: secureHash ? { secure: secureHash } : {} }).then(r => r.data);
 
 // --- Feature 1: Online Appointment Booking APIs ---
 export const getAppointmentSlots = (doctorId, dateStr) => api.get('/api/appointments/slots', { params: { doctor_id: doctorId, date_str: dateStr } }).then(r => r.data);
 export const bookAppointment = (data) => api.post('/api/appointments/book', data).then(r => r.data);
-export const getMyAppointments = (phone) => api.get('/api/appointments/my', { params: { phone } }).then(r => r.data);
+export const getMyAppointments = (phone = null) => api.get('/api/appointments/my', { params: phone ? { phone } : {} }).then(r => r.data);
 export const getAppointmentDetails = (id) => api.get(`/api/appointments/${id}`).then(r => r.data);
 export const rescheduleAppointment = (id, newSlotTime, reason) => api.post(`/api/appointments/${id}/reschedule`, { new_slot_time: newSlotTime, reason }).then(r => r.data);
 export const cancelAppointment = (id, reason) => api.post(`/api/appointments/${id}/cancel`, { reason }).then(r => r.data);
@@ -238,13 +256,30 @@ export const getDepartmentPredictions = (deptId) =>
 export const demoReset = () => api.post('/api/demo/reset').then(r => r.data);
 export const demoSimulate = (count = 5) => api.post('/api/demo/simulate', { count }).then(r => r.data);
 
-// --- Stage 8: Patient Digital Health Wallet & Prescription PDF APIs ---
-export const patientLogin = (phone, pin = '1234') => api.post('/api/patient/auth/login', { phone, pin }).then(r => r.data);
-export const getPatientProfile = (phone) => api.get('/api/patient/profile', { params: { phone } }).then(r => r.data);
-export const updatePatientProfile = (phone, data) => api.put('/api/patient/profile', data, { params: { phone } }).then(r => r.data);
-export const getPatientWallet = (phone) => api.get('/api/patient/wallet', { params: { phone } }).then(r => r.data);
-export const getMyPrescriptions = (phone) => api.get('/api/prescriptions/patient/my', { params: { phone } }).then(r => r.data);
-export const getPrescriptionPdfUrl = (id) => `${API_BASE}/api/prescriptions/${id}/pdf`;
+// --- Stage 8: Patient Digital Health Wallet, OTP Auth & Prescription PDF APIs ---
+export const requestPatientOtp = (phone) => api.post('/api/patient/auth/otp/request', { phone }).then(r => r.data);
+export const verifyPatientOtp = (phone, otp, name = null) =>
+  api.post('/api/patient/auth/otp/verify', { phone, otp, ...(name ? { name } : {}) }).then(r => r.data);
+export const patientLogin = (phone, otp) => api.post('/api/patient/auth/login', { phone, otp }).then(r => r.data);
+export const getPatientProfile = () => api.get('/api/patient/profile').then(r => r.data);
+export const updatePatientProfile = (data) => api.put('/api/patient/profile', data).then(r => r.data);
+export const getPatientWallet = () => api.get('/api/patient/wallet').then(r => r.data);
+export const getPatientTokens = () => api.get('/api/patient/tokens').then(r => r.data);
+export const getPatientAppointments = () => api.get('/api/patient/appointments').then(r => r.data);
+export const getMyPrescriptions = (phone = null) =>
+  api.get('/api/prescriptions/patient/my', { params: phone ? { phone } : {} }).then(r => r.data);
+export const downloadPrescriptionPdf = async (id, rxNumber = null) => {
+  const response = await api.get(`/api/prescriptions/${id}/pdf`, { responseType: 'blob' });
+  const blob = new Blob([response.data], { type: 'application/pdf' });
+  const blobUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = `HealPath_Prescription_${rxNumber || id}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => window.URL.revokeObjectURL(blobUrl), 15000);
+};
 export const verifyPrescriptionToken = (token) => api.get(`/api/prescriptions/verify/${token}`).then(r => r.data);
 
 // --- Stage 9: Advanced Analytics & Omnichannel WhatsApp / Hardware Calling APIs ---

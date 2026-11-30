@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from backend.main import app
+from backend.rate_limit import rate_limiter
 from backend.services.ai_service import (
     conversation_store,
     detect_emergency_red_flags,
@@ -26,8 +27,10 @@ client = TestClient(app)
 
 class TestAIHealthAssistant(unittest.TestCase):
     def setUp(self):
-        # Reset database to known seed state
-        client.post("/api/demo/reset")
+        rate_limiter.clear()
+        r_admin = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"})
+        headers = {"Authorization": f"Bearer {r_admin.json()['access_token']}"}
+        client.post("/api/demo/reset", headers=headers)
 
     # 1. Mocked Successful Gemini Triage
     @patch("backend.services.ai_service.get_gemini_client")

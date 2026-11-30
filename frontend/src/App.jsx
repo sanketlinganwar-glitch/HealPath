@@ -33,10 +33,10 @@ function ProtectedRoute({ children, allowedRoles }) {
   }
 
   if (allowedRoles && !allowedRoles.includes(user?.role)) {
-    // If logged in as doctor, redirect to doctor; if reception, redirect to reception
     if (user?.role === 'doctor') return <Navigate to="/doctor" replace />;
     if (user?.role === 'receptionist') return <Navigate to="/reception" replace />;
     if (user?.role === 'admin') return <Navigate to="/admin" replace />;
+    if (user?.role === 'patient') return <Navigate to="/patient/dashboard" replace />;
     return <Navigate to="/" replace />;
   }
 
@@ -61,7 +61,14 @@ function AppLayout() {
           <Route path="/voice" element={<VoiceAssistantPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/patient" element={<PatientRegisterPage />} />
-          <Route path="/patient/dashboard" element={<PatientDashboard />} />
+          <Route
+            path="/patient/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={['patient']}>
+                <PatientDashboard />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/verify-rx/:token" element={<PrescriptionVerificationPage />} />
           <Route path="/book-appointment" element={<AppointmentBookingPage />} />
           <Route path="/checkin" element={<QRCheckInPage />} />
@@ -69,7 +76,14 @@ function AppLayout() {
           <Route path="/patient/lookup" element={<PatientLookupPage />} />
           <Route path="/display" element={<DisplayBoard />} />
           <Route path="/doctors-info" element={<DoctorsInfoPage />} />
-          <Route path="/demo" element={<DemoControlsPage />} />
+          <Route
+            path="/demo"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <DemoControlsPage />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Protected Staff Pages */}
           <Route

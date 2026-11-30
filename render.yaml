@@ -10,11 +10,39 @@ services:
     envVars:
       - key: PYTHONUNBUFFERED
         value: "1"
-      - key: JWT_SECRET
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ISSUER
+        value: "healpath-api"
+      - key: JWT_AUDIENCE
+        value: "healpath-clients"
+      - key: OTP_HASH_SECRET
+        generateValue: true
+      - key: QR_SECRET
         generateValue: true
       - key: GEMINI_MODEL
         value: "gemini-2.5-flash"
       - key: ENV
         value: "production"
+      - key: ENABLE_API_DOCS
+        value: "false"
+      - key: FRONTEND_BASE_URL
+        value: "https://sanketlinganwar-glitch.github.io/HealPath"
+      - key: CORS_ALLOWED_ORIGINS
+        value: "https://sanketlinganwar-glitch.github.io"
+      - key: TRUSTED_HOSTS
+        value: "healpath-2.onrender.com,localhost,127.0.0.1"
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "10"
+      - key: RATE_LIMIT_FAIL_CLOSED
+        value: "false"
       - key: PORT
         value: "8000"
+      # Configure external secrets manually in Render Dashboard before enabling live channels:
+      # - DATABASE_URL (Render Managed PostgreSQL connection URI, postgres:// or postgresql://)
+      # - REDIS_URL (Managed Redis URL, e.g. rediss://user:pass@host:port/0 for multi-worker rate limits)
+      # - TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_FROM_NUMBER OR FAST2SMS_API_KEY
+      # - WHATSAPP_APP_SECRET / WHATSAPP_WEBHOOK_VERIFY_TOKEN
+      # - HARDWARE_DEVICE_SECRET
