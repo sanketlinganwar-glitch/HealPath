@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 import backend.config as app_config
 from backend.db import get_db
-from backend.models import User, Patient, SecurityAuditLog
+from backend.models import User, Patient, RevokedToken, SecurityAuditLog
 
 ALGORITHM = app_config.JWT_ALGORITHM
 ACCESS_TOKEN_EXPIRE_HOURS = app_config.ACCESS_TOKEN_EXPIRE_HOURS
@@ -69,6 +69,105 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
         "jti": secrets.token_urlsafe(12),
     })
     return jwt.encode(to_encode, app_config.JWT_SECRET, algorithm=app_config.JWT_ALGORITHM)
+
+
+def is_jti_revoked(db: Session, jti: Optional[str]) -> bool:
+    """Return True if a token identifier (jti) has been revoked."""
+    if not jti:
+        return False
+    row = db.query(RevokedToken.id).filter(RevokedToken.jti == jti).first()
+    return row is not None
+
+
+def revoke_token_jti(
+    db: Session,
+    *,
+    jti: Optional[str],
+    actor_type: str,
+    actor_id: Optional[int],
+    exp_claim=None,
+    reason: str = "logout",
+) -> None:
+    """Persist token JTI in the revocation table and prune expired revocations."""
+    if not jti:
+        return
+    now = datetime.now()
+    # Clean up expired revocation records safely
+    db.query(RevokedToken).filter(RevokedToken.expires_at < now).delete(synchronize_session=False)
+
+    if is_jti_revoked(db, jti):
+        db.commit()
+        return
+
+    expires_at = None
+    if isinstance(exp_claim, (int, float)):
+        expires_at = datetime.fromtimestamp(exp_claim, tz=timezone.utc).replace(tzinfo=None)
+
+    db.add(
+        RevokedToken(
+            jti=jti,
+            actor_type=actor_type,
+            actor_id=actor_id,
+            expires_at=expires_at,
+            revoked_at=now,
+            reason=reason[:80],
+        )
+    )
+    db.commit()
+
+
+def _validate_session_claims(db: Session, payload: dict, actor) -> None:
+    """Enforce active account status, JTI revocation blocklist, and session_version match."""
+    if not getattr(actor, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Account is deactivated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    jti = payload.get("jti")
+    if jti and is_jti_revoked(db, jti):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    actor_sv = int(getattr(actor, "session_version", 1) or 1)
+    token_sv = payload.get("sv")
+    if token_sv is not None:
+        if int(token_sv) != actor_sv:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Session has been invalidated; please sign in again",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+    elif actor_sv > 1:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session version outdated; please sign in again",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+def get_raw_token_payload(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+) -> dict:
+    """Extract and verify JWT payload dictionary (for logout revocation endpoints)."""
+    if not credentials or not credentials.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or invalid authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        return _decode_jwt(credentials.credentials)
+    except jwt.PyJWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 def log_security_audit(
@@ -150,6 +249,7 @@ def get_current_user(
             detail="User not found",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    _validate_session_claims(db, payload, user)
     return user
 
 
@@ -189,6 +289,7 @@ def get_current_user_optional(
             return None
         user = db.query(User).filter(User.username == username).first()
         if user and user.role in ["admin", "receptionist", "doctor"]:
+            _validate_session_claims(db, payload, user)
             return user
         return None
     except Exception:
@@ -246,6 +347,7 @@ def get_current_patient(
             detail="Patient record not found",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    _validate_session_claims(db, payload, patient)
     return patient
 
 
@@ -294,6 +396,7 @@ def get_current_actor(
                 detail="Patient record not found",
                 headers={"WWW-Authenticate": "Bearer"},
             )
+        _validate_session_claims(db, payload, patient)
         return {"type": "patient", "patient": patient, "role": "patient"}
 
     if token_type == "staff":
@@ -305,6 +408,7 @@ def get_current_actor(
                 detail="Staff record not found",
                 headers={"WWW-Authenticate": "Bearer"},
             )
+        _validate_session_claims(db, payload, user)
         return {"type": "staff", "user": user, "role": user.role}
 
     raise HTTPException(

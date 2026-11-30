@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState } from 'react';
 import {
   login as apiLogin,
+  logoutPatient as apiLogoutPatient,
+  logoutStaff as apiLogoutStaff,
   patientLogin as apiPatientLogin,
   requestPatientOtp as apiRequestPatientOtp,
   verifyPatientOtp as apiVerifyPatientOtp,
@@ -69,6 +71,12 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    const activeRole = user?.role;
+    const activeToken = localStorage.getItem('healpath_token');
+    if (activeToken) {
+      const req = activeRole === 'patient' ? apiLogoutPatient(false) : apiLogoutStaff(false);
+      Promise.resolve(req).catch(() => {});
+    }
     setToken(null);
     setUser(null);
     localStorage.removeItem('healpath_token');

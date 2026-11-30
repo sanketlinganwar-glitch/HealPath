@@ -1,45 +1,47 @@
 # ENVIRONMENT VARIABLES REFERENCE — HEALPATH / SANJEEVANCARE
 
-Reference of all backend and frontend environment variables (no secret values included).
+Complete reference of backend and frontend environment variables required for controlled staging and production configuration. **Never commit or print actual secret values.**
 
 ---
 
 ## 1. Backend Environment Variables (`backend/` / Render)
 
-| Variable | Required in Prod | Default (Dev) | Purpose & Security Notes |
-| --- | --- | --- | --- |
-| `ENV` | **Yes** (`production`) | `development` | Enables fail-closed OTP SMS enforcement, HSTS, and permanent `/api/demo/*` & `force_reset` lockout |
-| `PORT` | Yes (Render injects) | `8000` | Uvicorn listening port |
-| `DATABASE_URL` | Recommended | Local SQLite (`healpath.db`) | SQLAlchemy database connection URI (use Render PostgreSQL in production) |
-| `JWT_SECRET` | **Yes** (>= 32 chars) | Dev fallback string | Signs HS256 JWT tokens; ephemeral cryptographic key generated if unset/weak in prod |
-| `JWT_ISSUER` | Optional | `healpath-api` | Expected `iss` claim in JWT tokens |
-| `JWT_AUDIENCE` | Optional | `healpath-clients` | Expected `aud` claim in JWT tokens |
-| `ACCESS_TOKEN_EXPIRE_HOURS` | Optional | `12` | JWT expiration lifetime in hours |
-| `OTP_HASH_SECRET` | **Yes** (>= 32 chars) | Falls back to `JWT_SECRET` | Keyed HMAC-SHA256 secret for hashing OTP codes in `patient_otps` |
-| `QR_SECRET` | Recommended | Dev fallback / ephemeral in prod | HMAC-SHA256 signing key for legacy QR pass verification (`checkin.py`) |
-| `TWILIO_ACCOUNT_SID` | Yes (if Twilio SMS) | Unset | Twilio Account SID for Patient OTP SMS delivery |
-| `TWILIO_AUTH_TOKEN` | Yes (if Twilio SMS) | Unset | Twilio Auth Token |
-| `TWILIO_FROM_NUMBER` | Yes (if Twilio SMS) | Unset | Verified Twilio sender phone number |
-| `FAST2SMS_API_KEY` | Yes (if Fast2SMS) | Unset | Fast2SMS API key (used if Twilio credentials are not set) |
-| `WHATSAPP_APP_SECRET` | Yes (for webhooks) | Unset | Meta App Secret for mandatory `X-Hub-Signature-256` verification (`503` if unset) |
-| `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | Yes (for webhook handshake) | Dev fallback in non-prod | Meta webhook GET `hub.verify_token` challenge secret |
-| `WHATSAPP_ACCESS_TOKEN` | Optional (Meta WA API) | Unset | Meta Graph API bearer token for outbound WhatsApp notifications (simulation fallback if unset) |
-| `WHATSAPP_PHONE_NUMBER_ID` | Optional (Meta WA API) | Unset | Meta WhatsApp Business phone number ID |
-| `HARDWARE_DEVICE_SECRET` | Optional (ESP32 kiosks) | Unset | Shared device header secret (`X-Hardware-Key`) for microcontroller LED polling |
-| `FRONTEND_BASE_URL` | **Yes** | `https://sanketlinganwar-glitch.github.io/HealPath` (prod) / `http://localhost:5173` (dev) | Trusted base URL for prescription PDF verification QR codes & notification links |
-| `CORS_ALLOWED_ORIGINS` | **Yes** | `https://sanketlinganwar-glitch.github.io` (prod) | Comma-separated origin allowlist (`*` stripped; `allow_credentials=False`) |
-| `TRUSTED_HOSTS` | Recommended | `healpath-2.onrender.com,localhost,127.0.0.1,testserver` | Allowed `Host` header list enforced by `TrustedHostMiddleware` |
-| `ENABLE_API_DOCS` | Optional | `false` (prod) / `true` (dev) | Controls `/docs`, `/redoc`, and `/openapi.json` exposure |
-| `MAX_REQUEST_BODY_BYTES` | Optional | `2097152` (2 MB) | Global HTTP request `Content-Length` ceiling (`413` when exceeded) |
-| `GEMINI_API_KEY` | Optional | Unset (rule-based fallback) | Google Gemini API key for AI symptom triage & assistant |
-| `GEMINI_MODEL` | Optional | `gemini-2.5-flash` | Gemini model identifier (`render.yaml` / `.env`) |
+| Variable Name | Expected Format | Mandatory in Staging/Prod | Default (Dev) | Purpose & Security Notes |
+| --- | --- | --- | --- | --- |
+| `DATABASE_URL` | URI: `postgresql://user:pass@host:5432/db?sslmode=require` (`postgres://` normalized automatically) | **Yes** *(recommended over ephemeral SQLite)* | `sqlite:///backend/queuecare.db` | Database connection URI. Uses SQLAlchemy `QueuePool` (`pool_pre_ping=True`, `pool_recycle=300`) when PostgreSQL is configured |
+| `JWT_SECRET_KEY` | Random opaque string, `>= 32` characters (base64/hex) | **Yes** | Dev fallback string | Signs HS256 JWTs. [`config.py`](file:///c:/Users/Sanket/OneDrive/Attachments/HackByte1.0/backend/config.py) accepts `JWT_SECRET` or `JWT_SECRET_KEY`; generates ephemeral key if weak/unset in `ENV=production` |
+| `JWT_ISSUER` | URI or identifier string (e.g. `healpath-api`) | Recommended (`healpath-api`) | `healpath-api` | Enforced `iss` claim embedded and validated on every Staff & Patient JWT |
+| `JWT_AUDIENCE` | Identifier string (e.g. `healpath-clients`) | Recommended (`healpath-clients`) | `healpath-clients` | Enforced `aud` claim embedded and validated on every Staff & Patient JWT |
+| `ACCESS_TOKEN_EXPIRE_HOURS` | Positive integer (e.g. `12`) | Optional | `12` | JWT expiration lifetime (`exp` claim) in hours |
+| `OTP_HASH_SECRET` | Random opaque string, `>= 32` characters | **Yes** | Falls back to JWT secret | Keyed HMAC-SHA256 secret for hashing 6-digit OTP codes in `patient_otps` |
+| `QR_SECRET` | Random opaque string, `>= 32` characters | Recommended | Dev fallback / ephemeral in prod | HMAC-SHA256 key for verifying signed QR passes (`checkin.py`) |
+| `FRONTEND_BASE_URL` | `https://<domain>` without trailing slash (`https://sanketlinganwar-glitch.github.io/HealPath`) | **Yes** | `http://localhost:5173` | Trusted base origin for prescription PDF verification QR links and notification links |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated origins (`https://sanketlinganwar-glitch.github.io` or staging URL) | **Yes** | Local dev + GitHub Pages | Explicit CORS origin allowlist (`*` stripped; `allow_credentials=False`) |
+| `ENV` | `development` \| `staging` \| `production` | **Yes** (`production` or `staging`) | `development` | `production` disables mock OTP fallback (`503`), disables `/api/demo/*` (`403`), disables Swagger `/docs`, and enables HSTS |
+| `TWILIO_ACCOUNT_SID` | Twilio SID (`ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`) | **Yes** *(if Twilio SMS)* | Unset | Twilio Account SID for Patient OTP SMS delivery |
+| `TWILIO_AUTH_TOKEN` | 32-char Twilio Auth Token | **Yes** *(if Twilio SMS)* | Unset | Twilio Auth Token |
+| `TWILIO_FROM_NUMBER` | E.164 phone number (`+15551234567`) | **Yes** *(if Twilio SMS)* | Unset | Verified Twilio SMS sender number |
+| `FAST2SMS_API_KEY` | Fast2SMS authorization token string | **Yes** *(if Fast2SMS instead of Twilio)* | Unset | Fast2SMS OTP delivery key (used when Twilio credentials are unset) |
+| `WHATSAPP_APP_SECRET` | Meta App Secret string | **Yes** *(for WhatsApp webhook)* | Unset | Mandatory HMAC-SHA256 verification key for `X-Hub-Signature-256` on `POST /api/webhook/whatsapp` (`503` if unset) |
+| `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | Secret string | **Yes** *(for webhook challenge)* | Dev fallback in non-prod | Constant-time challenge token verified on `GET /api/webhook/whatsapp` |
+| `WHATSAPP_ACCESS_TOKEN` | Meta Graph API Bearer token | Optional | Unset (simulated fallback) | Outbound WhatsApp Cloud API notification token |
+| `WHATSAPP_PHONE_NUMBER_ID` | Meta numeric Phone ID string | Optional | Unset | Outbound WhatsApp Business sender ID |
+| `HARDWARE_DEVICE_SECRET` | High-entropy shared secret string (`>= 24` chars) | Optional *(Yes if LED kiosks use `X-Hardware-Key`)* | Unset | Authenticates microcontroller LED `/api/hardware/display/*` calls without human staff JWT |
+| `REDIS_URL` | Redis URI: `redis://...` or `rediss://user:pass@host:6379/0` | Optional *(Yes if multi-worker/distributed)* | Unset (process-local memory) | Enables distributed atomic Redis Lua rate limiting in [`rate_limit.py`](file:///c:/Users/Sanket/OneDrive/Attachments/HackByte1.0/backend/rate_limit.py) |
+| `RATE_LIMIT_FAIL_CLOSED` | `"true"` \| `"false"` | Optional | `"false"` | If `"true"` and `REDIS_URL` is configured but unreachable, returns `503` instead of falling back to local memory |
+| `TRUSTED_HOSTS` | Comma-separated hostnames (`healpath-2.onrender.com,localhost,127.0.0.1`) | Recommended | Production domain + localhost | Hostnames accepted by `TrustedHostMiddleware` |
+| `ENABLE_API_DOCS` | `"true"` \| `"false"` | Optional (`"false"` in prod) | `"false"` in prod / `"true"` in dev | Controls Swagger `/docs`, `/redoc`, and `/openapi.json` routes |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | Positive integers (e.g. `5` / `10`) | Optional | `5` / `10` | SQLAlchemy PostgreSQL `QueuePool` sizing |
+| `MAX_REQUEST_BODY_BYTES` | Integer bytes (`2097152`) | Optional | `2097152` (2 MB) | HTTP request `Content-Length` limit (`413` above limit) |
+| `GEMINI_API_KEY` | Google AI Studio API key (`AIza...`) | Optional | Unset (rule-based fallback) | Gemini AI symptom triage & voice assistant enhancement |
+| `GEMINI_MODEL` | Model ID (`gemini-2.5-flash`) | Optional | `gemini-2.5-flash` | Gemini model selection |
 
 ---
 
 ## 2. Frontend Build Environment Variables (`frontend/` / Vite)
 
-| Variable | Production Value | Notes |
-| --- | --- | --- |
-| `VITE_BASE` | `/HealPath/` | Base public path configured in GitHub Actions `.github/workflows/deploy.yml` |
-| `VITE_API_URL` | `https://healpath-2.onrender.com` | Backend API origin for production builds |
-| `VITE_ENABLE_DEMO_CREDENTIALS` | **UNSET** (`false`) | Must NEVER be set to `true` outside local development; gates dev sandbox patient helper buttons |
+| Variable Name | Expected Format | Mandatory in Staging/Prod | Production Value |
+| --- | --- | --- | --- |
+| `VITE_BASE` | URL path prefix (`/HealPath/` or `/`) | **Yes** | `/HealPath/` |
+| `VITE_API_URL` | `https://<backend-host>` (no trailing slash) | **Yes** | `https://healpath-2.onrender.com` |
+| `VITE_ENABLE_DEMO_CREDENTIALS` | `"false"` or unset | Must remain **UNSET / `"false"`** | **Unset** (gates dev sandbox quick-fill out of production JS) |

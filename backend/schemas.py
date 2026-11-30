@@ -272,6 +272,19 @@ class LoginResponse(BaseModel):
     name: str
     doctor_id: Optional[int] = None
 
+
+class LogoutRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    all_sessions: bool = False
+
+
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
 # --- Message Schemas ---
 class MessageCreate(BaseModel):
     token_id: int

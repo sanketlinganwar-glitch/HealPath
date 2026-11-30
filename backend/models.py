@@ -56,6 +56,8 @@ class User(Base):
     role = Column(String(20), nullable=False)  # "admin" | "receptionist" | "doctor"
     name = Column(String(100), nullable=False)
     doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=True)
+    session_version = Column(Integer, default=1, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
 
     doctor = relationship("Doctor", back_populates="user")
 
@@ -74,6 +76,8 @@ class Patient(Base):
     medical_history = Column(Text, nullable=True)
     whatsapp_consent = Column(Boolean, default=True, nullable=False)
     opted_out_at = Column(DateTime, nullable=True)
+    session_version = Column(Integer, default=1, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.now, nullable=False)
 
     tokens = relationship("Token", back_populates="patient")
@@ -325,3 +329,15 @@ class SecurityAuditLog(Base):
     detail = Column(Text, nullable=True)
     ip_address = Column(String(64), nullable=True)
     created_at = Column(DateTime, default=datetime.now, nullable=False)
+
+
+class RevokedToken(Base):
+    __tablename__ = "revoked_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    jti = Column(String(64), unique=True, nullable=False, index=True)
+    actor_type = Column(String(30), nullable=False)
+    actor_id = Column(Integer, nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    revoked_at = Column(DateTime, default=datetime.now, nullable=False)
+    reason = Column(String(80), default="logout", nullable=False)

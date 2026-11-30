@@ -157,6 +157,14 @@ export const getDisplay = async (deptId) => {
 
 // --- Auth APIs ---
 export const login = (username, password) => api.post('/api/auth/login', { username, password }).then(r => r.data);
+export const logoutStaff = (allSessions = false) =>
+  api.post('/api/auth/logout', { all_sessions: allSessions }, { skipToast: true }).then(r => r.data);
+export const changeStaffPassword = (currentPassword, newPassword) =>
+  api.post('/api/auth/change-password', { current_password: currentPassword, new_password: newPassword }).then(r => r.data);
+export const logoutPatient = (allSessions = false) =>
+  api.post('/api/patient/auth/logout', { all_sessions: allSessions }, { skipToast: true }).then(r => r.data);
+export const logoutAllPatientSessions = () =>
+  api.post('/api/patient/auth/logout-all', {}, { skipToast: true }).then(r => r.data);
 
 // --- Token & Patient APIs ---
 export const createToken = (data) => api.post('/api/tokens', data).then(r => r.data);

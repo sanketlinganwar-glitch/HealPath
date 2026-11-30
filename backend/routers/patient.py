@@ -1,11 +1,12 @@
 from datetime import datetime
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from backend.db import get_db
 from backend.models import Patient, Token, Appointment, Prescription
 from backend.schemas import (
+    LogoutRequest,
     PatientOTPRequest,
     PatientOTPVerifyRequest,
     PatientLoginRequest,
@@ -16,7 +17,13 @@ from backend.schemas import (
     TokenResponse,
     AppointmentResponse,
 )
-from backend.auth import create_access_token, get_current_patient, log_security_audit
+from backend.auth import (
+    create_access_token,
+    get_current_patient,
+    get_raw_token_payload,
+    log_security_audit,
+    revoke_token_jti,
+)
 from backend.rate_limit import rate_limit, get_client_ip
 from backend.services.otp_service import (
     OTPError,
@@ -40,6 +47,11 @@ def _ensure_uhid(db: Session, patient: Patient) -> None:
 
 
 def _issue_patient_token(db: Session, patient: Patient) -> dict:
+    if not getattr(patient, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Patient account is deactivated.",
+        )
     _ensure_uhid(db, patient)
     access_token = create_access_token(
         data={
@@ -49,6 +61,7 @@ def _issue_patient_token(db: Session, patient: Patient) -> dict:
             "patient_id": patient.id,
             "name": patient.name,
             "phone": patient.phone,
+            "sv": int(getattr(patient, "session_version", 1) or 1),
         }
     )
     return {
@@ -251,6 +264,76 @@ def patient_login(
         ip_address=client_ip,
     )
     return token_bundle
+
+
+@router.post("/auth/logout")
+def patient_logout(
+    request: Request,
+    payload: LogoutRequest = Body(default=LogoutRequest()),
+    current_patient: Patient = Depends(get_current_patient),
+    token_payload: dict = Depends(get_raw_token_payload),
+    db: Session = Depends(get_db),
+):
+    """Revoke current patient JWT (and optionally invalidate all active patient sessions)."""
+    if payload.all_sessions:
+        current_patient.session_version = int(getattr(current_patient, "session_version", 1) or 1) + 1
+        db.commit()
+
+    revoke_token_jti(
+        db,
+        jti=token_payload.get("jti"),
+        actor_type="patient",
+        actor_id=current_patient.id,
+        exp_claim=token_payload.get("exp"),
+        reason="patient_logout_all" if payload.all_sessions else "patient_logout",
+    )
+    log_security_audit(
+        db,
+        actor_type="patient",
+        actor_id=current_patient.id,
+        action="patient_logout",
+        resource_type="auth",
+        resource_id=str(current_patient.id),
+        outcome="success",
+        detail=f"all_sessions={payload.all_sessions}",
+        ip_address=get_client_ip(request),
+    )
+    return {"status": "success", "message": "Patient session revoked cleanly."}
+
+
+@router.post("/auth/logout-all")
+def patient_logout_all(
+    request: Request,
+    current_patient: Patient = Depends(get_current_patient),
+    token_payload: dict = Depends(get_raw_token_payload),
+    db: Session = Depends(get_db),
+):
+    """Invalidate every active JWT across all devices for this patient."""
+    current_patient.session_version = int(getattr(current_patient, "session_version", 1) or 1) + 1
+    db.commit()
+    revoke_token_jti(
+        db,
+        jti=token_payload.get("jti"),
+        actor_type="patient",
+        actor_id=current_patient.id,
+        exp_claim=token_payload.get("exp"),
+        reason="patient_logout_all",
+    )
+    log_security_audit(
+        db,
+        actor_type="patient",
+        actor_id=current_patient.id,
+        action="patient_logout_all",
+        resource_type="auth",
+        resource_id=str(current_patient.id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    return {
+        "status": "success",
+        "message": "All patient sessions invalidated.",
+        "session_version": current_patient.session_version,
+    }
 
 
 @router.get("/profile", response_model=PatientResponse)

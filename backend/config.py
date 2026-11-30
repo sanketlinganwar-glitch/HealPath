@@ -75,3 +75,9 @@ TRUSTED_HOSTS = _parse_csv_env(
 
 ENABLE_API_DOCS = os.getenv("ENABLE_API_DOCS", "false" if IS_PRODUCTION else "true").strip().lower() == "true"
 MAX_REQUEST_BODY_BYTES = int(os.getenv("MAX_REQUEST_BODY_BYTES", str(2 * 1024 * 1024)))
+
+# PostgreSQL Pool & Redis Distributed Rate Limiting
+DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))
+DB_MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "10"))
+REDIS_URL = (os.getenv("REDIS_URL") or "").strip()
+RATE_LIMIT_FAIL_CLOSED = os.getenv("RATE_LIMIT_FAIL_CLOSED", "false").strip().lower() == "true"

@@ -16,13 +16,16 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import jwt
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.schema import CreateTable
 
 import backend.config as app_config
-from backend.db import SessionLocal, migrate_db
+from backend.db import Base, SessionLocal, build_engine, migrate_db, normalize_database_url
 from backend.main import app
-from backend.models import Appointment, Department, Doctor, Patient, PatientOTP, Prescription, Token
-from backend.rate_limit import rate_limiter
+from backend.models import Appointment, Department, Doctor, Patient, PatientOTP, Prescription, RevokedToken, Token, User
+from backend.rate_limit import HybridRateLimiter, rate_limiter
 from backend.routers.webhook import clear_webhook_replay_cache
 from backend.seed import seed_database
 from backend.services.notification import notification_service
@@ -638,11 +641,22 @@ class TestSecuritySuite(unittest.TestCase):
         self.assertNotIn("Private appointment alert body", joined_notif_logs)
 
     def test_15_postgres_migrate_guard_and_endpoint_matrix(self):
-        """Verify migrate_db safely skips SQLite PRAGMA on PostgreSQL and enforce 6-state matrix."""
+        """Verify migrate_db emits PostgreSQL DDL without SQLite PRAGMA and enforce 6-state matrix."""
         mock_pg_engine = MagicMock()
         mock_pg_engine.dialect.name = "postgresql"
-        migrate_db(mock_pg_engine)
-        mock_pg_engine.connect.assert_not_called()
+        mock_conn = mock_pg_engine.connect.return_value.__enter__.return_value
+
+        mock_inspector = MagicMock()
+        mock_inspector.has_table.return_value = True
+        mock_inspector.get_columns.return_value = [{"name": "id"}]
+        with patch("backend.db.inspect", return_value=mock_inspector):
+            migrate_db(mock_pg_engine)
+
+        executed_sql = [str(call.args[0]) for call in mock_conn.execute.call_args_list]
+        self.assertTrue(any("ADD COLUMN IF NOT EXISTS session_version" in s for s in executed_sql))
+        self.assertTrue(any("ADD COLUMN IF NOT EXISTS is_active" in s for s in executed_sql))
+        self.assertFalse(any("PRAGMA" in s.upper() for s in executed_sql))
+        mock_conn.commit.assert_called_once()
 
         expired_patient = jwt.encode(
             {
@@ -679,6 +693,193 @@ class TestSecuritySuite(unittest.TestCase):
             if wrong_patient_h and wrong_patient_path:
                 self.assertEqual(client.get(wrong_patient_path, headers=wrong_patient_h).status_code, 403, f"IDOR failed on {wrong_patient_path}")
             self.assertEqual(client.get(path, headers=valid_h).status_code, 200, f"Authorized access failed on {path}")
+
+    # -------------------------------------------------------------------------
+    # 8. POSTGRESQL READINESS, REDIS RATE LIMITING & JWT REVOCATION TESTS
+    # -------------------------------------------------------------------------
+
+    def test_16_postgresql_ddl_pooling_url_normalization_and_migrations(self):
+        """Verify PostgreSQL URL parsing, QueuePool config, and DDL compilation across all 17 tables."""
+        norm = normalize_database_url("postgres://healpath:secret@pg.example.com:5432/healpath_db")
+        self.assertEqual(norm, "postgresql+psycopg2://healpath:secret@pg.example.com:5432/healpath_db")
+        self.assertEqual(
+            normalize_database_url("postgresql://healpath:secret@pg.example.com:5432/healpath_db"),
+            "postgresql+psycopg2://healpath:secret@pg.example.com:5432/healpath_db",
+        )
+        self.assertEqual(
+            normalize_database_url("postgresql+psycopg2://healpath:secret@pg.example.com:5432/healpath_db"),
+            "postgresql+psycopg2://healpath:secret@pg.example.com:5432/healpath_db",
+        )
+
+        pg_eng = build_engine(norm)
+        self.assertEqual(pg_eng.dialect.name, "postgresql")
+        self.assertEqual(pg_eng.dialect.driver, "psycopg2")
+        self.assertTrue(pg_eng.pool._pre_ping)
+        self.assertEqual(pg_eng.pool._recycle, 300)
+        pg_eng.dispose()
+
+        pg_dialect = postgresql.dialect()
+        compiled_ddls = []
+        for table in Base.metadata.sorted_tables:
+            ddl_sql = str(CreateTable(table).compile(dialect=pg_dialect))
+            self.assertIn("CREATE TABLE", ddl_sql)
+            compiled_ddls.append(table.name)
+        self.assertIn("patient_otps", compiled_ddls)
+        self.assertIn("security_audit_logs", compiled_ddls)
+        self.assertIn("revoked_tokens", compiled_ddls)
+
+        # Ensure safe non-destructive column check runs cleanly on local SQLite too
+        migrate_db(self.db.get_bind())
+
+    def test_17_redis_shared_rate_limiter_lua_429_retry_after_and_fallback(self):
+        """Verify Redis Lua atomic counter, 429 Retry-After, status accuracy, and failback/fail-closed."""
+        limiter = HybridRateLimiter()
+        self.assertFalse(limiter.status()["distributed"])
+        self.assertEqual(limiter.status()["backend"], "memory_process_local")
+
+        counters = {}
+
+        class _FakeRedis:
+            def ping(self):
+                return True
+
+            def register_script(self, _lua):
+                def _run(keys, args):
+                    k = keys[0]
+                    window_ms = int(args[0])
+                    counters[k] = counters.get(k, 0) + 1
+                    return [counters[k], window_ms]
+                return _run
+
+        limiter.configure_redis_client_for_test(_FakeRedis())
+        st = limiter.status()
+        self.assertTrue(st["distributed"])
+        self.assertEqual(st["backend"], "redis")
+
+        for _ in range(3):
+            limiter.check("otp:test", max_requests=3, window_seconds=45)
+        with self.assertRaises(HTTPException) as ctx:
+            limiter.check("otp:test", max_requests=3, window_seconds=45)
+        self.assertEqual(ctx.exception.status_code, 429)
+        self.assertEqual(ctx.exception.headers.get("Retry-After"), "45")
+
+        # Redis runtime error fallback -> non-distributed memory
+        class _BrokenRedis:
+            def ping(self):
+                return True
+
+            def register_script(self, _lua):
+                def _run(keys, args):
+                    raise ConnectionError("Redis offline")
+                return _run
+
+        limiter.configure_redis_client_for_test(_BrokenRedis())
+        with patch.dict(os.environ, {"REDIS_URL": "redis://localhost:6379/0", "RATE_LIMIT_FAIL_CLOSED": "false"}):
+            limiter.check("otp:fallback", max_requests=2, window_seconds=10)
+            self.assertFalse(limiter.status()["distributed"])
+
+        limiter.configure_redis_client_for_test(_BrokenRedis())
+        with patch.dict(os.environ, {"REDIS_URL": "redis://localhost:6379/0", "RATE_LIMIT_FAIL_CLOSED": "true"}):
+            with self.assertRaises(HTTPException) as ctx503:
+                limiter.check("otp:strict", max_requests=2, window_seconds=10)
+            self.assertEqual(ctx503.exception.status_code, 503)
+
+    def test_18_jwt_logout_and_patient_session_invalidation(self):
+        """Verify JTI revocation on logout and global session_version invalidation on logout-all."""
+        # Staff single-token logout
+        r_s1 = client.post("/api/auth/login", json={"username": "reception", "password": "reception123"})
+        r_s2 = client.post("/api/auth/login", json={"username": "reception", "password": "reception123"})
+        h_s1 = {"Authorization": f"Bearer {r_s1.json()['access_token']}"}
+        h_s2 = {"Authorization": f"Bearer {r_s2.json()['access_token']}"}
+
+        r_out = client.post("/api/auth/logout", headers=h_s1)
+        self.assertEqual(r_out.status_code, 200)
+        # Revoked token s1 is rejected immediately while s2 still works
+        self.assertEqual(client.get("/api/analytics/summary", headers=h_s1).status_code, 401)
+        self.assertEqual(client.get("/api/analytics/summary", headers=h_s2).status_code, 200)
+
+        # Patient logout-all across multiple tokens
+        p_phone = "9876500777"
+        self.db.query(PatientOTP).filter(PatientOTP.phone == p_phone).delete()
+        self.db.commit()
+        p1 = self._otp_login(p_phone)
+        self.db.query(PatientOTP).filter(PatientOTP.phone == p_phone).delete()
+        self.db.commit()
+        p2 = self._otp_login(p_phone)
+
+        hp1 = {"Authorization": f"Bearer {p1['access_token']}"}
+        hp2 = {"Authorization": f"Bearer {p2['access_token']}"}
+        self.assertEqual(client.get("/api/patient/profile", headers=hp1).status_code, 200)
+        self.assertEqual(client.get("/api/patient/profile", headers=hp2).status_code, 200)
+
+        r_all = client.post("/api/patient/auth/logout-all", headers=hp1)
+        self.assertEqual(r_all.status_code, 200)
+        self.assertEqual(client.get("/api/patient/profile", headers=hp1).status_code, 401)
+        self.assertEqual(client.get("/api/patient/profile", headers=hp2).status_code, 401)
+
+    def test_19_staff_password_change_invalidates_prior_sessions(self):
+        """Verify changing password bumps session_version and invalidates every existing JWT."""
+        r1 = client.post("/api/auth/login", json={"username": "reception", "password": "reception123"})
+        r2 = client.post("/api/auth/login", json={"username": "reception", "password": "reception123"})
+        h1 = {"Authorization": f"Bearer {r1.json()['access_token']}"}
+        h2 = {"Authorization": f"Bearer {r2.json()['access_token']}"}
+
+        # Wrong current password rejected
+        r_bad = client.post(
+            "/api/auth/change-password",
+            json={"current_password": "wrong", "new_password": "NewStrongPassword!9"},
+            headers=h1,
+        )
+        self.assertEqual(r_bad.status_code, 401)
+
+        r_chg = client.post(
+            "/api/auth/change-password",
+            json={"current_password": "reception123", "new_password": "NewStrongPassword!9"},
+            headers=h1,
+        )
+        self.assertEqual(r_chg.status_code, 200)
+
+        # Both prior tokens fail immediately with 401
+        self.assertEqual(client.get("/api/analytics/summary", headers=h1).status_code, 401)
+        self.assertEqual(client.get("/api/analytics/summary", headers=h2).status_code, 401)
+
+        # Restore original demo seed password via new login cleanly
+        r_new = client.post("/api/auth/login", json={"username": "reception", "password": "NewStrongPassword!9"})
+        self.assertEqual(r_new.status_code, 200)
+        h_new = {"Authorization": f"Bearer {r_new.json()['access_token']}"}
+        r_restore = client.post(
+            "/api/auth/change-password",
+            json={"current_password": "NewStrongPassword!9", "new_password": "reception123"},
+            headers=h_new,
+        )
+        self.assertEqual(r_restore.status_code, 200)
+
+    def test_20_staff_account_deactivation_and_reactivation(self):
+        """Verify admin deactivation blocks login, kills active JWTs, and protects self-lockout."""
+        doc2 = self.db.query(User).filter(User.username == "doctor2").first()
+        self.assertIsNotNone(doc2)
+
+        r_doc2 = client.post("/api/auth/login", json={"username": "doctor2", "password": "doctor123"})
+        self.assertEqual(r_doc2.status_code, 200)
+        h_doc2 = {"Authorization": f"Bearer {r_doc2.json()['access_token']}"}
+
+        # Admin cannot self-deactivate
+        admin_user = self.db.query(User).filter(User.username == "admin").first()
+        self.assertEqual(
+            client.post(f"/api/staff/users/{admin_user.id}/deactivate", headers=self.admin_headers).status_code,
+            400,
+        )
+
+        # Deactivate doctor2
+        r_deact = client.post(f"/api/staff/users/{doc2.id}/deactivate", headers=self.admin_headers)
+        self.assertEqual(r_deact.status_code, 200)
+        self.assertEqual(client.get("/api/analytics/summary", headers=h_doc2).status_code, 401)
+        self.assertEqual(client.post("/api/auth/login", json={"username": "doctor2", "password": "doctor123"}).status_code, 403)
+
+        # Reactivate doctor2 cleanly
+        r_act = client.post(f"/api/staff/users/{doc2.id}/activate", headers=self.admin_headers)
+        self.assertEqual(r_act.status_code, 200)
+        self.assertEqual(client.post("/api/auth/login", json={"username": "doctor2", "password": "doctor123"}).status_code, 200)
 
 
 if __name__ == "__main__":
