@@ -1,6 +1,7 @@
 import sys
 import os
 from datetime import date, timedelta
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -175,4 +176,17 @@ def run_qr_checkin_tests():
 
 
 if __name__ == "__main__":
-    run_qr_checkin_tests()
+    with patch.dict(
+        os.environ,
+        {
+            "TWILIO_ACCOUNT_SID": "",
+            "TWILIO_AUTH_TOKEN": "",
+            "TWILIO_FROM_NUMBER": "",
+            "FAST2SMS_API_KEY": "",
+            "BREVO_API_KEY": "",
+            "RESEND_API_KEY": "",
+            "OTP_FROM_EMAIL": "",
+        },
+        clear=False,
+    ):
+        run_qr_checkin_tests()

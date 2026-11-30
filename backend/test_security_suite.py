@@ -38,6 +38,20 @@ client = TestClient(app)
 class TestSecuritySuite(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls._otp_env_patcher = patch.dict(
+            os.environ,
+            {
+                "TWILIO_ACCOUNT_SID": "",
+                "TWILIO_AUTH_TOKEN": "",
+                "TWILIO_FROM_NUMBER": "",
+                "FAST2SMS_API_KEY": "",
+                "BREVO_API_KEY": "",
+                "RESEND_API_KEY": "",
+                "OTP_FROM_EMAIL": "",
+            },
+            clear=False,
+        )
+        cls._otp_env_patcher.start()
         rate_limiter.clear()
         clear_dev_otps()
         clear_webhook_replay_cache()
@@ -132,6 +146,7 @@ class TestSecuritySuite(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.db.close()
+        cls._otp_env_patcher.stop()
 
     def setUp(self):
         rate_limiter.clear()

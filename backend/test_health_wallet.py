@@ -1,4 +1,6 @@
+import os
 import unittest
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend.main import app
@@ -11,6 +13,20 @@ from backend.services.otp_service import clear_dev_otps, get_dev_otp_for_testing
 class TestDigitalHealthWalletAndPrescriptionPDF(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls._otp_env_patcher = patch.dict(
+            os.environ,
+            {
+                "TWILIO_ACCOUNT_SID": "",
+                "TWILIO_AUTH_TOKEN": "",
+                "TWILIO_FROM_NUMBER": "",
+                "FAST2SMS_API_KEY": "",
+                "BREVO_API_KEY": "",
+                "RESEND_API_KEY": "",
+                "OTP_FROM_EMAIL": "",
+            },
+            clear=False,
+        )
+        cls._otp_env_patcher.start()
         rate_limiter.clear()
         clear_dev_otps()
         cls.client = TestClient(app)
@@ -36,6 +52,7 @@ class TestDigitalHealthWalletAndPrescriptionPDF(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.db.close()
+        cls._otp_env_patcher.stop()
 
     def test_01_patient_login_and_jwt(self):
         """Test patient authentication via verified 6-digit OTP and hardened JWT issuance."""
