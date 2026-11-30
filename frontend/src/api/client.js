@@ -259,6 +259,9 @@ export const demoSimulate = (count = 5) => api.post('/api/demo/simulate', { coun
 // --- Stage 8: Patient Digital Health Wallet, OTP Auth & Prescription PDF APIs ---
 export const requestPatientOtp = (phone, email = null) =>
   api.post('/api/patient/auth/otp/request', { phone, ...(email ? { email } : {}) }).then(r => r.data);
+export const getPatientAuthConfig = () => api.get('/api/patient/auth/config').then(r => r.data);
+export const patientGoogleLogin = (credential, phone = null) =>
+  api.post('/api/patient/auth/google', { credential, ...(phone ? { phone } : {}) }).then(r => r.data);
 export const verifyPatientOtp = (phone, otp, name = null) =>
   api.post('/api/patient/auth/otp/verify', { phone, otp, ...(name ? { name } : {}) }).then(r => r.data);
 export const patientLogin = (phone, otp) => api.post('/api/patient/auth/login', { phone, otp }).then(r => r.data);

@@ -3,6 +3,7 @@ import {
   login as apiLogin,
   logoutPatient as apiLogoutPatient,
   logoutStaff as apiLogoutStaff,
+  patientGoogleLogin as apiPatientGoogleLogin,
   patientLogin as apiPatientLogin,
   requestPatientOtp as apiRequestPatientOtp,
   verifyPatientOtp as apiVerifyPatientOtp,
@@ -70,6 +71,14 @@ export function AuthProvider({ children }) {
     return _persistPatientSession(res);
   };
 
+  const loginPatientWithGoogle = async (credential, phone = null) => {
+    const res = await apiPatientGoogleLogin(credential, phone);
+    if (res.access_token) {
+      return { status: 'authenticated', user: _persistPatientSession(res) };
+    }
+    return res;
+  };
+
   const logout = (skipServerLogout = false) => {
     const activeRole = user?.role;
     const activeToken = localStorage.getItem('healpath_token');
@@ -92,6 +101,7 @@ export function AuthProvider({ children }) {
         requestPatientOtp,
         verifyPatientOtp,
         patientLogin,
+        loginPatientWithGoogle,
         logout,
         isAuthenticated: !!token && !!user,
       }}

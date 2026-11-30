@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from backend.db import get_db
 from backend.models import Patient, Token, Appointment, Prescription
 from backend.schemas import (
+    GoogleAuthRequest,
     LogoutRequest,
     PatientOTPRequest,
     PatientOTPVerifyRequest,
@@ -25,8 +26,15 @@ from backend.auth import (
     revoke_token_jti,
 )
 from backend.rate_limit import rate_limit, get_client_ip
+from backend.services.google_auth import (
+    GoogleAuthError,
+    get_google_client_id,
+    resolve_or_create_google_patient,
+    verify_google_id_token,
+)
 from backend.services.otp_service import (
     OTPError,
+    mask_email,
     normalize_phone,
     mask_phone,
     request_patient_otp,
@@ -271,6 +279,70 @@ def patient_login(
         ip_address=client_ip,
     )
     return token_bundle
+
+
+@router.get("/auth/config")
+def get_patient_auth_config():
+    """Return public patient authentication capabilities (never exposes secrets)."""
+    google_client_id = get_google_client_id()
+    return {
+        "google_auth_enabled": bool(google_client_id),
+        "google_client_id": google_client_id or None,
+    }
+
+
+@router.post(
+    "/auth/google",
+    dependencies=[Depends(rate_limit(scope="patient_google_auth_ip", max_requests=20, window_seconds=60))],
+)
+def patient_google_login(
+    payload: GoogleAuthRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Verify Google Identity Services ID token and sign in or collect phone for a patient."""
+    client_ip = get_client_ip(request)
+    try:
+        claims = verify_google_id_token(payload.credential)
+        patient = resolve_or_create_google_patient(
+            db,
+            verified_email=claims["email"],
+            display_name=claims["name"],
+            raw_phone=payload.phone,
+        )
+    except GoogleAuthError as exc:
+        log_security_audit(
+            db,
+            actor_type="patient",
+            actor_id=None,
+            action="patient_google_login",
+            resource_type="auth",
+            resource_id=mask_phone(payload.phone) if payload.phone else "google_oauth",
+            outcome="denied" if exc.status_code < 500 else "error",
+            detail=exc.message,
+            ip_address=client_ip,
+        )
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+    if not patient:
+        return {
+            "status": "phone_required",
+            "name": claims["name"],
+            "email_masked": mask_email(claims["email"]),
+        }
+
+    token_bundle = _issue_patient_token(db, patient)
+    log_security_audit(
+        db,
+        actor_type="patient",
+        actor_id=patient.id,
+        action="patient_google_login",
+        resource_type="auth",
+        resource_id=str(patient.id),
+        outcome="success",
+        ip_address=client_ip,
+    )
+    return {"status": "authenticated", **token_bundle}
 
 
 @router.post("/auth/logout")

@@ -535,6 +535,13 @@ class PatientOTPRequest(BaseModel):
     email: Optional[str] = Field(default=None, max_length=120)
 
 
+class GoogleAuthRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    credential: str = Field(..., min_length=20, max_length=8192)
+    phone: Optional[str] = Field(default=None, min_length=10, max_length=15)
+
+
 class PatientOTPVerifyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

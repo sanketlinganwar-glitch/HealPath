@@ -1075,6 +1075,106 @@ class TestSecuritySuite(unittest.TestCase):
                     self.assertEqual(captured[-1]["url"], "https://api.resend.com/emails")
                     self.assertEqual(captured[-1]["headers"].get("Authorization"), "Bearer re_test_123")
 
+    def test_23_google_sign_in_token_verification_and_idor_guards(self):
+        """Verify Google ID token verification, 1st-time mobile linking, returning 1-click login, and IDOR blocks."""
+        g_phone = "9111222555"
+        self.db.query(Patient).filter(Patient.phone == g_phone).delete()
+        self.db.commit()
+
+        # Disabled by default when GOOGLE_CLIENT_ID is empty
+        with patch.dict(os.environ, {"GOOGLE_CLIENT_ID": ""}, clear=False):
+            cfg_off = client.get("/api/patient/auth/config")
+            self.assertEqual(cfg_off.status_code, 200)
+            self.assertFalse(cfg_off.json()["google_auth_enabled"])
+            r_unconfigured = client.post(
+                "/api/patient/auth/google",
+                json={"credential": "x" * 30},
+            )
+            self.assertEqual(r_unconfigured.status_code, 503)
+
+        test_client_id = "1234567890-test.apps.googleusercontent.com"
+        with patch.dict(os.environ, {"GOOGLE_CLIENT_ID": test_client_id}, clear=False):
+            cfg_on = client.get("/api/patient/auth/config")
+            self.assertEqual(cfg_on.status_code, 200)
+            self.assertTrue(cfg_on.json()["google_auth_enabled"])
+            self.assertEqual(cfg_on.json()["google_client_id"], test_client_id)
+
+            # Invalid signature / expired token rejected
+            with patch("backend.services.google_auth.google_id_token.verify_oauth2_token", side_effect=ValueError("Bad token")):
+                r_bad = client.post("/api/patient/auth/google", json={"credential": "invalid." + "a" * 25})
+                self.assertEqual(r_bad.status_code, 401)
+
+            # Unverified Google email rejected
+            with patch(
+                "backend.services.google_auth.google_id_token.verify_oauth2_token",
+                return_value={
+                    "aud": test_client_id,
+                    "iss": "https://accounts.google.com",
+                    "sub": "sub-unverified",
+                    "email": "unverified@example.com",
+                    "email_verified": False,
+                },
+            ):
+                r_unver = client.post("/api/patient/auth/google", json={"credential": "valid." + "b" * 25})
+                self.assertEqual(r_unver.status_code, 401)
+
+            valid_claims = {
+                "aud": test_client_id,
+                "iss": "https://accounts.google.com",
+                "sub": "google-sub-001",
+                "email": "Google.User@Example.com",
+                "email_verified": True,
+                "name": "Aarav Google",
+            }
+            with patch("backend.services.google_auth.google_id_token.verify_oauth2_token", return_value=valid_claims):
+                # 1st login without phone asks for mobile link cleanly
+                r_need_phone = client.post("/api/patient/auth/google", json={"credential": "valid." + "c" * 25})
+                self.assertEqual(r_need_phone.status_code, 200, r_need_phone.text)
+                self.assertEqual(r_need_phone.json()["status"], "phone_required")
+                self.assertEqual(r_need_phone.json()["email_masked"], "g***@example.com")
+
+                # Existing hospital phone without matching email cannot be hijacked
+                r_hijack = client.post(
+                    "/api/patient/auth/google",
+                    json={"credential": "valid." + "c" * 25, "phone": self.phone_a},
+                )
+                self.assertEqual(r_hijack.status_code, 403)
+
+                # Valid new phone links account and issues valid patient JWT
+                r_created = client.post(
+                    "/api/patient/auth/google",
+                    json={"credential": "valid." + "c" * 25, "phone": g_phone},
+                )
+                self.assertEqual(r_created.status_code, 200, r_created.text)
+                body = r_created.json()
+                self.assertEqual(body["status"], "authenticated")
+                self.assertEqual(body["role"], "patient")
+                self.assertEqual(body["phone"], g_phone)
+                wallet_check = client.get("/api/patient/wallet", headers={"Authorization": f"Bearer {body['access_token']}"})
+                self.assertEqual(wallet_check.status_code, 200)
+
+                # Returning Google sign-in succeeds in 1 click without resending phone
+                r_returning = client.post("/api/patient/auth/google", json={"credential": "valid." + "c" * 25})
+                self.assertEqual(r_returning.status_code, 200, r_returning.text)
+                self.assertEqual(r_returning.json()["status"], "authenticated")
+                self.assertEqual(r_returning.json()["phone"], g_phone)
+
+            # Second Google user cannot steal the same phone number
+            other_claims = {
+                "aud": test_client_id,
+                "iss": "accounts.google.com",
+                "sub": "google-sub-002",
+                "email": "other.google@example.com",
+                "email_verified": True,
+                "name": "Other User",
+            }
+            with patch("backend.services.google_auth.google_id_token.verify_oauth2_token", return_value=other_claims):
+                r_conflict = client.post(
+                    "/api/patient/auth/google",
+                    json={"credential": "valid." + "d" * 25, "phone": g_phone},
+                )
+                self.assertEqual(r_conflict.status_code, 409)
+
 
 if __name__ == "__main__":
     unittest.main()
