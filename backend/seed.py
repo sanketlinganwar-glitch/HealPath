@@ -8,7 +8,7 @@ import backend.config as app_config
 from backend.models import (
     Department, Doctor, User, Patient, Token, Appointment, OTSchedule, Message,
     EmergencyAuditLog, NotificationLog, Prescription, Feedback, LabReport,
-    BillingInvoice, HospitalExpense
+    BillingInvoice, HospitalExpense, HardwareDevice, CommandAlertState
 )
 from backend.auth import hash_password
 from backend.services.finance_service import compute_invoice_totals, resolve_payment_state
@@ -69,6 +69,8 @@ def seed_database(db: Session, force_reset: bool = False):
             raise RuntimeError("Destructive database reset via seed_database(force_reset=True) is blocked in production.")
         db.query(EmergencyAuditLog).delete()
         db.query(NotificationLog).delete()
+        db.query(CommandAlertState).delete()
+        db.query(HardwareDevice).delete()
         db.query(BillingInvoice).delete()
         db.query(HospitalExpense).delete()
         db.query(LabReport).delete()
@@ -647,6 +649,26 @@ def seed_database(db: Session, force_reset: bool = False):
             notes=s_exp["notes"],
             recorded_by_username="admin",
             created_at=now - timedelta(days=s_exp["days_ago"]),
+        ))
+
+    # 10. Cabin LED Hardware Units (101-104 Online, 105 Stale Heartbeat for Command Center Monitor)
+    hw_seeds = [
+        {"device_id": "DISP-CABIN-101", "cabin_id": "101", "dept": "G", "offset_sec": -15, "status": "online", "ip": "192.168.1.101"},
+        {"device_id": "DISP-CABIN-102", "cabin_id": "102", "dept": "P", "offset_sec": -20, "status": "online", "ip": "192.168.1.102"},
+        {"device_id": "DISP-CABIN-103", "cabin_id": "103", "dept": "O", "offset_sec": -18, "status": "online", "ip": "192.168.1.103"},
+        {"device_id": "DISP-CABIN-104", "cabin_id": "104", "dept": "E", "offset_sec": -10, "status": "online", "ip": "192.168.1.104"},
+        {"device_id": "DISP-CABIN-105", "cabin_id": "105", "dept": "C", "offset_sec": -320, "status": "offline", "ip": "192.168.1.105"},
+    ]
+    for hw in hw_seeds:
+        db.add(HardwareDevice(
+            device_id=hw["device_id"],
+            cabin_id=hw["cabin_id"],
+            department_id=dept_objs[hw["dept"]].id,
+            device_type="led_7segment",
+            status=hw["status"],
+            last_heartbeat=now + timedelta(seconds=hw["offset_sec"]),
+            firmware_version="v1.1.0",
+            ip_address=hw["ip"],
         ))
 
     db.commit()

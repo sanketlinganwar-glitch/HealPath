@@ -231,6 +231,17 @@ def migrate_db(eng):
             ],
         )
 
+        _ensure_additive_columns(
+            conn,
+            dialect,
+            "command_alert_states",
+            _cols("command_alert_states"),
+            [
+                ("note", "note VARCHAR(300)", "IF NOT EXISTS note VARCHAR(300)"),
+                ("acted_by_username", "acted_by_username VARCHAR(60)", "IF NOT EXISTS acted_by_username VARCHAR(60)"),
+            ],
+        )
+
         conn.commit()
 
 

@@ -424,3 +424,20 @@ class HospitalExpense(Base):
     created_at = Column(DateTime, default=datetime.now, nullable=False)
 
     department = relationship("Department")
+
+
+class CommandAlertState(Base):
+    __tablename__ = "command_alert_states"
+
+    id = Column(Integer, primary_key=True, index=True)
+    alert_key = Column(String(120), unique=True, index=True, nullable=False)
+    state = Column(String(20), default="open", nullable=False, index=True)  # "open" | "acknowledged" | "resolved"
+    is_custom = Column(Boolean, default=False, nullable=False, index=True)
+    severity = Column(String(20), default="warning", nullable=False)  # "critical" | "high" | "warning"
+    category = Column(String(40), default="emergency", nullable=False)
+    title = Column(String(180), nullable=True)
+    description = Column(String(350), nullable=True)
+    note = Column(String(300), nullable=True)
+    acted_by_username = Column(String(60), nullable=True)
+    acted_by_role = Column(String(20), nullable=True)
+    acted_at = Column(DateTime, default=datetime.now, nullable=False)

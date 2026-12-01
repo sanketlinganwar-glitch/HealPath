@@ -343,4 +343,14 @@ export const deleteHospitalExpense = (expenseId) =>
 export const exportFinanceCsvBlob = (params = {}) =>
   api.get('/api/finance/export-csv', { params, responseType: 'blob' }).then(r => r.data);
 
+// --- Unified Command Center Critical Alerts APIs ---
+export const getCriticalAlerts = (params = {}) =>
+  api.get('/api/alerts/critical', { params }).then(r => r.data);
+export const acknowledgeCriticalAlert = (alertKey, note = '') =>
+  api.post('/api/alerts/acknowledge', { alert_key: alertKey, note: note || undefined }).then(r => r.data);
+export const resolveCriticalAlert = (alertKey, note = '') =>
+  api.post('/api/alerts/resolve', { alert_key: alertKey, note: note || undefined }).then(r => r.data);
+export const createCustomAlert = (data) =>
+  api.post('/api/alerts/custom', data).then(r => r.data);
+
 export default api;

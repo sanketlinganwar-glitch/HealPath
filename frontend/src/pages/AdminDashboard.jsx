@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import { AdminFinancePanel } from '../components/AdminFinancePanel';
+import { CommandCriticalAlertsPanel } from '../components/CommandCriticalAlertsPanel';
 import {
   getStats,
   getDoctors,
@@ -291,6 +292,9 @@ export function AdminDashboard() {
         </h1>
         <p className="text-xs text-slate-600">Daily Operations & OPD Roster Report &bull; {new Date().toLocaleDateString()}</p>
       </div>
+
+      {/* Unified Command Center Critical Alerts Panel */}
+      <CommandCriticalAlertsPanel onNavigateTab={(tab) => setActiveTab(tab)} />
 
       {/* Responsive KPI Grid: 1 col on mobile, 2 on tablet, 4 on desktop */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

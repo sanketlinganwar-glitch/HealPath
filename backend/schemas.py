@@ -783,3 +783,32 @@ class HospitalExpenseResponse(BaseModel):
     notes: Optional[str] = None
     recorded_by_username: Optional[str] = None
     created_at: str
+
+
+# --- Unified Command Center Critical Alerts Schemas ---
+ALERT_SEVERITY_LITERAL = Literal["critical", "high", "warning"]
+ALERT_CATEGORY_LITERAL = Literal[
+    "emergency",
+    "queue",
+    "hardware",
+    "clinical_lab",
+    "communications",
+    "finance",
+    "facility_stock",
+]
+
+
+class AlertActionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    alert_key: str = Field(..., min_length=2, max_length=120)
+    note: Optional[str] = Field(default=None, max_length=300)
+
+
+class CustomAlertCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(..., min_length=3, max_length=180)
+    description: str = Field(..., min_length=3, max_length=350)
+    severity: ALERT_SEVERITY_LITERAL = "high"
+    category: ALERT_CATEGORY_LITERAL = "facility_stock"
