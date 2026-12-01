@@ -43,9 +43,15 @@ function RouteFallback() {
 // Protected Route by Role
 function ProtectedRoute({ children, allowedRoles }) {
   const { user, isAuthenticated } = useAuth();
+  const location = useLocation();
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    const nextUrl = encodeURIComponent(`${location.pathname}${location.search || ''}`);
+    const isStaffOnly = allowedRoles && !allowedRoles.includes('patient');
+    const loginPath = isStaffOnly
+      ? `/login?tab=staff&next=${nextUrl}`
+      : `/login?next=${nextUrl}`;
+    return <Navigate to={loginPath} replace />;
   }
 
   if (allowedRoles && !allowedRoles.includes(user?.role)) {

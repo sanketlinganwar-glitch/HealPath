@@ -266,7 +266,7 @@ export function Navbar() {
                   <span>{t('navPatientLogin') || 'Patient Login'}</span>
                 </Link>
                 <Link
-                  to="/login"
+                  to="/login?tab=staff"
                   className="whitespace-nowrap inline-flex items-center px-3 h-10 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#007C9E] hover:bg-slate-50 border border-slate-200 transition"
                 >
                   <span>{t('navStaffLogin') || 'Staff'}</span>
@@ -341,6 +341,16 @@ export function Navbar() {
                     </Link>
                   )}
                   {isStaff && (
+                    <Link
+                      to={user?.role === 'doctor' ? '/doctor' : user?.role === 'admin' ? '/admin' : '/reception'}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-[#007C9E] hover:bg-[#00617D] transition"
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>Portal</span>
+                    </Link>
+                  )}
+                  {isStaff && (
                     <button
                       type="button"
                       onClick={() => {
@@ -371,7 +381,8 @@ export function Navbar() {
                   Patient Login
                 </Link>
                 <Link
-                  to="/login"
+                  to="/login?tab=staff"
+                  onClick={() => setMobileMenuOpen(false)}
                   className="w-full py-3 rounded-xl text-xs font-bold text-center text-slate-700 bg-slate-100 border border-slate-200 touch-target"
                 >
                   Staff Login

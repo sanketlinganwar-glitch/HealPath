@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   Lock,
@@ -22,7 +22,18 @@ const SHOW_DEV_QUICK_FILL =
   import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_CREDENTIALS === 'true';
 
 export function LoginPage() {
-  const [activeTab, setActiveTab] = useState('patient'); // 'patient' | 'staff'
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const rawNext = searchParams.get('next') || '';
+  const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '';
+
+  const [activeTab, setActiveTab] = useState(requestedTab === 'staff' ? 'staff' : 'patient'); // 'patient' | 'staff'
+
+  useEffect(() => {
+    if (requestedTab === 'staff' || requestedTab === 'patient') {
+      setActiveTab(requestedTab);
+    }
+  }, [requestedTab]);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showStaffPassword, setShowStaffPassword] = useState(false);
@@ -78,7 +89,7 @@ export function LoginPage() {
       try {
         const res = await loginPatientWithGoogle(response.credential);
         if (res.status === 'authenticated') {
-          navigate('/patient/dashboard');
+          navigate(safeNext.startsWith('/patient') ? safeNext : '/patient/dashboard');
         }
       } catch (err) {
         setErrorMsg(extractApiError(err, 'Google sign-in failed. Please try again.'));
@@ -86,7 +97,7 @@ export function LoginPage() {
         setLoading(false);
       }
     },
-    [loginPatientWithGoogle, navigate]
+    [loginPatientWithGoogle, navigate, safeNext]
   );
 
   useEffect(() => {
@@ -158,11 +169,11 @@ export function LoginPage() {
     try {
       const userData = await login(username.trim(), password.trim());
       if (userData.role === 'admin') {
-        navigate('/admin');
+        navigate(safeNext && !safeNext.startsWith('/patient') ? safeNext : '/admin');
       } else if (userData.role === 'receptionist') {
-        navigate('/reception');
+        navigate(safeNext === '/reception' ? safeNext : '/reception');
       } else if (userData.role === 'doctor') {
-        navigate('/doctor');
+        navigate(safeNext === '/doctor' ? safeNext : '/doctor');
       } else {
         navigate('/');
       }
@@ -234,7 +245,7 @@ export function LoginPage() {
     setErrorMsg('');
     try {
       await verifyPatientOtp(cleanPhone, cleanOtp);
-      navigate('/patient/dashboard');
+      navigate(safeNext.startsWith('/patient') ? safeNext : '/patient/dashboard');
     } catch (err) {
       setErrorMsg(err.response?.data?.detail || 'OTP verification failed. Please check the code and retry.');
     } finally {
