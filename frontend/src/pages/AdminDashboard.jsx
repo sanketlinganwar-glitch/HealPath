@@ -29,9 +29,11 @@ import {
   Wifi,
   Eye,
   Smartphone,
-  KeyRound
+  KeyRound,
+  IndianRupee
 } from 'lucide-react';
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
+import { AdminFinancePanel } from '../components/AdminFinancePanel';
 import {
   getStats,
   getDoctors,
@@ -47,6 +49,7 @@ import {
   getHardwareDevices,
   getHardwareHistory,
   simulateHardwareCall,
+  getFinanceSummary,
   showToast
 } from '../api/client';
 import { usePolling } from '../hooks/usePolling';
@@ -83,19 +86,22 @@ export function AdminDashboard() {
   const [simulatingCall, setSimulatingCall] = useState(false);
   const [virtualDisplayToken, setVirtualDisplayToken] = useState('C-012');
   const [virtualDisplayCabin, setVirtualDisplayCabin] = useState('101');
+  const [financeKpi, setFinanceKpi] = useState(null);
 
   const fetchAdminData = async () => {
     try {
-      const [s, d, a, ot] = await Promise.all([
+      const [s, d, a, ot, fin] = await Promise.all([
         getStats(),
         getDoctors(),
         getAppointments(),
-        getOTSchedule()
+        getOTSchedule(),
+        getFinanceSummary({ range: '30d' }).catch(() => null),
       ]);
       setStats(s);
       setDoctors(d || []);
       setAppointments(a || []);
       setOtSchedule(ot || []);
+      if (fin) setFinanceKpi(fin);
     } catch (err) {
       console.error('Failed to load admin data:', err);
     } finally {
@@ -355,6 +361,55 @@ export function AdminDashboard() {
         </div>
       </div>
 
+      {/* Live Revenue & Expenses Command Summary Banner */}
+      {financeKpi && (
+        <div
+          onClick={() => setActiveTab('finance')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveTab('finance'); }}
+          className="cursor-pointer bg-gradient-to-r from-emerald-50 via-white to-rose-50/70 rounded-2xl sm:rounded-3xl border border-emerald-200/80 p-4 sm:p-5 shadow-2xs hover:shadow-md transition grid grid-cols-2 lg:grid-cols-4 gap-3 items-center"
+        >
+          <div>
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">
+              30D Collected Revenue
+            </span>
+            <span className="text-lg sm:text-xl font-black text-emerald-800">
+              ₹{Number(financeKpi.collected_revenue || 0).toLocaleString('en-IN')}
+            </span>
+          </div>
+          <div>
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 block">
+              30D Hospital Expenses
+            </span>
+            <span className="text-lg sm:text-xl font-black text-rose-800">
+              ₹{Number(financeKpi.total_expenses || 0).toLocaleString('en-IN')}
+            </span>
+          </div>
+          <div>
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 block">
+              Net Surplus / Balance
+            </span>
+            <span className={`text-lg sm:text-xl font-black ${financeKpi.net_balance >= 0 ? 'text-blue-800' : 'text-rose-700'}`}>
+              {financeKpi.net_balance >= 0 ? '+' : '-'}₹{Math.abs(Number(financeKpi.net_balance || 0)).toLocaleString('en-IN')}
+            </span>
+          </div>
+          <div className="flex items-center justify-between lg:justify-end gap-2">
+            <div className="text-left lg:text-right">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 block">
+                Pending Dues
+              </span>
+              <span className="text-sm font-black text-amber-800">
+                ₹{Number(financeKpi.pending_receivables || 0).toLocaleString('en-IN')} ({financeKpi.pending_invoice_count || 0} bills)
+              </span>
+            </div>
+            <span className="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-extrabold shrink-0">
+              Open Ledger &rarr;
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Responsive Navigation Tabs (Horizontal Scroll on Mobile) */}
       <div className="flex border-b border-slate-200 space-x-2 sm:space-x-4 overflow-x-auto scrollbar-none -mx-2 px-2 text-xs sm:text-sm font-bold print:hidden">
         <button
@@ -366,6 +421,17 @@ export function AdminDashboard() {
           }`}
         >
           Department Overview
+        </button>
+        <button
+          onClick={() => setActiveTab('finance')}
+          className={`pb-3 border-b-2 transition whitespace-nowrap flex-shrink-0 flex items-center space-x-1.5 ${
+            activeTab === 'finance'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <IndianRupee className="w-4 h-4 text-emerald-600" />
+          <span>Revenue &amp; Expenses</span>
         </button>
         <button
           onClick={() => setActiveTab('heatmap')}
@@ -527,6 +593,9 @@ export function AdminDashboard() {
           </div>
         </div>
       )}
+
+      {/* Tab: Revenue & Expenses Command Center */}
+      {activeTab === 'finance' && <AdminFinancePanel />}
 
       {/* Tab 2: Department Bottleneck Heatmap (Stage 9) */}
       {activeTab === 'heatmap' && (

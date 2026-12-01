@@ -208,6 +208,29 @@ def migrate_db(eng):
             ],
         )
 
+        _ensure_additive_columns(
+            conn,
+            dialect,
+            "billing_invoices",
+            _cols("billing_invoices"),
+            [
+                ("insurance_provider", "insurance_provider VARCHAR(120)", "IF NOT EXISTS insurance_provider VARCHAR(120)"),
+                ("insurance_claim_id", "insurance_claim_id VARCHAR(80)", "IF NOT EXISTS insurance_claim_id VARCHAR(80)"),
+                ("collected_by_username", "collected_by_username VARCHAR(60)", "IF NOT EXISTS collected_by_username VARCHAR(60)"),
+            ],
+        )
+
+        _ensure_additive_columns(
+            conn,
+            dialect,
+            "hospital_expenses",
+            _cols("hospital_expenses"),
+            [
+                ("vendor_name", "vendor_name VARCHAR(120)", "IF NOT EXISTS vendor_name VARCHAR(120)"),
+                ("recorded_by_username", "recorded_by_username VARCHAR(60)", "IF NOT EXISTS recorded_by_username VARCHAR(60)"),
+            ],
+        )
+
         conn.commit()
 
 

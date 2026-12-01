@@ -27,6 +27,7 @@ from backend.routers import (
     hardware,
     checkin,
     reports,
+    finance,
 )
 
 logger = logging.getLogger("healpath.main")
@@ -105,6 +106,7 @@ _SENSITIVE_NO_STORE_PREFIXES = (
     "/api/patient/",
     "/api/prescriptions/",
     "/api/lab-reports/",
+    "/api/finance/",
     "/api/auth/",
     "/api/analytics/",
     "/api/staff/",
@@ -182,6 +184,7 @@ app.include_router(analytics.router)
 app.include_router(hardware.router)
 app.include_router(checkin.router)
 app.include_router(reports.router)
+app.include_router(finance.router)
 
 if __name__ == "__main__":
     import uvicorn

@@ -316,4 +316,31 @@ export const reviewLabReport = (reportId, doctorNotes) =>
 export const deleteLabReport = (reportId) =>
   api.delete(`/api/lab-reports/${reportId}`).then(r => r.data);
 
+// --- Revenue & Expenses (Hospital Billing, Fee Collection & Expenditure) APIs ---
+export const getFinanceSummary = (params = {}) =>
+  api.get('/api/finance/summary', { params }).then(r => r.data);
+export const getBillingDeskSummary = () =>
+  api.get('/api/finance/desk-summary').then(r => r.data);
+export const getBillingInvoices = (params = {}) =>
+  api.get('/api/finance/invoices', { params }).then(r => r.data);
+export const createBillingInvoice = (data) =>
+  api.post('/api/finance/invoices', data).then(r => r.data);
+export const collectInvoicePayment = (invoiceId, data) =>
+  api.patch(`/api/finance/invoices/${invoiceId}/pay`, data).then(r => r.data);
+export const deleteBillingInvoice = (invoiceId) =>
+  api.delete(`/api/finance/invoices/${invoiceId}`).then(r => r.data);
+export const getMyBillingInvoices = () =>
+  api.get('/api/finance/my-invoices').then(r => r.data);
+
+export const getHospitalExpenses = (params = {}) =>
+  api.get('/api/finance/expenses', { params }).then(r => r.data);
+export const createHospitalExpense = (data) =>
+  api.post('/api/finance/expenses', data).then(r => r.data);
+export const updateHospitalExpenseStatus = (expenseId, status) =>
+  api.patch(`/api/finance/expenses/${expenseId}/status`, { status }).then(r => r.data);
+export const deleteHospitalExpense = (expenseId) =>
+  api.delete(`/api/finance/expenses/${expenseId}`).then(r => r.data);
+export const exportFinanceCsvBlob = (params = {}) =>
+  api.get('/api/finance/export-csv', { params, responseType: 'blob' }).then(r => r.data);
+
 export default api;

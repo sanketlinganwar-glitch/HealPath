@@ -19,9 +19,11 @@ import {
   Phone,
   Filter,
   QrCode,
-  KeyRound
+  KeyRound,
+  Receipt
 } from 'lucide-react';
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
+import { BillingInvoiceModal } from '../components/BillingInvoiceModal';
 import {
   getDepartments,
   getQueue,
@@ -33,6 +35,7 @@ import {
   createToken,
   reassignDoctorQueue,
   flagEmergency,
+  getBillingDeskSummary,
   showToast
 } from '../api/client';
 import { usePolling } from '../hooks/usePolling';
@@ -71,6 +74,11 @@ export function ReceptionDashboard() {
   const [emergencyToken, setEmergencyToken] = useState(null);
   const [emergencyReason, setEmergencyReason] = useState('');
 
+  // Reception Fee Collection modal
+  const [billingTargetToken, setBillingTargetToken] = useState(null);
+  const [showBillingModal, setShowBillingModal] = useState(false);
+  const [deskFinance, setDeskFinance] = useState(null);
+
   useEffect(() => {
     getDepartments()
       .then((depts) => {
@@ -88,8 +96,12 @@ export function ReceptionDashboard() {
   const fetchQueue = async () => {
     if (!selectedDeptId) return;
     try {
-      const q = await getQueue(selectedDeptId);
+      const [q, desk] = await Promise.all([
+        getQueue(selectedDeptId),
+        getBillingDeskSummary().catch(() => null),
+      ]);
       setQueueData(q);
+      if (desk) setDeskFinance(desk);
     } catch (err) {
       console.error('Failed to fetch queue:', err);
     } finally {
@@ -301,6 +313,21 @@ export function ReceptionDashboard() {
           >
             <KeyRound className="w-3.5 h-3.5 text-slate-600" />
             <span>Change Password</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setBillingTargetToken(null);
+              setShowBillingModal(true);
+            }}
+            className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition"
+            title="Create patient bill or collect OPD fee"
+          >
+            <Receipt className="w-3.5 h-3.5" />
+            <span>
+              Collect Fee{deskFinance ? ` (Today ₹${Number(deskFinance.collected_today || 0).toLocaleString('en-IN')})` : ''}
+            </span>
           </button>
 
           <button
@@ -676,6 +703,17 @@ export function ReceptionDashboard() {
                     </button>
                     <button
                       type="button"
+                      title="Collect OPD / Lab Fee"
+                      onClick={() => {
+                        setBillingTargetToken(t);
+                        setShowBillingModal(true);
+                      }}
+                      className="px-2 py-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition"
+                    >
+                      ₹ Bill
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => handleSkip(t.id)}
                       className="px-2 py-1 text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
                     >
@@ -1035,6 +1073,20 @@ export function ReceptionDashboard() {
           </div>
         </div>
       )}
+
+      {/* RECEPTION FEE COLLECTION & BILLING MODAL */}
+      <BillingInvoiceModal
+        isOpen={showBillingModal}
+        onClose={() => {
+          setShowBillingModal(false);
+          setBillingTargetToken(null);
+        }}
+        onCreated={fetchQueue}
+        departments={departments}
+        initialPatient={billingTargetToken?.patient || null}
+        initialTokenId={billingTargetToken?.id || null}
+        initialDeptId={selectedDeptId}
+      />
     </div>
   );
 }

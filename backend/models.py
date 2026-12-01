@@ -1,6 +1,6 @@
 from datetime import datetime, date
 from sqlalchemy import (
-    Column, Integer, String, Text, Boolean, DateTime, Date, ForeignKey, UniqueConstraint, Index
+    Column, Integer, Float, String, Text, Boolean, DateTime, Date, ForeignKey, UniqueConstraint, Index
 )
 from sqlalchemy.orm import relationship
 from backend.db import Base
@@ -86,6 +86,7 @@ class Patient(Base):
     prescriptions = relationship("Prescription", back_populates="patient")
     feedbacks = relationship("Feedback", back_populates="patient")
     lab_reports = relationship("LabReport", back_populates="patient", order_by="LabReport.created_at.desc()")
+    billing_invoices = relationship("BillingInvoice", back_populates="patient", order_by="BillingInvoice.created_at.desc()")
 
 
 class Token(Base):
@@ -374,3 +375,52 @@ class LabReport(Base):
     patient = relationship("Patient", back_populates="lab_reports")
     token = relationship("Token")
     reviewed_doctor = relationship("Doctor")
+
+
+class BillingInvoice(Base):
+    __tablename__ = "billing_invoices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    invoice_number = Column(String(40), unique=True, index=True, nullable=False)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    token_id = Column(Integer, ForeignKey("tokens.id"), nullable=True, index=True)
+    department_id = Column(Integer, ForeignKey("departments.id"), nullable=True, index=True)
+    category = Column(String(40), default="opd_consultation", nullable=False)  # "opd_consultation" | "diagnostics_lab" | "pharmacy" | "procedure_ipd" | "emergency"
+    items_json = Column(Text, nullable=False, default="[]")
+    subtotal = Column(Float, default=0.0, nullable=False)
+    discount_amount = Column(Float, default=0.0, nullable=False)
+    tax_amount = Column(Float, default=0.0, nullable=False)
+    total_amount = Column(Float, default=0.0, nullable=False)
+    paid_amount = Column(Float, default=0.0, nullable=False)
+    payment_method = Column(String(30), default="pending", nullable=False)  # "cash" | "upi" | "card" | "insurance" | "pending"
+    payment_status = Column(String(20), default="pending", nullable=False, index=True)  # "paid" | "partial" | "pending" | "waived"
+    insurance_provider = Column(String(120), nullable=True)
+    insurance_claim_id = Column(String(80), nullable=True)
+    notes = Column(String(300), nullable=True)
+    collected_by_username = Column(String(60), nullable=True)
+    paid_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.now, nullable=False, index=True)
+
+    patient = relationship("Patient", back_populates="billing_invoices")
+    token = relationship("Token")
+    department = relationship("Department")
+
+
+class HospitalExpense(Base):
+    __tablename__ = "hospital_expenses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    expense_number = Column(String(40), unique=True, index=True, nullable=False)
+    title = Column(String(160), nullable=False)
+    category = Column(String(40), default="medical_supplies", nullable=False, index=True)
+    department_id = Column(Integer, ForeignKey("departments.id"), nullable=True, index=True)
+    vendor_name = Column(String(120), nullable=True)
+    amount = Column(Float, nullable=False)
+    payment_method = Column(String(30), default="bank_transfer", nullable=False)  # "bank_transfer" | "upi" | "cash" | "cheque"
+    status = Column(String(20), default="paid", nullable=False, index=True)  # "paid" | "approved" | "pending"
+    incurred_date = Column(Date, default=date.today, nullable=False, index=True)
+    notes = Column(String(300), nullable=True)
+    recorded_by_username = Column(String(60), nullable=True)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+
+    department = relationship("Department")

@@ -7,9 +7,11 @@ from sqlalchemy.orm import Session
 import backend.config as app_config
 from backend.models import (
     Department, Doctor, User, Patient, Token, Appointment, OTSchedule, Message,
-    EmergencyAuditLog, NotificationLog, Prescription, Feedback, LabReport
+    EmergencyAuditLog, NotificationLog, Prescription, Feedback, LabReport,
+    BillingInvoice, HospitalExpense
 )
 from backend.auth import hash_password
+from backend.services.finance_service import compute_invoice_totals, resolve_payment_state
 from backend.services.report_analyzer import analyze_medical_report
 
 DEPARTMENTS_DATA = [
@@ -67,6 +69,8 @@ def seed_database(db: Session, force_reset: bool = False):
             raise RuntimeError("Destructive database reset via seed_database(force_reset=True) is blocked in production.")
         db.query(EmergencyAuditLog).delete()
         db.query(NotificationLog).delete()
+        db.query(BillingInvoice).delete()
+        db.query(HospitalExpense).delete()
         db.query(LabReport).delete()
         db.query(Prescription).delete()
         db.query(Feedback).delete()
@@ -491,6 +495,158 @@ def seed_database(db: Session, force_reset: bool = False):
             doctor_notes=seed_rep["doctor_notes"],
             reviewed_at=(rep_created + timedelta(minutes=15)) if rev_doc else None,
             created_at=rep_created,
+        ))
+
+    # 9. Sample Revenue (Billing Invoices) & Hospital Expenses across last 6 days + today
+    sample_invoices = [
+        {
+            "inv_no": "INV-2026-0001", "phone": "9876543210", "dept": "C",
+            "category": "opd_consultation", "days_ago": 0, "discount": 0.0,
+            "items": [
+                {"description": "Cardiology Specialist OPD Consultation", "qty": 1, "unit_price": 700.0},
+                {"description": "12-Lead Digital ECG Screening", "qty": 1, "unit_price": 450.0},
+            ],
+            "paid": 1150.0, "method": "upi", "notes": "Settled at Cardiology desk via PhonePe UPI",
+        },
+        {
+            "inv_no": "INV-2026-0002", "phone": "9823033333", "dept": "G",
+            "category": "diagnostics_lab", "days_ago": 0, "discount": 50.0,
+            "items": [
+                {"description": "General Medicine Consultation Fee", "qty": 1, "unit_price": 400.0},
+                {"description": "CBC & Fasting Sugar Lab Panel", "qty": 1, "unit_price": 550.0},
+            ],
+            "paid": 500.0, "method": "cash", "notes": "OPD + Lab partial deposit; balance at discharge",
+        },
+        {
+            "inv_no": "INV-2026-0003", "phone": "9823044444", "dept": "G",
+            "category": "emergency", "days_ago": 0, "discount": 0.0,
+            "items": [
+                {"description": "Emergency Casualty Triage & IV Stabilization", "qty": 1, "unit_price": 1800.0},
+                {"description": "Emergency Analgesics & Consumables", "qty": 1, "unit_price": 650.0},
+            ],
+            "paid": 0.0, "method": "pending", "notes": "Insurance / Attendant settlement pending",
+        },
+        {
+            "inv_no": "INV-2026-0004", "phone": "9811122233", "dept": "O",
+            "category": "procedure_ipd", "days_ago": 1, "discount": 200.0,
+            "items": [
+                {"description": "Orthopedic Knee Splint & Intra-Articular Care", "qty": 1, "unit_price": 2400.0},
+                {"description": "Digital Bilateral Knee X-Ray", "qty": 1, "unit_price": 900.0},
+            ],
+            "paid": 3100.0, "method": "insurance",
+            "insurance_provider": "Star Health Allied Insurance", "insurance_claim_id": "CLM-SH-88412",
+            "notes": "Cashless pre-auth approved",
+        },
+        {
+            "inv_no": "INV-2026-0005", "phone": "9876543211", "dept": "C",
+            "category": "diagnostics_lab", "days_ago": 2, "discount": 0.0,
+            "items": [
+                {"description": "2D Echocardiography & Doppler", "qty": 1, "unit_price": 2200.0},
+                {"description": "Lipid Profile", "qty": 1, "unit_price": 600.0},
+            ],
+            "paid": 2800.0, "method": "card", "notes": "HDFC Debit Card terminal #2",
+        },
+        {
+            "inv_no": "INV-2026-0006", "phone": "9822233344", "dept": "P",
+            "category": "pharmacy", "days_ago": 4, "discount": 0.0,
+            "items": [
+                {"description": "Pediatric OPD Consultation", "qty": 1, "unit_price": 500.0},
+                {"description": "Nebulization & Pediatric Syrups", "qty": 1, "unit_price": 420.0},
+            ],
+            "paid": 920.0, "method": "upi", "notes": "Paid at Pediatric counter",
+        },
+        {
+            "inv_no": "INV-2026-0007", "phone": "9833344455", "dept": "E",
+            "category": "opd_consultation", "days_ago": 5, "discount": 0.0,
+            "items": [
+                {"description": "ENT Consultation + Oto-Endoscopy", "qty": 1, "unit_price": 1150.0},
+            ],
+            "paid": 1150.0, "method": "cash", "notes": "Cash receipt issued",
+        },
+    ]
+
+    for s_inv in sample_invoices:
+        pat = patient_by_phone.get(s_inv["phone"])
+        tok = token_by_phone.get(s_inv["phone"])
+        if not pat:
+            continue
+        dept_obj = dept_objs[s_inv["dept"]]
+        norm_items, subtotal, disc, tax, total = compute_invoice_totals(
+            s_inv["items"], discount_amount=s_inv["discount"], tax_amount=0.0
+        )
+        paid_amt, pay_st, pay_m = resolve_payment_state(total, s_inv["paid"], s_inv["method"])
+        created_dt = now - timedelta(days=s_inv["days_ago"], hours=2)
+        db.add(BillingInvoice(
+            invoice_number=s_inv["inv_no"],
+            patient_id=pat.id,
+            token_id=tok.id if tok else None,
+            department_id=dept_obj.id,
+            category=s_inv["category"],
+            items_json=json.dumps(norm_items),
+            subtotal=subtotal,
+            discount_amount=disc,
+            tax_amount=tax,
+            total_amount=total,
+            paid_amount=paid_amt,
+            payment_method=pay_m,
+            payment_status=pay_st,
+            insurance_provider=s_inv.get("insurance_provider"),
+            insurance_claim_id=s_inv.get("insurance_claim_id"),
+            notes=s_inv["notes"],
+            collected_by_username="reception" if paid_amt > 0 else None,
+            paid_at=created_dt if paid_amt > 0 else None,
+            created_at=created_dt,
+        ))
+
+    sample_expenses = [
+        {
+            "exp_no": "EXP-2026-0001", "title": "On-Duty Nursing & Technician Shift Payout",
+            "category": "staff_payroll", "dept": "G", "vendor": "Sanjeevan Staff Payroll",
+            "amount": 2400.0, "method": "bank_transfer", "status": "paid", "days_ago": 0,
+            "notes": "Daily casualty & OPD support staffing allocation",
+        },
+        {
+            "exp_no": "EXP-2026-0002", "title": "CBC Analyzer Reagent & EDTA Vial Batch",
+            "category": "medical_supplies", "dept": "G", "vendor": "Vidarbha MedTech Distributors",
+            "amount": 1350.0, "method": "upi", "status": "paid", "days_ago": 1,
+            "notes": "Pathology lab weekly consumables",
+        },
+        {
+            "exp_no": "EXP-2026-0003", "title": "Pharmacy Antibiotics & Antipyretics Restock",
+            "category": "pharmacy_restock", "dept": "P", "vendor": "Nagpur Pharma Depot",
+            "amount": 1850.0, "method": "bank_transfer", "status": "paid", "days_ago": 2,
+            "notes": "Batch refill for pediatric & general pharmacy",
+        },
+        {
+            "exp_no": "EXP-2026-0004", "title": "Cath Lab & OT DG Backup Diesel Refill",
+            "category": "utilities_power", "dept": "C", "vendor": "Yavatmal Fuel & Energy",
+            "amount": 950.0, "method": "cash", "status": "paid", "days_ago": 3,
+            "notes": "24/7 uninterrupted ICU power reserve",
+        },
+        {
+            "exp_no": "EXP-2026-0005", "title": "Medical Oxygen Cylinder Refill & Ambulance Fuel",
+            "category": "ambulance_ops", "dept": None, "vendor": "Mahalaxmi Industrial Gases",
+            "amount": 800.0, "method": "upi", "status": "approved", "days_ago": 4,
+            "notes": "Pending final transporter sign-off",
+        },
+    ]
+
+    for s_exp in sample_expenses:
+        dept_obj = dept_objs[s_exp["dept"]] if s_exp["dept"] else None
+        inc_date = today - timedelta(days=s_exp["days_ago"])
+        db.add(HospitalExpense(
+            expense_number=s_exp["exp_no"],
+            title=s_exp["title"],
+            category=s_exp["category"],
+            department_id=dept_obj.id if dept_obj else None,
+            vendor_name=s_exp["vendor"],
+            amount=s_exp["amount"],
+            payment_method=s_exp["method"],
+            status=s_exp["status"],
+            incurred_date=inc_date,
+            notes=s_exp["notes"],
+            recorded_by_username="admin",
+            created_at=now - timedelta(days=s_exp["days_ago"]),
         ))
 
     db.commit()

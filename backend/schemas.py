@@ -654,3 +654,132 @@ class LabReportTextAnalyzeRequest(BaseModel):
     language: Optional[Literal["en", "hi", "mr"]] = "en"
     patient_id: Optional[int] = None
     token_id: Optional[int] = None
+
+
+# --- Revenue & Expenses (Billing, Fee Collection & Hospital Expenditure) Schemas ---
+BILLING_CATEGORY_LITERAL = Literal[
+    "opd_consultation",
+    "diagnostics_lab",
+    "pharmacy",
+    "procedure_ipd",
+    "emergency",
+]
+PAYMENT_METHOD_LITERAL = Literal["cash", "upi", "card", "insurance", "pending"]
+PAYMENT_STATUS_LITERAL = Literal["paid", "partial", "pending", "waived"]
+
+EXPENSE_CATEGORY_LITERAL = Literal[
+    "staff_payroll",
+    "medical_supplies",
+    "pharmacy_restock",
+    "utilities_power",
+    "equipment_maintenance",
+    "housekeeping_facility",
+    "ambulance_ops",
+    "other",
+]
+EXPENSE_PAYMENT_LITERAL = Literal["bank_transfer", "upi", "cash", "cheque"]
+EXPENSE_STATUS_LITERAL = Literal["paid", "approved", "pending"]
+
+
+class BillingLineItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    description: str = Field(..., min_length=2, max_length=120)
+    qty: int = Field(default=1, ge=1, le=100)
+    unit_price: float = Field(..., ge=0.0, le=500000.0)
+
+
+class BillingInvoiceCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    patient_id: Optional[int] = None
+    patient_name: Optional[str] = Field(default=None, max_length=100)
+    patient_phone: Optional[str] = Field(default=None, max_length=20)
+    token_id: Optional[int] = None
+    department_id: Optional[int] = None
+    category: BILLING_CATEGORY_LITERAL = "opd_consultation"
+    items: List[BillingLineItem] = Field(..., min_length=1, max_length=25)
+    discount_amount: float = Field(default=0.0, ge=0.0, le=500000.0)
+    tax_amount: float = Field(default=0.0, ge=0.0, le=100000.0)
+    paid_now: float = Field(default=0.0, ge=0.0, le=500000.0)
+    payment_method: PAYMENT_METHOD_LITERAL = "pending"
+    insurance_provider: Optional[str] = Field(default=None, max_length=120)
+    insurance_claim_id: Optional[str] = Field(default=None, max_length=80)
+    notes: Optional[str] = Field(default=None, max_length=300)
+
+
+class BillingPaymentCollectRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    amount: float = Field(default=0.0, ge=0.0, le=500000.0)
+    payment_method: Literal["cash", "upi", "card", "insurance"] = "upi"
+    waive: bool = False
+    insurance_provider: Optional[str] = Field(default=None, max_length=120)
+    insurance_claim_id: Optional[str] = Field(default=None, max_length=80)
+    notes: Optional[str] = Field(default=None, max_length=300)
+
+
+class BillingInvoiceResponse(BaseModel):
+    id: int
+    invoice_number: str
+    patient_id: int
+    patient_name: str
+    patient_phone: Optional[str] = None
+    patient_uhid: Optional[str] = None
+    token_id: Optional[int] = None
+    token_number: Optional[str] = None
+    department_id: Optional[int] = None
+    department_name: Optional[str] = None
+    category: str
+    items: List[dict] = Field(default_factory=list)
+    subtotal: float
+    discount_amount: float
+    tax_amount: float
+    total_amount: float
+    paid_amount: float
+    balance_due: float
+    payment_method: str
+    payment_status: str
+    insurance_provider: Optional[str] = None
+    insurance_claim_id: Optional[str] = None
+    notes: Optional[str] = None
+    collected_by_username: Optional[str] = None
+    paid_at: Optional[str] = None
+    created_at: str
+
+
+class HospitalExpenseCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(..., min_length=2, max_length=160)
+    category: EXPENSE_CATEGORY_LITERAL = "medical_supplies"
+    department_id: Optional[int] = None
+    vendor_name: Optional[str] = Field(default=None, max_length=120)
+    amount: float = Field(..., gt=0.0, le=5000000.0)
+    payment_method: EXPENSE_PAYMENT_LITERAL = "bank_transfer"
+    status: EXPENSE_STATUS_LITERAL = "paid"
+    incurred_date: Optional[str] = Field(default=None, description="YYYY-MM-DD")
+    notes: Optional[str] = Field(default=None, max_length=300)
+
+
+class HospitalExpenseStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: EXPENSE_STATUS_LITERAL
+
+
+class HospitalExpenseResponse(BaseModel):
+    id: int
+    expense_number: str
+    title: str
+    category: str
+    department_id: Optional[int] = None
+    department_name: Optional[str] = None
+    vendor_name: Optional[str] = None
+    amount: float
+    payment_method: str
+    status: str
+    incurred_date: str
+    notes: Optional[str] = None
+    recorded_by_username: Optional[str] = None
+    created_at: str
