@@ -85,6 +85,7 @@ class Patient(Base):
     appointments = relationship("Appointment", back_populates="patient")
     prescriptions = relationship("Prescription", back_populates="patient")
     feedbacks = relationship("Feedback", back_populates="patient")
+    lab_reports = relationship("LabReport", back_populates="patient", order_by="LabReport.created_at.desc()")
 
 
 class Token(Base):
@@ -343,3 +344,33 @@ class RevokedToken(Base):
     expires_at = Column(DateTime, nullable=True)
     revoked_at = Column(DateTime, default=datetime.now, nullable=False)
     reason = Column(String(80), default="logout", nullable=False)
+
+
+class LabReport(Base):
+    __tablename__ = "lab_reports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    token_id = Column(Integer, ForeignKey("tokens.id"), nullable=True, index=True)
+    report_title = Column(String(150), nullable=False)
+    report_type = Column(String(40), default="general", nullable=False)
+    file_name = Column(String(160), nullable=True)
+    file_mime = Column(String(60), nullable=True)
+    extracted_text = Column(Text, nullable=True)
+    extracted_parameters = Column(Text, nullable=False, default="[]")  # JSON array of LabParameterOut
+    abnormal_count = Column(Integer, default=0, nullable=False)
+    flagged_for_doctor = Column(Boolean, default=False, nullable=False)
+    overall_urgency = Column(String(20), default="normal", nullable=False)  # "normal" | "attention" | "priority"
+    summary_en = Column(Text, nullable=True)
+    summary_hi = Column(Text, nullable=True)
+    summary_mr = Column(Text, nullable=True)
+    extraction_engine = Column(String(40), default="clinical_rule_parser", nullable=False)
+    reviewed_by_doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=True)
+    reviewed_by_doctor_name = Column(String(100), nullable=True)
+    doctor_notes = Column(Text, nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+
+    patient = relationship("Patient", back_populates="lab_reports")
+    token = relationship("Token")
+    reviewed_doctor = relationship("Doctor")

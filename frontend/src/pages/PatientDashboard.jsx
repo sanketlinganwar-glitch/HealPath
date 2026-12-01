@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { LabReportAnalyzerPanel } from '../components/LabReportAnalyzerPanel';
+import { getMyLabReports } from '../api/client';
 import QRCode from 'qrcode';
 import {
   HeartPulse,
@@ -43,8 +45,34 @@ export function PatientDashboard() {
   const { user, isAuthenticated, logout } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'prescriptions' | 'history' | 'appointments' | 'card'
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(
+    ['overview', 'prescriptions', 'history', 'appointments', 'reports', 'card'].includes(initialTab)
+      ? initialTab
+      : 'overview'
+  ); // 'overview' | 'prescriptions' | 'history' | 'appointments' | 'reports' | 'card'
+  const [labStats, setLabStats] = useState({ total: 0, flagged: 0 });
+
+  const switchTab = (tabName) => {
+    setActiveTab(tabName);
+    setSearchParams(tabName === 'overview' ? {} : { tab: tabName }, { replace: true });
+  };
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    getMyLabReports()
+      .then((list) => {
+        if (Array.isArray(list)) {
+          setLabStats({
+            total: list.length,
+            flagged: list.filter((r) => r.flagged_for_doctor).length,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [isAuthenticated]);
   const [walletData, setWalletData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -324,7 +352,24 @@ export function PatientDashboard() {
         </button>
 
         <button
-          onClick={() => setActiveTab('card')}
+          onClick={() => switchTab('reports')}
+          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${
+            activeTab === 'reports'
+              ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+          }`}
+        >
+          <FileText className="w-4 h-4 text-cyan-600" />
+          <span>{t('labReportsTab')} ({labStats.total})</span>
+          {labStats.flagged > 0 && (
+            <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-rose-100 text-rose-700 border border-rose-200">
+              {labStats.flagged}
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => switchTab('card')}
           className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${
             activeTab === 'card'
               ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
@@ -412,6 +457,38 @@ export function PatientDashboard() {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* AI Lab Report Analyzer Highlight Banner */}
+          <div className="bg-gradient-to-r from-cyan-50 via-teal-50 to-white rounded-3xl border border-cyan-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+            <div className="flex items-start space-x-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-cyan-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                    {t('labAnalyzerTitle')}
+                  </h3>
+                  {labStats.flagged > 0 && (
+                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200">
+                      {labStats.flagged} Flagged for Doctor
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Upload CBC, blood sugar, thyroid, or lipid reports for instant OCR extraction and simple English/Hindi/Marathi explanations.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => switchTab('reports')}
+              className="px-4 py-2.5 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-extrabold flex items-center justify-center space-x-1.5 shadow-xs transition shrink-0 touch-target"
+            >
+              <span>Open Lab Analyzer</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
 
           {/* Quick Action Cards */}
@@ -785,6 +862,19 @@ export function PatientDashboard() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* --- TAB 6: AI MEDICAL REPORT ANALYZER --- */}
+      {activeTab === 'reports' && (
+        <LabReportAnalyzerPanel
+          activeTokenId={active_token?.id || null}
+          onReportsUpdated={(list) =>
+            setLabStats({
+              total: list.length,
+              flagged: list.filter((r) => r.flagged_for_doctor).length,
+            })
+          }
+        />
       )}
 
       {/* MODAL: EDIT HEALTH PROFILE */}

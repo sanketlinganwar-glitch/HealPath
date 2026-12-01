@@ -597,3 +597,60 @@ class PatientWalletResponse(BaseModel):
     appointments: List[AppointmentResponse]
     tokens_history: List[TokenResponse]
     medical_history_summary: List[Dict[str, Any]]
+
+
+# --- AI Medical Report Analyzer Schemas ---
+class LabParameterOut(BaseModel):
+    code: str
+    name: str
+    value: float
+    display_value: str
+    unit: str
+    reference_range: str
+    status: Literal["normal", "low", "high", "critical"]
+    is_abnormal: bool
+    explanation_en: str
+    explanation_hi: str
+    explanation_mr: str
+
+
+class LabReportResponse(BaseModel):
+    id: int
+    patient_id: int
+    patient_name: Optional[str] = None
+    token_id: Optional[int] = None
+    report_title: str
+    report_type: str
+    file_name: Optional[str] = None
+    file_mime: Optional[str] = None
+    extracted_text: Optional[str] = None
+    parameters: List[LabParameterOut] = Field(default_factory=list)
+    abnormal_count: int = 0
+    flagged_for_doctor: bool = False
+    overall_urgency: Literal["normal", "attention", "priority"] = "normal"
+    summary_en: str
+    summary_hi: str
+    summary_mr: str
+    extraction_engine: str
+    disclaimer: str
+    reviewed_by_doctor_id: Optional[int] = None
+    reviewed_by_doctor_name: Optional[str] = None
+    doctor_notes: Optional[str] = None
+    reviewed_at: Optional[str] = None
+    created_at: str
+
+
+class LabReportReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doctor_notes: str = Field(..., min_length=2, max_length=1000)
+
+
+class LabReportTextAnalyzeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    report_text: str = Field(..., min_length=5, max_length=15000)
+    report_title: Optional[str] = Field(default=None, max_length=150)
+    language: Optional[Literal["en", "hi", "mr"]] = "en"
+    patient_id: Optional[int] = None
+    token_id: Optional[int] = None

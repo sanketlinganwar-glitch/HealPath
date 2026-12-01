@@ -196,6 +196,18 @@ def migrate_db(eng):
             ],
         )
 
+        _ensure_additive_columns(
+            conn,
+            dialect,
+            "lab_reports",
+            _cols("lab_reports"),
+            [
+                ("doctor_notes", "doctor_notes TEXT", "IF NOT EXISTS doctor_notes TEXT"),
+                ("reviewed_by_doctor_name", "reviewed_by_doctor_name VARCHAR(100)", "IF NOT EXISTS reviewed_by_doctor_name VARCHAR(100)"),
+                ("reviewed_at", "reviewed_at DATETIME", "IF NOT EXISTS reviewed_at TIMESTAMP"),
+            ],
+        )
+
         conn.commit()
 
 

@@ -25,6 +25,9 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    if (config.data instanceof FormData && config.headers) {
+      delete config.headers['Content-Type'];
+    }
     return config;
   },
   (error) => Promise.reject(error)
@@ -298,5 +301,19 @@ export const getHardwareDevices = () => api.get('/api/hardware/devices').then(r 
 export const getHardwareHistory = () => api.get('/api/hardware/events/history').then(r => r.data);
 export const simulateHardwareCall = (data) => api.post('/api/hardware/simulate-call', data).then(r => r.data);
 export const registerHardwareDevice = (data) => api.post('/api/hardware/devices/register', data).then(r => r.data);
+
+// --- AI Medical Report Analyzer APIs ---
+export const analyzeLabReport = (formData) =>
+  api.post('/api/lab-reports/analyze', formData).then(r => r.data);
+export const getMyLabReports = () =>
+  api.get('/api/lab-reports/my').then(r => r.data);
+export const getPatientLabReports = (patientId) =>
+  api.get(`/api/lab-reports/patient/${patientId}`).then(r => r.data);
+export const getFlaggedLabReports = (unreviewedOnly = true) =>
+  api.get('/api/lab-reports/flagged', { params: { unreviewed_only: unreviewedOnly } }).then(r => r.data);
+export const reviewLabReport = (reportId, doctorNotes) =>
+  api.patch(`/api/lab-reports/${reportId}/review`, { doctor_notes: doctorNotes }).then(r => r.data);
+export const deleteLabReport = (reportId) =>
+  api.delete(`/api/lab-reports/${reportId}`).then(r => r.data);
 
 export default api;

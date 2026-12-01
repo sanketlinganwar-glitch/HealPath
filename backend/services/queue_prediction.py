@@ -328,7 +328,11 @@ class QueuePredictionService:
             base_sigma *= (1.0 + 0.3 * emergency_ahead)
 
         min_range = max(0, int(math.floor(est_wait_exact - (1.28 * base_sigma))))
-        max_range = max(est_wait_min + 1, int(math.ceil(est_wait_exact + (1.28 * base_sigma))))
+        # Each emergency interruption adds tail-latency risk beyond point estimate
+        max_range = max(
+            est_wait_min + 1,
+            int(math.ceil(est_wait_exact + (1.28 * base_sigma))) + emergency_ahead,
+        )
 
         # When patient is next in line and doctor is nearly done
         if people_ahead == 0 and est_wait_min <= 2:

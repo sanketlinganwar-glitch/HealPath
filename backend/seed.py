@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 import backend.config as app_config
 from backend.models import (
     Department, Doctor, User, Patient, Token, Appointment, OTSchedule, Message,
-    EmergencyAuditLog, NotificationLog, Prescription, Feedback
+    EmergencyAuditLog, NotificationLog, Prescription, Feedback, LabReport
 )
 from backend.auth import hash_password
+from backend.services.report_analyzer import analyze_medical_report
 
 DEPARTMENTS_DATA = [
     {"name": "General Medicine", "code": "G", "default_consult_min": 8},
@@ -66,6 +67,7 @@ def seed_database(db: Session, force_reset: bool = False):
             raise RuntimeError("Destructive database reset via seed_database(force_reset=True) is blocked in production.")
         db.query(EmergencyAuditLog).delete()
         db.query(NotificationLog).delete()
+        db.query(LabReport).delete()
         db.query(Prescription).delete()
         db.query(Feedback).delete()
         db.query(Message).delete()
@@ -236,6 +238,8 @@ def seed_database(db: Session, force_reset: bool = False):
 
     dept_seq_counters = {code: 0 for code in dept_objs.keys()}
     rx_counter = 0
+    patient_by_phone = {}
+    token_by_phone = {}
 
     for item in sample_patients_tokens:
         patient = Patient(
@@ -250,6 +254,7 @@ def seed_database(db: Session, force_reset: bool = False):
         )
         db.add(patient)
         db.flush()
+        patient_by_phone[item["phone"]] = patient
 
         dept = dept_objs[item["dept_code"]]
         dept_seq_counters[item["dept_code"]] += 1
@@ -285,6 +290,7 @@ def seed_database(db: Session, force_reset: bool = False):
         )
         db.add(token)
         db.flush()
+        token_by_phone[item["phone"]] = token
 
         if item.get("emergency_reason"):
             db.add(EmergencyAuditLog(
@@ -414,5 +420,77 @@ def seed_database(db: Session, force_reset: bool = False):
         reference_id=1,
         created_at=now - timedelta(minutes=100)
     ))
+
+    # 8. Sample Analyzed Lab Reports (CBC & Sugar for active Doctor Console + Health Wallet preview)
+    sample_lab_seeds = [
+        {
+            "phone": "9823033333",  # Rohan Gupta (in_progress with doctor1)
+            "title": "CBC & Blood Sugar (Fasting) Panel",
+            "file_name": "rohan_cbc_sugar_report.txt",
+            "raw_text": (
+                "SANJEEVAN DIAGNOSTICS LAB REPORT\n"
+                "Hemoglobin: 9.8 g/dL\n"
+                "Total WBC Count: 13200 /uL\n"
+                "Platelet Count: 135000 /uL\n"
+                "Fasting Blood Sugar: 168 mg/dL\n"
+                "HbA1c: 7.4 %\n"
+            ),
+            "created_offset": -35,
+            "reviewed_doc": None,
+            "doctor_notes": None,
+        },
+        {
+            "phone": "9876543210",  # Ramesh Pawar (completed Cardiology + Patient Health Wallet sample)
+            "title": "Cardiac Lipid & Blood Sugar Report",
+            "file_name": "ramesh_lipid_sugar_report.txt",
+            "raw_text": (
+                "SANJEEVAN DIAGNOSTICS LAB REPORT\n"
+                "Total Cholesterol: 238 mg/dL\n"
+                "LDL Cholesterol: 148 mg/dL\n"
+                "HDL Cholesterol: 36 mg/dL\n"
+                "Triglycerides: 195 mg/dL\n"
+                "Fasting Blood Sugar: 142 mg/dL\n"
+                "HbA1c: 6.9 %\n"
+            ),
+            "created_offset": -90,
+            "reviewed_doc": doc_objs[3],
+            "doctor_notes": "Mild dyslipidemia and elevated HbA1c noted. Advised low-oil diet, daily morning walk, and repeat lipid check in 8 weeks.",
+        },
+    ]
+
+    for seed_rep in sample_lab_seeds:
+        pat = patient_by_phone.get(seed_rep["phone"])
+        tok = token_by_phone.get(seed_rep["phone"])
+        if not pat:
+            continue
+        parsed = analyze_medical_report(
+            report_text=seed_rep["raw_text"],
+            report_title=seed_rep["title"],
+            use_ai=False,
+        )
+        rep_created = now + timedelta(minutes=seed_rep["created_offset"])
+        rev_doc = seed_rep["reviewed_doc"]
+        db.add(LabReport(
+            patient_id=pat.id,
+            token_id=tok.id if tok else None,
+            report_title=parsed["report_title"],
+            report_type=parsed["report_type"],
+            file_name=seed_rep["file_name"],
+            file_mime="text/plain",
+            extracted_text=parsed["extracted_text"],
+            extracted_parameters=json.dumps(parsed["parameters"], ensure_ascii=False),
+            abnormal_count=parsed["abnormal_count"],
+            flagged_for_doctor=parsed["flagged_for_doctor"],
+            overall_urgency=parsed["overall_urgency"],
+            summary_en=parsed["summary_en"],
+            summary_hi=parsed["summary_hi"],
+            summary_mr=parsed["summary_mr"],
+            extraction_engine=parsed["extraction_engine"],
+            reviewed_by_doctor_id=rev_doc.id if rev_doc else None,
+            reviewed_by_doctor_name=rev_doc.name if rev_doc else None,
+            doctor_notes=seed_rep["doctor_notes"],
+            reviewed_at=(rep_created + timedelta(minutes=15)) if rev_doc else None,
+            created_at=rep_created,
+        ))
 
     db.commit()

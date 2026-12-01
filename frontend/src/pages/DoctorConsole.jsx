@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { DoctorLabReportsReview, FlaggedLabAlertsSidebar } from '../components/DoctorLabReportsReview';
 import {
   Stethoscope,
   User,
@@ -410,6 +411,12 @@ export function DoctorConsole() {
                 </p>
               </div>
 
+              {/* AI Lab Reports & Out-of-Range Doctor Review */}
+              <DoctorLabReportsReview
+                patientId={currentToken.patient?.id || currentToken.patient_id}
+                patientName={currentToken.patient?.name}
+              />
+
               {/* Digital Prescription Management Card */}
               <div className="p-5 rounded-2xl bg-teal-50/60 border border-teal-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center space-x-3">
@@ -477,7 +484,8 @@ export function DoctorConsole() {
           )}
         </div>
 
-        {/* Right Column: Next Up Queue Preview (1 col) */}
+        {/* Right Column: Next Up Queue Preview + Flagged Lab Alerts (1 col) */}
+        <div className="space-y-6">
         <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
@@ -540,6 +548,9 @@ export function DoctorConsole() {
               ))}
             </div>
           )}
+        </div>
+
+        <FlaggedLabAlertsSidebar />
         </div>
       </div>
 

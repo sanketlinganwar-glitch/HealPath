@@ -26,6 +26,7 @@ from backend.routers import (
     analytics,
     hardware,
     checkin,
+    reports,
 )
 
 logger = logging.getLogger("healpath.main")
@@ -103,6 +104,7 @@ app.add_middleware(
 _SENSITIVE_NO_STORE_PREFIXES = (
     "/api/patient/",
     "/api/prescriptions/",
+    "/api/lab-reports/",
     "/api/auth/",
     "/api/analytics/",
     "/api/staff/",
@@ -179,6 +181,7 @@ app.include_router(webhook.notifications_router)
 app.include_router(analytics.router)
 app.include_router(hardware.router)
 app.include_router(checkin.router)
+app.include_router(reports.router)
 
 if __name__ == "__main__":
     import uvicorn
