@@ -24,9 +24,6 @@ import {
   AlertTriangle,
   ChevronRight,
   Award,
-  FlaskConical,
-  IndianRupee,
-  ShieldAlert,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { getDepartments, getDoctors } from '../api/client';
@@ -314,22 +311,6 @@ export function LandingPage() {
                   <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 group-hover:translate-x-0.5 transition" />
                 </Link>
 
-                <Link
-                  to="/lab-analyzer"
-                  className="flex items-center justify-between p-3 rounded-2xl bg-cyan-50/80 hover:bg-cyan-100/80 border border-cyan-200 hover:border-cyan-400 transition group"
-                >
-                  <div className="flex items-center space-x-3">
-                    <div className="w-9 h-9 rounded-xl bg-cyan-700 text-white flex items-center justify-center shrink-0">
-                      <FlaskConical className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">AI Medical Report Analyzer</p>
-                      <p className="text-[11px] text-cyan-800 font-medium">CBC / Sugar OCR • EN / हिंदी / मराठी</p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-cyan-700 group-hover:translate-x-0.5 transition" />
-                </Link>
-
                 <button
                   type="button"
                   onClick={() => {
@@ -536,69 +517,6 @@ export function LandingPage() {
               <span>{t('svcVoiceAction')}</span>
               <ChevronRight className="w-4 h-4 ml-1" />
             </div>
-          </Link>
-        </div>
-
-        {/* Smart AI Diagnostics & Command Center 2.0 Direct Portals */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-          <Link
-            to="/lab-analyzer"
-            className="p-5 rounded-2xl bg-gradient-to-br from-cyan-50 via-white to-white border border-cyan-200/90 hover:border-cyan-400 hover:shadow-md transition flex items-start justify-between gap-3 group"
-          >
-            <div className="flex items-start space-x-3.5">
-              <div className="w-11 h-11 rounded-xl bg-cyan-700 text-white flex items-center justify-center shrink-0">
-                <FlaskConical className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 group-hover:text-cyan-800">
-                  AI Lab Report Analyzer
-                </h3>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Upload CBC, blood sugar, lipid or thyroid reports for OCR extraction, Hindi/Marathi explanations &amp; doctor review flags.
-                </p>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-cyan-600 shrink-0 mt-1 group-hover:translate-x-0.5 transition" />
-          </Link>
-
-          <Link
-            to="/admin"
-            className="p-5 rounded-2xl bg-gradient-to-br from-rose-50/70 via-white to-emerald-50/60 border border-slate-200 hover:border-[#007C9E] hover:shadow-md transition flex items-start justify-between gap-3 group"
-          >
-            <div className="flex items-start space-x-3.5">
-              <div className="w-11 h-11 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
-                <ShieldAlert className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 group-hover:text-[#007C9E]">
-                  Command Center Alerts &amp; Revenue
-                </h3>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Admin Staff Portal: unified live Critical Alerts panel + Revenue, Billing &amp; Operating Expenses P&amp;L dashboard.
-                </p>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[#007C9E] shrink-0 mt-1 group-hover:translate-x-0.5 transition" />
-          </Link>
-
-          <Link
-            to="/reception"
-            className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-white border border-emerald-200/90 hover:border-emerald-400 hover:shadow-md transition flex items-start justify-between gap-3 group"
-          >
-            <div className="flex items-start space-x-3.5">
-              <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <IndianRupee className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 group-hover:text-emerald-800">
-                  Reception OPD Billing &amp; Queue Desk
-                </h3>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Staff Billing Desk: collect OPD fees via UPI/Cash/Card/Insurance, manage walk-in queues &amp; flag emergencies.
-                </p>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-emerald-700 shrink-0 mt-1 group-hover:translate-x-0.5 transition" />
           </Link>
         </div>
       </section>
