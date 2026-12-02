@@ -21,8 +21,8 @@ import { useLanguage } from '../context/LanguageContext';
 
 const TEAM_MEMBERS = [
   'Sanjana Gudwar',
-  'Sanket Linganwar',
   'Anand Mohod',
+  'Sanket Linganwar',
   'Seval Ade'
 ];
 
