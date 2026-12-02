@@ -20,6 +20,7 @@ const ReceptionDashboard = lazyPage(() => import('./pages/ReceptionDashboard'), 
 const DoctorConsole = lazyPage(() => import('./pages/DoctorConsole'), 'DoctorConsole');
 const AdminDashboard = lazyPage(() => import('./pages/AdminDashboard'), 'AdminDashboard');
 const DisplayBoard = lazyPage(() => import('./pages/DisplayBoard'), 'DisplayBoard');
+const LabAnalyzerPage = lazyPage(() => import('./pages/LabAnalyzerPage'), 'LabAnalyzerPage');
 const DoctorsInfoPage = lazyPage(() => import('./pages/DoctorsInfoPage'), 'DoctorsInfoPage');
 const DemoControlsPage = lazyPage(() => import('./pages/DemoControlsPage'), 'DemoControlsPage');
 const AppointmentBookingPage = lazyPage(() => import('./pages/AppointmentBookingPage'), 'AppointmentBookingPage');
@@ -40,14 +41,70 @@ function RouteFallback() {
   );
 }
 
+class RouteErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'Unexpected rendering error.',
+    };
+  }
+
+  componentDidCatch(error) {
+    console.error('Route rendering error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="max-w-lg mx-auto my-14 p-6 bg-white rounded-3xl border border-rose-200 shadow-sm text-center space-y-4">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-black text-xl border border-rose-200">
+            !
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-lg font-black text-slate-900">Unable to load this screen cleanly</h2>
+            <p className="text-xs text-slate-500">
+              {this.state.errorMessage || 'A temporary connection or view error occurred.'}
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, errorMessage: '' });
+                window.location.reload();
+              }}
+              className="px-4 py-2 rounded-xl bg-[#007C9E] hover:bg-[#00637E] text-white text-xs font-extrabold transition"
+            >
+              Reload Screen
+            </button>
+            <a
+              href="#/"
+              onClick={() => this.setState({ hasError: false, errorMessage: '' })}
+              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
+            >
+              Back to Home
+            </a>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 // Protected Route by Role
 function ProtectedRoute({ children, allowedRoles }) {
   const { user, isAuthenticated } = useAuth();
   const location = useLocation();
+  const nextUrl = encodeURIComponent(`${location.pathname}${location.search || ''}`);
+  const isStaffOnly = allowedRoles && !allowedRoles.includes('patient');
 
   if (!isAuthenticated) {
-    const nextUrl = encodeURIComponent(`${location.pathname}${location.search || ''}`);
-    const isStaffOnly = allowedRoles && !allowedRoles.includes('patient');
     const loginPath = isStaffOnly
       ? `/login?tab=staff&next=${nextUrl}`
       : `/login?next=${nextUrl}`;
@@ -55,11 +112,11 @@ function ProtectedRoute({ children, allowedRoles }) {
   }
 
   if (allowedRoles && !allowedRoles.includes(user?.role)) {
-    if (user?.role === 'doctor') return <Navigate to="/doctor" replace />;
-    if (user?.role === 'receptionist') return <Navigate to="/reception" replace />;
-    if (user?.role === 'admin') return <Navigate to="/admin" replace />;
-    if (user?.role === 'patient') return <Navigate to="/patient/dashboard" replace />;
-    return <Navigate to="/" replace />;
+    const required = encodeURIComponent(allowedRoles.join(','));
+    const switchPath = isStaffOnly
+      ? `/login?tab=staff&switch=1&required=${required}&next=${nextUrl}`
+      : `/login?switch=1&required=${required}&next=${nextUrl}`;
+    return <Navigate to={switchPath} replace />;
   }
 
   return children;
@@ -77,6 +134,7 @@ function AppLayout() {
       {!isDisplayBoard && <Navbar />}
       
       <main className="flex-1">
+        <RouteErrorBoundary>
         <Suspense fallback={<RouteFallback />}>
         <Routes>
           {/* Public Pages */}
@@ -84,6 +142,7 @@ function AppLayout() {
           <Route path="/voice" element={<VoiceAssistantPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/patient" element={<PatientRegisterPage />} />
+          <Route path="/lab-analyzer" element={<LabAnalyzerPage />} />
           <Route
             path="/patient/dashboard"
             element={
@@ -138,6 +197,7 @@ function AppLayout() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>
+        </RouteErrorBoundary>
       </main>
 
       {!isDisplayBoard && <Footer />}

@@ -74,6 +74,7 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
   const navigate = useNavigate();
   const [payload, setPayload] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [showAcknowledged, setShowAcknowledged] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
@@ -89,6 +90,7 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
   const [submittingCustom, setSubmittingCustom] = useState(false);
 
   const fetchAlerts = useCallback(async () => {
+    setLoadError(null);
     try {
       const data = await getCriticalAlerts({
         include_acknowledged: showAcknowledged,
@@ -96,7 +98,10 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
       });
       setPayload(data);
     } catch (err) {
-      // Errors handled gracefully without blocking Command Center rendering
+      setLoadError(
+        err?.response?.data?.detail ||
+          'Unable to reach hospital alert engine (server may be waking up).'
+      );
     } finally {
       setLoading(false);
     }
@@ -201,7 +206,17 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
                   {summary.warning} Warning
                 </span>
               )}
-              {summary.unacknowledged_total === 0 && (
+              {loading && !payload && (
+                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-extrabold uppercase">
+                  Syncing Live Telemetry...
+                </span>
+              )}
+              {!loading && loadError && !payload && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-extrabold uppercase">
+                  Connection Delayed
+                </span>
+              )}
+              {!loading && !loadError && payload && summary.unacknowledged_total === 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold uppercase">
                   All Systems Nominal
                 </span>
@@ -310,7 +325,28 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
       {/* Expandable Alert Cards */}
       {!collapsed && (
         <div className="mt-3 space-y-2.5">
-          {alerts.length === 0 ? (
+          {loading && !payload ? (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-600 text-xs flex items-center gap-2.5">
+              <RefreshCw className="w-4 h-4 text-[#007C9E] animate-spin shrink-0" />
+              <span>
+                Connecting to Sanjeevan Command Center alert stream (waking backend server if idle)...
+              </span>
+            </div>
+          ) : loadError && !payload ? (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>{loadError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={fetchAlerts}
+                className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold shrink-0"
+              >
+                Retry Alerts Sync
+              </button>
+            </div>
+          ) : alerts.length === 0 ? (
             <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2.5">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
               <span>

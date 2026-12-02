@@ -315,7 +315,7 @@ export function LandingPage() {
                 </Link>
 
                 <Link
-                  to="/patient/dashboard?tab=reports"
+                  to="/lab-analyzer"
                   className="flex items-center justify-between p-3 rounded-2xl bg-cyan-50/80 hover:bg-cyan-100/80 border border-cyan-200 hover:border-cyan-400 transition group"
                 >
                   <div className="flex items-center space-x-3">
@@ -542,7 +542,7 @@ export function LandingPage() {
         {/* Smart AI Diagnostics & Command Center 2.0 Direct Portals */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
           <Link
-            to="/patient/dashboard?tab=reports"
+            to="/lab-analyzer"
             className="p-5 rounded-2xl bg-gradient-to-br from-cyan-50 via-white to-white border border-cyan-200/90 hover:border-cyan-400 hover:shadow-md transition flex items-start justify-between gap-3 group"
           >
             <div className="flex items-start space-x-3.5">

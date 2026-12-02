@@ -20,7 +20,8 @@ import {
   Filter,
   QrCode,
   KeyRound,
-  Receipt
+  Receipt,
+  RefreshCw,
 } from 'lucide-react';
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import { BillingInvoiceModal } from '../components/BillingInvoiceModal';
@@ -368,6 +369,24 @@ export function ReceptionDashboard() {
       </div>
 
       {/* KPI Stats Cards (Mobile 2x2, Desktop 4x1) */}
+      {loading && !queueData && (
+        <div className="p-5 rounded-2xl bg-white border border-slate-200 text-slate-600 text-xs sm:text-sm flex items-center gap-2.5 shadow-2xs">
+          <RefreshCw className="w-4 h-4 animate-spin text-blue-600 shrink-0" />
+          <span>Connecting to Reception OPD Queue &amp; Billing Desk (waking server if idle)...</span>
+        </div>
+      )}
+      {!loading && !queueData && (
+        <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span>Unable to fetch active OPD queue data right now.</span>
+          <button
+            type="button"
+            onClick={() => fetchQueue()}
+            className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shrink-0"
+          >
+            Retry Queue Sync
+          </button>
+        </div>
+      )}
       {queueData && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           <div className="p-3.5 sm:p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">

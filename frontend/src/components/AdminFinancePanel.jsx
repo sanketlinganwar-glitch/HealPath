@@ -41,6 +41,7 @@ export function AdminFinancePanel() {
   const [expenses, setExpenses] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
   const [invSearch, setInvSearch] = useState('');
   const [invStatusFilter, setInvStatusFilter] = useState('');
@@ -64,6 +65,7 @@ export function AdminFinancePanel() {
 
   const loadFinanceData = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [sumRes, invRes, expRes, deptRes] = await Promise.all([
         getFinanceSummary({ range }),
@@ -80,7 +82,10 @@ export function AdminFinancePanel() {
       setExpenses(expRes || []);
       setDepartments(deptRes || []);
     } catch (err) {
-      // Handled globally
+      setLoadError(
+        err?.response?.data?.detail ||
+          'Unable to load hospital revenue & billing ledger (server may be waking up).'
+      );
     } finally {
       setLoading(false);
     }
@@ -239,6 +244,24 @@ export function AdminFinancePanel() {
       </div>
 
       {/* 4 Financial KPI Cards */}
+      {loading && !summary && (
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-600 text-xs flex items-center gap-2">
+          <RefreshCw className="w-4 h-4 animate-spin text-emerald-600 shrink-0" />
+          <span>Loading live hospital revenue, billing invoices &amp; expense ledger...</span>
+        </div>
+      )}
+      {!loading && loadError && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={loadFinanceData}
+            className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs shrink-0"
+          >
+            Retry Ledger Sync
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-3xl border border-emerald-200/80 shadow-2xs flex items-center justify-between">
           <div>

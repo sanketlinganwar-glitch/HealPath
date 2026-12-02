@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   Lock,
@@ -14,6 +14,9 @@ import {
   RefreshCw,
   Eye,
   EyeOff,
+  LogOut,
+  AlertTriangle,
+  FlaskConical,
 } from 'lucide-react';
 import { getPatientAuthConfig } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -21,11 +24,66 @@ import { useAuth } from '../context/AuthContext';
 const SHOW_DEV_QUICK_FILL =
   import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_CREDENTIALS === 'true';
 
+function resolvePortalDestination(safeNext) {
+  if (!safeNext) return null;
+  if (safeNext.startsWith('/admin')) {
+    return {
+      title: 'Command Center Alerts & Revenue',
+      roleHint: 'Requires Hospital Admin Staff account',
+      summary: 'Unified critical alerts panel, Revenue vs Operating Expenses P&L, billing ledger & bottleneck analytics.',
+      tone: 'bg-rose-50 border-rose-200 text-rose-950',
+      badgeTone: 'bg-rose-600 text-white',
+      requiredRoles: ['admin'],
+    };
+  }
+  if (safeNext.startsWith('/reception')) {
+    return {
+      title: 'Reception OPD Billing & Queue Desk',
+      roleHint: 'Requires Receptionist or Admin Staff account',
+      summary: 'Walk-in token generation, UPI/Cash/Card/Insurance fee collection, invoices & emergency triage.',
+      tone: 'bg-emerald-50 border-emerald-200 text-emerald-950',
+      badgeTone: 'bg-emerald-600 text-white',
+      requiredRoles: ['receptionist', 'admin'],
+    };
+  }
+  if (safeNext.startsWith('/doctor')) {
+    return {
+      title: 'Doctor Consultation Console',
+      roleHint: 'Requires Doctor or Admin account',
+      summary: 'OPD patient queue, digital prescriptions, AI lab report review queue & video calls.',
+      tone: 'bg-blue-50 border-blue-200 text-blue-950',
+      badgeTone: 'bg-blue-600 text-white',
+      requiredRoles: ['doctor', 'admin'],
+    };
+  }
+  if (safeNext.includes('reports') || safeNext.startsWith('/lab-analyzer')) {
+    return {
+      title: 'AI Medical Report Analyzer & Health Wallet',
+      roleHint: 'Patient Sign-In (Google or Hospital Mobile OTP)',
+      summary: 'Upload CBC, blood sugar, lipid or thyroid photos/PDFs for OCR extraction, EN/HI/MR explanations & doctor flags.',
+      tone: 'bg-teal-50 border-teal-200 text-teal-950',
+      badgeTone: 'bg-teal-600 text-white',
+      requiredRoles: ['patient'],
+    };
+  }
+  return {
+    title: 'Sanjeevan Protected Portal',
+    roleHint: 'Sign in with authorized account',
+    summary: `Continue to ${safeNext} after signing in.`,
+    tone: 'bg-slate-50 border-slate-200 text-slate-900',
+    badgeTone: 'bg-slate-700 text-white',
+    requiredRoles: [],
+  };
+}
+
 export function LoginPage() {
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const rawNext = searchParams.get('next') || '';
   const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '';
+  const switchRequested = searchParams.get('switch') === '1';
+  const requiredRolesParam = searchParams.get('required') || '';
+  const portalInfo = resolvePortalDestination(safeNext);
 
   const [activeTab, setActiveTab] = useState(requestedTab === 'staff' ? 'staff' : 'patient'); // 'patient' | 'staff'
 
@@ -51,7 +109,15 @@ export function LoginPage() {
   );
   const [googleScriptReady, setGoogleScriptReady] = useState(false);
   const googleBtnRef = useRef(null);
-  const { login, requestPatientOtp, verifyPatientOtp, loginPatientWithGoogle } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    logout,
+    login,
+    requestPatientOtp,
+    verifyPatientOtp,
+    loginPatientWithGoogle,
+  } = useAuth();
   const navigate = useNavigate();
 
   const extractApiError = (err, fallback) => {
@@ -89,7 +155,11 @@ export function LoginPage() {
       try {
         const res = await loginPatientWithGoogle(response.credential);
         if (res.status === 'authenticated') {
-          navigate(safeNext.startsWith('/patient') ? safeNext : '/patient/dashboard');
+          navigate(
+            safeNext && (safeNext.startsWith('/patient') || safeNext.startsWith('/lab-analyzer'))
+              ? safeNext
+              : '/patient/dashboard'
+          );
         }
       } catch (err) {
         setErrorMsg(extractApiError(err, 'Google sign-in failed. Please try again.'));
@@ -171,9 +241,9 @@ export function LoginPage() {
       if (userData.role === 'admin') {
         navigate(safeNext && !safeNext.startsWith('/patient') ? safeNext : '/admin');
       } else if (userData.role === 'receptionist') {
-        navigate(safeNext === '/reception' ? safeNext : '/reception');
+        navigate(safeNext.startsWith('/reception') ? safeNext : '/reception');
       } else if (userData.role === 'doctor') {
-        navigate(safeNext === '/doctor' ? safeNext : '/doctor');
+        navigate(safeNext.startsWith('/doctor') ? safeNext : '/doctor');
       } else {
         navigate('/');
       }
@@ -245,7 +315,11 @@ export function LoginPage() {
     setErrorMsg('');
     try {
       await verifyPatientOtp(cleanPhone, cleanOtp);
-      navigate(safeNext.startsWith('/patient') ? safeNext : '/patient/dashboard');
+      navigate(
+        safeNext && (safeNext.startsWith('/patient') || safeNext.startsWith('/lab-analyzer'))
+          ? safeNext
+          : '/patient/dashboard'
+      );
     } catch (err) {
       setErrorMsg(err.response?.data?.detail || 'OTP verification failed. Please check the code and retry.');
     } finally {
@@ -268,6 +342,74 @@ export function LoginPage() {
             Sanjeevan Multispecialty Hospital & Research Institute, Yavatmal
           </p>
         </div>
+
+        {/* Destination Context Banner */}
+        {portalInfo && (
+          <div className={`p-3.5 rounded-2xl border text-xs space-y-1.5 ${portalInfo.tone}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-black text-xs sm:text-sm">{portalInfo.title}</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${portalInfo.badgeTone}`}>
+                {portalInfo.requiredRoles.includes('patient') ? 'Patient' : 'Staff Auth'}
+              </span>
+            </div>
+            <p className="opacity-85 leading-snug">{portalInfo.summary}</p>
+            <p className="text-[11px] font-bold opacity-90">{portalInfo.roleHint}</p>
+            {(safeNext.includes('reports') || safeNext.startsWith('/lab-analyzer')) && (
+              <div className="pt-1">
+                <Link
+                  to="/lab-analyzer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-teal-300 text-teal-800 text-[11px] font-extrabold hover:bg-teal-50 transition"
+                >
+                  <FlaskConical className="w-3.5 h-3.5" />
+                  <span>Try Interactive Sample Lab Analyzer Without Signing In</span>
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Active Wrong-Role Session Switcher */}
+        {isAuthenticated && (
+          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-2">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-extrabold">
+                  Signed in as {user?.name || user?.username || 'User'} ({user?.role})
+                </p>
+                <p className="text-[11px] text-amber-900">
+                  {switchRequested || (requiredRolesParam && !requiredRolesParam.split(',').includes(user?.role))
+                    ? `This portal requires ${requiredRolesParam || (portalInfo?.requiredRoles?.join(' or ') || 'a different role')}. Sign out below or sign in with the required account.`
+                    : 'You already have an active session. Continue to your dashboard or switch accounts below.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold transition"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out &amp; Switch Account</span>
+              </button>
+              <Link
+                to={
+                  user?.role === 'admin'
+                    ? '/admin'
+                    : user?.role === 'receptionist'
+                    ? '/reception'
+                    : user?.role === 'doctor'
+                    ? '/doctor'
+                    : '/patient/dashboard'
+                }
+                className="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold transition"
+              >
+                Return to My {user?.role} Portal
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Tab Switcher */}
         <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl border border-slate-200 text-xs font-bold">

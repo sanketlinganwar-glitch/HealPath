@@ -53,6 +53,13 @@ export function PatientDashboard() {
       ? initialTab
       : 'overview'
   ); // 'overview' | 'prescriptions' | 'history' | 'appointments' | 'reports' | 'card'
+
+  useEffect(() => {
+    const urlTab = searchParams.get('tab');
+    if (['overview', 'prescriptions', 'history', 'appointments', 'reports', 'card'].includes(urlTab)) {
+      setActiveTab(urlTab);
+    }
+  }, [searchParams]);
   const [labStats, setLabStats] = useState({ total: 0, flagged: 0 });
   const [myInvoices, setMyInvoices] = useState([]);
 
@@ -95,7 +102,11 @@ export function PatientDashboard() {
 
   useEffect(() => {
     if (!isAuthenticated || user?.role !== 'patient') {
-      navigate('/login', { replace: true });
+      const tabParam = searchParams.get('tab');
+      const nextTarget = tabParam
+        ? `/patient/dashboard?tab=${encodeURIComponent(tabParam)}`
+        : '/patient/dashboard';
+      navigate(`/login?next=${encodeURIComponent(nextTarget)}`, { replace: true });
       return;
     }
     fetchWallet();

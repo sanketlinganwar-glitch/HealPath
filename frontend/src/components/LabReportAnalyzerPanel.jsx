@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import {
   FileUp,
   FlaskConical,
@@ -12,6 +13,7 @@ import {
   Clock,
   ShieldAlert,
   Loader2,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import {
@@ -21,56 +23,7 @@ import {
   showToast,
 } from '../api/client';
 import { useLanguage } from '../context/LanguageContext';
-
-const SAMPLE_LAB_PRESETS = [
-  {
-    id: 'cbc_sugar',
-    labelEn: 'CBC + Blood Sugar (Abnormal)',
-    labelHi: 'सीबीसी + शुगर (असामान्य नमूना)',
-    labelMr: 'सीबीसी + शुगर (मर्यादेबाहेर नमुना)',
-    title: 'CBC & Fasting Blood Sugar Report',
-    text: [
-      'SANJEEVAN PATHOLOGY LAB REPORT',
-      'Hemoglobin: 9.8 g/dL',
-      'Total WBC Count: 13200 /uL',
-      'Platelet Count: 135000 /uL',
-      'Fasting Blood Sugar: 168 mg/dL',
-      'HbA1c: 7.4 %',
-    ].join('\n'),
-  },
-  {
-    id: 'lipid_thyroid',
-    labelEn: 'Lipid + Thyroid + Liver',
-    labelHi: 'कोलेस्ट्रॉल + थायरॉयड + लिवर',
-    labelMr: 'कोलेस्ट्रॉल + थायरॉईड + यकृत',
-    title: 'Comprehensive Lipid, Thyroid & LFT Panel',
-    text: [
-      'SANJEEVAN METABOLIC PANEL',
-      'Total Cholesterol: 242 mg/dL',
-      'LDL Cholesterol: 156 mg/dL',
-      'HDL Cholesterol: 35 mg/dL',
-      'Triglycerides: 210 mg/dL',
-      'SGPT (ALT): 68 U/L',
-      'TSH: 7.8 uIU/mL',
-    ].join('\n'),
-  },
-  {
-    id: 'normal_check',
-    labelEn: 'Routine Wellness (Normal)',
-    labelHi: 'सामान्य स्वास्थ्य जांच',
-    labelMr: 'नियमित आरोग्य तपासणी',
-    title: 'Routine Preventive Blood Checkup',
-    text: [
-      'ANNUAL WELLNESS CHECKUP',
-      'Hemoglobin: 14.4 g/dL',
-      'Total WBC Count: 6800 /uL',
-      'Platelet Count: 245000 /uL',
-      'Fasting Blood Sugar: 91 mg/dL',
-      'HbA1c: 5.2 %',
-      'TSH: 2.3 uIU/mL',
-    ].join('\n'),
-  },
-];
+import { SAMPLE_LAB_PRESETS } from '../data/labPreviewPresets';
 
 const MAX_SAFE_IMAGE_BYTES = 1.2 * 1024 * 1024; // Compress large camera images under 1.2 MB (backend cap 1.8 MB)
 
@@ -140,17 +93,27 @@ function getStatusBadgeProps(status, t) {
 export function LabReportAnalyzerPanel({
   activeTokenId = null,
   onReportsUpdated = null,
+  guestMode = false,
 }) {
   const { lang: appLang, t } = useLanguage();
   const [summaryLang, setSummaryLang] = useState(
     appLang === 'hi' || appLang === 'mr' ? appLang : 'en'
   );
-  const [reports, setReports] = useState([]);
-  const [selectedReportId, setSelectedReportId] = useState(null);
-  const [loadingList, setLoadingList] = useState(true);
+  const [reports, setReports] = useState(() =>
+    guestMode ? SAMPLE_LAB_PRESETS.map((p) => p.previewReport) : []
+  );
+  const [selectedReportId, setSelectedReportId] = useState(() =>
+    guestMode ? SAMPLE_LAB_PRESETS[0]?.previewReport?.id || null : null
+  );
+  const [loadingList, setLoadingList] = useState(!guestMode);
+  const [loadError, setLoadError] = useState(null);
 
-  const [reportTitle, setReportTitle] = useState('');
-  const [reportText, setReportText] = useState('');
+  const [reportTitle, setReportTitle] = useState(
+    guestMode ? SAMPLE_LAB_PRESETS[0].title : ''
+  );
+  const [reportText, setReportText] = useState(
+    guestMode ? SAMPLE_LAB_PRESETS[0].text : ''
+  );
   const [selectedFile, setSelectedFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
@@ -163,6 +126,16 @@ export function LabReportAnalyzerPanel({
   }, [appLang]);
 
   const loadReports = async (preferNewest = false) => {
+    if (guestMode) {
+      const demos = SAMPLE_LAB_PRESETS.map((p) => p.previewReport);
+      setReports(demos);
+      setSelectedReportId((prev) => prev || demos[0]?.id || null);
+      setLoadingList(false);
+      setLoadError(null);
+      return;
+    }
+    setLoadingList(true);
+    setLoadError(null);
     try {
       const data = await getMyLabReports();
       const list = Array.isArray(data) ? data : [];
@@ -172,7 +145,10 @@ export function LabReportAnalyzerPanel({
         setSelectedReportId(list[0].id);
       }
     } catch (err) {
-      // Wallet loader already surfaces session errors cleanly
+      setLoadError(
+        err?.response?.data?.detail ||
+          'Unable to load your saved reports right now (server may be waking up).'
+      );
     } finally {
       setLoadingList(false);
     }
@@ -180,9 +156,21 @@ export function LabReportAnalyzerPanel({
 
   useEffect(() => {
     loadReports();
-  }, []);
+  }, [guestMode]);
 
   const runReportAnalysis = async ({ fileToUpload = selectedFile, text = reportText, title = reportTitle } = {}) => {
+    if (guestMode) {
+      const matched = SAMPLE_LAB_PRESETS.find((p) => p.title === title || p.text === text);
+      if (matched && !fileToUpload) {
+        setSelectedReportId(matched.previewReport.id);
+        return;
+      }
+      showToast(
+        'Sign in as a Patient (Google or Hospital Mobile OTP) to OCR-scan uploaded photos/PDFs & save reports to your Health Wallet.',
+        'warning'
+      );
+      return;
+    }
     if (!fileToUpload && (!text || text.trim().length < 5)) {
       showToast('Please upload a lab report file (JPG/PNG/PDF/TXT) or paste report values.', 'error');
       return;
@@ -227,6 +215,10 @@ export function LabReportAnalyzerPanel({
     if (fileInputRef.current) fileInputRef.current.value = '';
     setReportTitle(preset.title);
     setReportText(preset.text);
+    if (guestMode) {
+      setSelectedReportId(preset.previewReport.id);
+      return;
+    }
     await runReportAnalysis({
       fileToUpload: null,
       text: preset.text,
@@ -235,6 +227,7 @@ export function LabReportAnalyzerPanel({
   };
 
   const handleDelete = async (reportId) => {
+    if (guestMode) return;
     setDeletingId(reportId);
     try {
       await deleteLabReport(reportId);
@@ -416,24 +409,34 @@ export function LabReportAnalyzerPanel({
               <p className="text-[11px] text-slate-500 leading-snug">
                 Supports Hemoglobin, WBC, Platelets, FBS/PPBS/HbA1c, Lipid Profile, Creatinine, Uric Acid, SGPT, Bilirubin & TSH.
               </p>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => runReportAnalysis()}
-                className="px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow-sm flex items-center justify-center space-x-2 transition shrink-0 disabled:opacity-60 touch-target"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>{t('labAnalyzingBtn')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4 text-amber-300" />
-                    <span>{t('labAnalyzeBtn')}</span>
-                  </>
-                )}
-              </button>
+              {guestMode ? (
+                <Link
+                  to={`/login?next=${encodeURIComponent('/patient/dashboard?tab=reports')}`}
+                  className="px-5 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow-sm flex items-center justify-center space-x-2 transition shrink-0 touch-target"
+                >
+                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  <span>Sign In as Patient for Custom OCR</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => runReportAnalysis()}
+                  className="px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow-sm flex items-center justify-center space-x-2 transition shrink-0 disabled:opacity-60 touch-target"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>{t('labAnalyzingBtn')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4 text-amber-300" />
+                      <span>{t('labAnalyzeBtn')}</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -441,8 +444,25 @@ export function LabReportAnalyzerPanel({
 
       {/* Results & Report History */}
       {loadingList ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
-          Loading analyzed lab reports...
+        <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center text-slate-500 text-sm flex items-center justify-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
+          <span>Loading analyzed lab reports...</span>
+        </div>
+      ) : loadError ? (
+        <div className="bg-amber-50 rounded-3xl border border-amber-200 p-6 text-center space-y-3">
+          <AlertTriangle className="w-8 h-8 text-amber-600 mx-auto" />
+          <div className="space-y-1">
+            <h3 className="font-bold text-amber-950 text-sm">Unable to load lab reports</h3>
+            <p className="text-xs text-amber-800 max-w-md mx-auto">{loadError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadReports()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry Loading Reports</span>
+          </button>
         </div>
       ) : reports.length === 0 ? (
         <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-2">
@@ -485,18 +505,20 @@ export function LabReportAnalyzerPanel({
                           <span>{new Date(rep.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        disabled={deletingId === rep.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDelete(rep.id);
-                        }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                        title={t('labDeleteBtn')}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {!guestMode && (
+                        <button
+                          type="button"
+                          disabled={deletingId === rep.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(rep.id);
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                          title={t('labDeleteBtn')}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
