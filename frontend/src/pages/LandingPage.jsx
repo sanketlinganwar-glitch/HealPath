@@ -143,7 +143,7 @@ export function LandingPage() {
     <div className="space-y-14 sm:space-y-20 pb-20">
       {/* SECTION A & B: OFFICIAL HOSPITAL HERO + CLINICAL TRUST PILLARS */}
       <div>
-      <section className="relative flex items-center overflow-hidden bg-[#00222E] text-white pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-6 lg:pb-16 xl:pt-6 xl:pb-16 [@media(min-width:1024px)_and_(min-height:820px)]:min-h-[620px] [@media(min-width:1024px)_and_(min-height:820px)]:py-14 px-4 sm:px-6 lg:px-8 border-b border-[#004D66]">
+      <section className="relative flex items-center lg:items-start [@media(min-width:1024px)_and_(min-height:820px)]:items-center overflow-hidden bg-[#00222E] text-white pt-8 pb-12 sm:pt-10 sm:pb-14 lg:pt-6 lg:pb-14 [@media(min-width:1024px)_and_(min-height:740px)]:pt-10 lg:min-h-[calc(100svh-7.125rem)] [@media(min-width:1024px)_and_(min-height:820px)]:py-14 px-4 sm:px-6 lg:px-8 border-b border-[#004D66]">
         {/* Background Hospital Building Photography & Video */}
         <div className="absolute inset-0 overflow-hidden z-0 pointer-events-none">
           {!videoFailed && (
@@ -346,7 +346,7 @@ export function LandingPage() {
       </section>
 
       {/* SECTION B: CLINICAL TRUST & INFRASTRUCTURE RIBBON */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 sm:-mt-10 relative z-20">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 sm:mt-12 relative z-20">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             {
