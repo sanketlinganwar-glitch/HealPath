@@ -453,21 +453,21 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 group flex flex-col items-end focus:outline-none"
+          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 [@media(max-height:680px)]:bottom-2.5 [@media(max-height:680px)]:right-3 z-40 group flex flex-col [@media(max-height:680px)]:flex-row items-end [@media(max-height:680px)]:items-center [@media(max-height:680px)]:gap-2 focus:outline-none"
           aria-label="Open AI Health Assistant"
         >
           {/* Warm Gold Speech Bubble Callout */}
-          <span className="relative mb-2 mr-1 inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-full bg-[#FDB931] text-[#0F2A33] text-xs font-extrabold shadow-lg shadow-black/20 group-hover:scale-105 transition-transform">
+          <span className="relative mb-2 [@media(max-height:680px)]:mb-0 mr-1 [@media(max-height:680px)]:mr-0 inline-flex items-center space-x-1.5 px-3.5 py-1.5 [@media(max-height:680px)]:px-3 [@media(max-height:680px)]:py-1 rounded-full bg-[#FDB931] text-[#0F2A33] text-xs font-extrabold shadow-lg shadow-black/20 group-hover:scale-105 transition-transform">
             <Sparkles className="w-3.5 h-3.5 text-[#003B4D]" />
             <span>
               {lang === 'mr' ? 'आवाज सहाय्यक • AI' : lang === 'hi' ? 'आवाज़ सहायक • AI' : 'Ask Sanjeevan AI'}
             </span>
-            <span className="absolute -bottom-1.5 right-6 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[7px] border-t-[#FDB931]" />
+            <span className="[@media(max-height:680px)]:hidden absolute -bottom-1.5 right-6 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[7px] border-t-[#FDB931]" />
           </span>
 
           {/* Circular Animated Orbs Emblem */}
           <span className="relative inline-flex items-center justify-center transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
-            <AIOrbLogo size={62} />
+            <AIOrbLogo size={56} />
             <span className="absolute top-0.5 right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white shadow-xs" />
           </span>
         </button>
