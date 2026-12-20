@@ -1,14 +1,14 @@
 {
-  "name": "medicare-hospital-system",
+  "name": "healpath-legacy-root-quarantined",
   "version": "1.0.0",
-  "description": "MediCare - Hospital Website, Appointment & Queue System with Slot-Booking, WhatsApp Notifications & Live Queue",
-  "main": "server.js",
+  "private": true,
+  "description": "QUARANTINED legacy MediCare Express root manifest. Active HealPath runs from backend/ (FastAPI) and frontend/ (React + Vite).",
   "type": "module",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
-    "seed": "node database/seed.js",
-    "seed:demo-analytics": "node database/seedDemoAnalytics.js"
+    "start": "node -e \"console.error('[BLOCKED] Legacy Express server.js is quarantined. Run FastAPI (uvicorn backend.main:app) and frontend (cd frontend && npm run dev).'); process.exit(1);\"",
+    "dev": "node -e \"console.error('[BLOCKED] Legacy Express dev server is quarantined. Run FastAPI (uvicorn backend.main:app) and frontend (cd frontend && npm run dev).'); process.exit(1);\"",
+    "seed": "node -e \"console.error('[BLOCKED] Legacy JSON seed script is disabled. Active seeding lives in backend/seed.py.'); process.exit(1);\"",
+    "seed:demo-analytics": "node -e \"console.error('[BLOCKED] Legacy demo analytics seed script is disabled.'); process.exit(1);\""
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

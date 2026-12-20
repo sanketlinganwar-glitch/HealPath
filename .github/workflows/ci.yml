@@ -1,0 +1,56 @@
+name: HealPath CI Verification
+
+on:
+  pull_request:
+    branches: ["main", "remediation/p0-p6-hardening"]
+  push:
+    branches: ["main", "remediation/p0-p6-hardening"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: "backend/requirements.txt"
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run isolated backend test suites
+        run: python backend/run_all_tests.py
+
+  frontend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+          cache-dependency-path: "frontend/package-lock.json"
+
+      - name: Install frontend dependencies
+        run: cd frontend && npm ci
+
+      - name: Run frontend unit tests
+        run: cd frontend && npm test
+
+      - name: Verify production Vite build
+        run: cd frontend && npm run build
+        env:
+          VITE_BASE: /HealPath/
+          VITE_API_URL: https://healpath-2.onrender.com

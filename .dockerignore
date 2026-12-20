@@ -1,0 +1,32 @@
+# Exclude local secrets, databases, virtualenvs, build caches, and E2E artifacts from Docker build contexts
+.git/
+.gitignore
+.env
+**/.env
+*.db
+*.db-shm
+*.db-wal
+backend/backups/
+backend/venv/
+venv/
+.venv/
+**/__pycache__/
+*.pyc
+uploads/
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+# Exclude inactive legacy Express monolith from FastAPI container builds
+legacy/
+server.js
+routes/
+services/
+socket/
+database/
+public/
+package.json
+package-lock.json
+test_stage3_4.js
+official_consultants.json

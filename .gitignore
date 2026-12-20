@@ -11,10 +11,13 @@ frontend/dist/
 # SQLite / Local databases
 backend/queuecare.db
 *.db
+*.db-shm
+*.db-wal
 backend/backups/
 
 # Environment files
 .env
+**/.env
 *.local
 
 # System & Editor files
@@ -29,3 +32,7 @@ yarn-error.log*
 
 # Uploads
 uploads/
+
+# Playwright artifacts
+frontend/playwright-report/
+frontend/test-results/

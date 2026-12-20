@@ -1,3 +1,10 @@
+// QUARANTINED LEGACY EXPRESS MONOLITH — NOT USED BY ACTIVE HEALPATH (FastAPI + React/Vite).
+// Contains unauthenticated legacy endpoints, weak auth/CORS, and hardcoded demo defaults.
+// Hard fail-closed guard prevents accidental execution in any environment.
+console.error('[BLOCKED] Legacy Express server.js is quarantined and disabled for security.');
+console.error('[BLOCKED] Use FastAPI backend (uvicorn backend.main:app) and frontend (cd frontend && npm run dev).');
+process.exit(1);
+
 import express from 'express';
 import http from 'http';
 import { Server } from 'socket.io';

@@ -1,10 +1,11 @@
 services:
   - type: web
-    name: healpath-api
+    name: healpath-2
     runtime: python
     region: singapore
     plan: free
     branch: main
+    healthCheckPath: /api/health
     buildCommand: pip install -r backend/requirements.txt
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
     envVars:
@@ -36,13 +37,24 @@ services:
         value: "5"
       - key: DB_MAX_OVERFLOW
         value: "10"
-      - key: RATE_LIMIT_FAIL_CLOSED
-        value: "false"
+      # Fail-closed defaults automatically to true in ENV=production whenever REDIS_URL is set.
+      # Keep unset on single-worker Render Free Tier until Managed Redis is attached.
       - key: PORT
         value: "8000"
-      # Configure external secrets manually in Render Dashboard before enabling live channels:
-      # - DATABASE_URL (Render Managed PostgreSQL connection URI, postgres:// or postgresql://)
-      # - REDIS_URL (Managed Redis URL, e.g. rediss://user:pass@host:port/0 for multi-worker rate limits)
+      # Mandatory external & bootstrap secrets (set in Render Dashboard; never committed):
+      # DATABASE_URL prevents ephemeral SQLite wipe on Render Free; SEED_*_PASSWORD (>=12 chars)
+      # prevents fresh ENV=production boots from seeding staff accounts as inactive.
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_RECEPTION_PASSWORD
+        sync: false
+      - key: SEED_DOCTOR_PASSWORD
+        sync: false
+      # Configure optional external channel secrets manually in Render Dashboard before enabling live channels:
       # - TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_FROM_NUMBER OR FAST2SMS_API_KEY
       # - OR Free HTTPS Email OTP fallback: BREVO_API_KEY + OTP_FROM_EMAIL (or RESEND_API_KEY)
       # - Optional 1-click Google Sign-In: GOOGLE_CLIENT_ID (Web OAuth Client ID)
