@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { Search, Ticket, ArrowRight, Clock, AlertCircle } from 'lucide-react';
-import { lookupTokens } from '../api/client';
+import { lookupTokens, getStoredTokenCapability } from '../api/client';
 import { useLanguage } from '../context/LanguageContext';
 
 export function PatientLookupPage() {
@@ -41,10 +41,10 @@ export function PatientLookupPage() {
     <div className="max-w-2xl mx-auto px-4 py-8 sm:py-12 space-y-6">
       <div className="text-center space-y-2">
         <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-          Find My Active Tokens
+          {t('lookupTitle')}
         </h1>
         <p className="text-xs sm:text-sm text-slate-500">
-          Enter your registered 10-digit mobile number to track all your OPD tokens
+          {t('lookupSub')}
         </p>
       </div>
 
@@ -61,19 +61,20 @@ export function PatientLookupPage() {
         </div>
         <input
           type="tel"
+          aria-label={t('lookupTitle')}
           pattern="[0-9]{10}"
           maxLength={10}
           value={phone}
           onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-          placeholder="Enter 10-digit phone number..."
+          placeholder={t('lookupPlaceholder')}
           className="flex-1 px-3 py-2 text-sm bg-transparent focus:outline-none"
         />
         <button
           type="submit"
           disabled={phone.length !== 10 || loading}
-          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold text-xs sm:text-sm rounded-xl transition shadow-xs"
+          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold text-xs sm:text-sm rounded-xl transition shadow-sm"
         >
-          {loading ? 'Searching...' : 'Search'}
+          {loading ? '...' : t('searchBtn')}
         </button>
       </form>
 
@@ -83,13 +84,13 @@ export function PatientLookupPage() {
           {tokens.length === 0 ? (
             <div className="p-8 text-center bg-white rounded-3xl border border-slate-200/80 space-y-3">
               <AlertCircle className="w-10 h-10 text-slate-400 mx-auto" />
-              <h3 className="text-sm font-bold text-slate-800">No Active Tokens Found</h3>
+              <h3 className="text-sm font-bold text-slate-800">{t('noActiveTokensTitle')}</h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
                 No active (waiting or in-progress) tokens were found for phone number {phone}.
               </p>
               <Link
                 to="/patient"
-                className="inline-block px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold transition shadow-xs"
+                className="inline-block px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold transition shadow-sm"
               >
                 Register New Token
               </Link>
@@ -102,8 +103,12 @@ export function PatientLookupPage() {
               {tokens.map((token) => (
                 <Link
                   key={token.id}
-                  to={`/patient/track/${token.id}`}
-                  className="block p-5 bg-white hover:bg-blue-50/50 rounded-2xl border border-slate-200 hover:border-blue-300 shadow-xs transition group"
+                  to={
+                    getStoredTokenCapability(token.id)
+                      ? `/patient/track/${token.id}?secure=${encodeURIComponent(getStoredTokenCapability(token.id))}`
+                      : `/patient/track/${token.id}`
+                  }
+                  className="block p-5 bg-white hover:bg-blue-50/50 rounded-2xl border border-slate-200 hover:border-blue-300 shadow-sm transition group"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-3">

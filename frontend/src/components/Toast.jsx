@@ -1,32 +1,48 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AlertCircle, CheckCircle, Info, X } from 'lucide-react';
 
 export function ToastContainer() {
   const [toasts, setToasts] = useState([]);
+  const timersRef = useRef(new Map());
 
   useEffect(() => {
+    const timers = timersRef.current;
     const handleToast = (e) => {
       const { message, type = 'error' } = e.detail;
       const id = Date.now() + Math.random();
       setToasts((prev) => [...prev, { id, message, type }]);
 
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        timers.delete(id);
         setToasts((prev) => prev.filter((t) => t.id !== id));
       }, 4500);
+      timers.set(id, timer);
     };
 
     window.addEventListener('healpath-toast', handleToast);
-    return () => window.removeEventListener('healpath-toast', handleToast);
+    return () => {
+      window.removeEventListener('healpath-toast', handleToast);
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
   }, []);
 
   const removeToast = (id) => {
+    const timer = timersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  if (toasts.length === 0) return null;
-
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col space-y-2 max-w-sm w-full px-3 pointer-events-none">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-atomic="false"
+      className="fixed bottom-4 right-4 z-50 flex flex-col space-y-2 max-w-sm w-full px-3 pointer-events-none"
+    >
       {toasts.map((toast) => (
         <div
           key={toast.id}
@@ -35,6 +51,8 @@ export function ToastContainer() {
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : toast.type === 'warning'
               ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : toast.type === 'info'
+              ? 'bg-sky-50 border-sky-200 text-sky-900'
               : 'bg-rose-50 border-rose-200 text-rose-900'
           }`}
         >
@@ -43,14 +61,18 @@ export function ToastContainer() {
               <CheckCircle className="w-5 h-5 text-emerald-600" />
             ) : toast.type === 'warning' ? (
               <Info className="w-5 h-5 text-amber-600" />
+            ) : toast.type === 'info' ? (
+              <Info className="w-5 h-5 text-sky-600" />
             ) : (
               <AlertCircle className="w-5 h-5 text-rose-600" />
             )}
           </div>
           <div className="flex-1 font-medium">{toast.message}</div>
           <button
+            type="button"
+            aria-label="Dismiss notification"
             onClick={() => removeToast(toast.id)}
-            className="ml-2 text-slate-400 hover:text-slate-600 focus:outline-none"
+            className="ml-2 text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 rounded"
           >
             <X className="w-4 h-4" />
           </button>

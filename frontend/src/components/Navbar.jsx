@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Activity,
@@ -76,7 +76,7 @@ export function Navbar() {
 
   return (
     <>
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
       {/* Offline Alert Strip */}
       {!isOnline && (
         <div className="bg-amber-500 text-slate-900 px-4 py-1 text-xs font-semibold flex items-center justify-center space-x-2 animate-pulse">
@@ -217,7 +217,7 @@ export function Navbar() {
                     to="/patient/dashboard"
                     className={`whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl text-xs font-bold border transition ${
                       isActive('/patient/dashboard')
-                        ? 'bg-[#007C9E] text-white border-[#007C9E] shadow-xs'
+                        ? 'bg-[#007C9E] text-white border-[#007C9E] shadow-sm'
                         : 'bg-teal-50 hover:bg-teal-100 text-teal-800 border-teal-200'
                     }`}
                     title={t('healthWallet') || 'My Health Records'}

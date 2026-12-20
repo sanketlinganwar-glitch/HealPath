@@ -131,7 +131,7 @@ function AppLayout() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7FAFC] text-[#1E2B2E]">
-      {!isDisplayBoard && <Navbar />}
+      {!isDisplayBoard && !isVoicePage && <Navbar />}
       
       <main className="flex-1">
         <RouteErrorBoundary>

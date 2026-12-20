@@ -29,6 +29,7 @@ export function AuthProvider({ children }) {
   const login = async (username, password) => {
     const res = await apiLogin(username, password);
     const userData = {
+      id: res.user_id,
       username,
       role: res.role,
       name: res.name,
@@ -90,6 +91,8 @@ export function AuthProvider({ children }) {
     setUser(null);
     localStorage.removeItem('healpath_token');
     localStorage.removeItem('healpath_user');
+    localStorage.removeItem('healpath_ai_conv_id');
+    localStorage.removeItem('healpath_voice_page_cid');
   };
 
   return (

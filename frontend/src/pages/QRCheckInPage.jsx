@@ -22,7 +22,8 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import { verifyQrCheckIn, showToast } from '../api/client';
+import { verifyQrCheckIn, showToast, saveTokenCapability } from '../api/client';
+import { useLanguage } from '../context/LanguageContext';
 
 const READER_ELEMENT_ID = 'healpath-qr-reader';
 const FILE_READER_ELEMENT_ID = 'healpath-qr-file-reader';
@@ -42,12 +43,21 @@ function playScanBeep() {
     gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.18);
     osc.start();
     osc.stop(ctx.currentTime + 0.18);
+    osc.onended = () => {
+      ctx.close().catch(() => {});
+    };
+    setTimeout(() => {
+      if (ctx.state !== 'closed') {
+        ctx.close().catch(() => {});
+      }
+    }, 350);
   } catch {
     // Ignore audio context restriction errors
   }
 }
 
 export function QRCheckInPage() {
+  const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState('scanner'); // 'scanner' | 'manual'
   const [viewState, setViewState] = useState('idle'); // 'idle' | 'loading' | 'success' | 'already' | 'expired' | 'error'
@@ -65,11 +75,22 @@ export function QRCheckInPage() {
   const [manualPhone, setManualPhone] = useState('');
 
   const scannerRef = useRef(null);
+  const cameraOpPromiseRef = useRef(null);
+  const scanSessionRef = useRef(0);
   const fileInputRef = useRef(null);
   const isMountedRef = useRef(true);
   const autoCheckedKeyRef = useRef(null);
 
   const stopCamera = useCallback(async () => {
+    scanSessionRef.current += 1;
+    if (cameraOpPromiseRef.current) {
+      try {
+        await cameraOpPromiseRef.current;
+      } catch {
+        // Wait for any in-flight camera initialization to settle before clearing
+      }
+      cameraOpPromiseRef.current = null;
+    }
     const inst = scannerRef.current;
     if (inst) {
       try {
@@ -93,7 +114,7 @@ export function QRCheckInPage() {
       isMountedRef.current = false;
       stopCamera();
     };
-  }, [stopCamera]);
+  }, [stopCamera, searchParams]);
 
   const performVerification = useCallback(async (payload) => {
     await stopCamera();
@@ -104,6 +125,10 @@ export function QRCheckInPage() {
       const data = await verifyQrCheckIn(payload);
       if (!isMountedRef.current) return;
 
+      const cap = data?.token?.secure_hash || payload?.secure_hash || searchParams.get('secure') || searchParams.get('secure_hash');
+      if (data?.token?.id && cap) {
+        saveTokenCapability(data.token.id, cap);
+      }
       setResultData(data);
       if (data.status === 'already_checked_in' || data.status === 'completed') {
         setViewState('already');
@@ -127,7 +152,7 @@ export function QRCheckInPage() {
         setViewState('error');
       }
     }
-  }, [stopCamera]);
+  }, [stopCamera, searchParams]);
 
   // Auto-verify if launched directly from a scanned QR URL (?code=..., ?secure=..., ?token=..., ?uhid=...)
   useEffect(() => {
@@ -164,31 +189,42 @@ export function QRCheckInPage() {
     }
 
     await stopCamera();
+    const mySession = ++scanSessionRef.current;
+
+    const qr = new Html5Qrcode(READER_ELEMENT_ID);
+    scannerRef.current = qr;
+    const startPromise = qr.start(
+      { facingMode: targetFacing },
+      { fps: 10, qrbox: { width: 230, height: 230 } },
+      (decodedText) => {
+        playScanBeep();
+        performVerification({ code: decodedText });
+      },
+      () => {
+        // Ignore per-frame decode misses
+      }
+    );
+    cameraOpPromiseRef.current = startPromise;
 
     try {
-      const qr = new Html5Qrcode(READER_ELEMENT_ID);
-      scannerRef.current = qr;
+      await startPromise;
+      cameraOpPromiseRef.current = null;
 
-      await qr.start(
-        { facingMode: targetFacing },
-        { fps: 10, qrbox: { width: 230, height: 230 } },
-        (decodedText) => {
-          playScanBeep();
-          performVerification({ code: decodedText });
-        },
-        () => {
-          // Ignore per-frame decode misses
-        }
-      );
+      if (mySession !== scanSessionRef.current) {
+        await stopCamera();
+        return;
+      }
 
       if (isMountedRef.current) {
         setIsScanning(true);
         setScannerAlert('Camera active — hold QR pass steady inside the frame.');
       }
     } catch (err) {
+      cameraOpPromiseRef.current = null;
       console.warn('Camera start error:', err);
+      const stale = mySession !== scanSessionRef.current;
       await stopCamera();
-      if (isMountedRef.current) {
+      if (!stale && isMountedRef.current) {
         setScannerAlert(
           'Could not access camera (permission denied or no camera attached). You can upload a QR image below or switch to Manual Entry.'
         );
@@ -273,13 +309,13 @@ export function QRCheckInPage() {
         <div className="px-6 pt-7 pb-5 text-center border-b border-slate-100 bg-[#F0F8FA]/70">
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#FEF6DF] border border-[#FDB931]/60 text-[#0F2A33] text-[11px] font-bold uppercase tracking-wider mb-3">
             <ShieldCheck className="w-3.5 h-3.5 text-[#007C9E]" />
-            <span>Sanjeevan Care • Smart Kiosk</span>
+            <span>{t('qrKioskBadge')}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-[#003B4D] tracking-tight">
-            QR Self Check-In
+            {t('qrCheckinTitle')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Scan your appointment QR pass, upload saved QR PNG, or enter your code to join the live OPD queue.
+            {t('qrCheckinSub')}
           </p>
         </div>
 
@@ -297,7 +333,7 @@ export function QRCheckInPage() {
                 }`}
               >
                 <Camera className="w-4 h-4 text-teal-600" />
-                <span>QR Scanner</span>
+                <span>{t('qrScannerTab')}</span>
               </button>
               <button
                 type="button"
@@ -309,7 +345,7 @@ export function QRCheckInPage() {
                 }`}
               >
                 <Keyboard className="w-4 h-4 text-teal-600" />
-                <span>Manual Entry</span>
+                <span>{t('manualEntryTab')}</span>
               </button>
             </div>
           </div>
@@ -346,7 +382,7 @@ export function QRCheckInPage() {
                     className="py-3 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-teal-600/20 flex items-center justify-center space-x-2 transition touch-target"
                   >
                     <Play className="w-4 h-4" />
-                    <span>Start Camera Scanner</span>
+                    <span>{t('startCameraBtn')}</span>
                   </button>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
@@ -376,7 +412,7 @@ export function QRCheckInPage() {
                   className="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-bold text-xs sm:text-sm flex items-center justify-center space-x-2 transition touch-target disabled:opacity-50"
                 >
                   <Upload className="w-4 h-4 text-teal-700" />
-                  <span>{fileDecoding ? 'Reading QR...' : 'Upload QR Image'}</span>
+                  <span>{fileDecoding ? 'Reading QR...' : t('uploadQrBtn')}</span>
                 </button>
                 <input
                   ref={fileInputRef}
@@ -543,7 +579,13 @@ export function QRCheckInPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                 {activeToken?.id ? (
                   <Link
-                    to={`/patient/track/${activeToken.id}`}
+                    to={
+                      (activeToken.secure_hash || searchParams.get('secure') || searchParams.get('secure_hash'))
+                        ? `/patient/track/${activeToken.id}?secure=${encodeURIComponent(
+                            activeToken.secure_hash || searchParams.get('secure') || searchParams.get('secure_hash')
+                          )}`
+                        : `/patient/track/${activeToken.id}`
+                    }
                     className="py-3 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center space-x-2 shadow-md shadow-teal-600/20 transition"
                   >
                     <Ticket className="w-4 h-4" />

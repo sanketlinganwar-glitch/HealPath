@@ -41,6 +41,15 @@ export function BillingInvoiceModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const deptId = initialDeptId || departments[0]?.id || '';
     const deptObj = departments.find((d) => String(d.id) === String(deptId));
     const defaultFee = DEFAULT_FEES_BY_CODE[deptObj?.code] || 400;
@@ -82,6 +91,11 @@ export function BillingInvoiceModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const cleanedPhone = patientPhone.replace(/\D/g, '');
+    if (!initialPatient?.id && cleanedPhone.length !== 10) {
+      showToast('Enter a valid 10-digit patient mobile number.', 'error');
+      return;
+    }
     const validItems = items
       .filter((i) => i.description.trim() && Number(i.unit_price) >= 0)
       .map((i) => ({
@@ -94,11 +108,13 @@ export function BillingInvoiceModal({
       return;
     }
 
+    const clampedPaidNow = Math.min(Math.max(Number(paidNow || 0), 0), netTotal);
+
     setSubmitting(true);
     try {
       const payload = {
         patient_id: initialPatient?.id || undefined,
-        patient_phone: !initialPatient?.id ? patientPhone.trim() : undefined,
+        patient_phone: !initialPatient?.id ? cleanedPhone : undefined,
         patient_name: !initialPatient?.id ? patientName.trim() || undefined : undefined,
         token_id: initialTokenId || undefined,
         department_id: departmentId ? Number(departmentId) : undefined,
@@ -106,8 +122,8 @@ export function BillingInvoiceModal({
         items: validItems,
         discount_amount: cleanDisc,
         tax_amount: 0,
-        paid_now: Number(paidNow || 0),
-        payment_method: Number(paidNow || 0) <= 0 ? 'pending' : paymentMethod,
+        paid_now: clampedPaidNow,
+        payment_method: clampedPaidNow <= 0 ? 'pending' : paymentMethod,
         insurance_provider: paymentMethod === 'insurance' ? insuranceProvider.trim() || undefined : undefined,
         insurance_claim_id: paymentMethod === 'insurance' ? insuranceClaimId.trim() || undefined : undefined,
         notes: notes.trim() || undefined,
@@ -124,7 +140,12 @@ export function BillingInvoiceModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Create Patient Billing Invoice"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+    >
       <div className="max-w-2xl w-full bg-white rounded-3xl shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-4 max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center space-x-2.5">

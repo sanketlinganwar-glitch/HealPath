@@ -48,13 +48,13 @@ function getSeverityStyles(severity, state) {
   switch (severity) {
     case 'critical':
       return {
-        card: 'bg-gradient-to-r from-rose-50 via-white to-white border-rose-300 shadow-xs',
+        card: 'bg-gradient-to-r from-rose-50 via-white to-white border-rose-300 shadow-sm',
         badge: 'bg-rose-600 text-white',
         iconCls: 'text-rose-600',
       };
     case 'high':
       return {
-        card: 'bg-gradient-to-r from-amber-50/90 via-white to-white border-amber-300 shadow-2xs',
+        card: 'bg-gradient-to-r from-amber-50/90 via-white to-white border-amber-300 shadow-sm',
         badge: 'bg-amber-600 text-white',
         iconCls: 'text-amber-600',
       };
@@ -77,6 +77,7 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
   const [loadError, setLoadError] = useState(null);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [showAcknowledged, setShowAcknowledged] = useState(true);
+  const [showAllAlerts, setShowAllAlerts] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
   const [actingKey, setActingKey] = useState(null);
@@ -110,6 +111,14 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
   useEffect(() => {
     fetchAlerts();
   }, [fetchAlerts]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowRaiseModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   usePolling(fetchAlerts, 8000);
 
@@ -164,7 +173,7 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
 
   return (
     <section
-      className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-5 shadow-xs transition-all print:hidden ${
+      className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-5 shadow-sm transition-all print:hidden ${
         summary.critical > 0
           ? 'bg-gradient-to-br from-rose-50/80 via-white to-amber-50/40 border-rose-300'
           : hasUrgent
@@ -176,7 +185,7 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3">
           <div
-            className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${
+            className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${
               summary.critical > 0
                 ? 'bg-rose-600 text-white animate-pulse'
                 : hasUrgent
@@ -244,7 +253,7 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
           <button
             type="button"
             onClick={() => setShowRaiseModal(true)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-2xs transition"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm transition"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Raise Alert</span>
@@ -325,6 +334,18 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
       {/* Expandable Alert Cards */}
       {!collapsed && (
         <div className="mt-3 space-y-2.5">
+          {loadError && payload && (
+            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-2">
+              <span>{loadError} (showing last synced snapshot)</span>
+              <button
+                type="button"
+                onClick={fetchAlerts}
+                className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold shrink-0"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {loading && !payload ? (
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-600 text-xs flex items-center gap-2.5">
               <RefreshCw className="w-4 h-4 text-[#007C9E] animate-spin shrink-0" />
@@ -354,7 +375,7 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
               </span>
             </div>
           ) : (
-            alerts.slice(0, 8).map((alert) => {
+            (showAllAlerts ? alerts : alerts.slice(0, 8)).map((alert) => {
               const cat = CATEGORY_META[alert.category] || CATEGORY_META.emergency;
               const Icon = cat.icon;
               const sty = getSeverityStyles(alert.severity, alert.state);
@@ -429,12 +450,23 @@ export function CommandCriticalAlertsPanel({ onNavigateTab }) {
               );
             })
           )}
+          {alerts.length > 8 && (
+            <div className="pt-1 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setShowAllAlerts((prev) => !prev)}
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold transition"
+              >
+                {showAllAlerts ? 'Show Top 8 Alerts' : `Show All ${alerts.length} Alerts`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
       {/* Raise Custom Incident Alert Modal */}
       {showRaiseModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div role="dialog" aria-modal="true" aria-label="Broadcast Critical Hospital Alert" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
           <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">

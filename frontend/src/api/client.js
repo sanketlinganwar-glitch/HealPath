@@ -66,7 +66,9 @@ api.interceptors.response.use(
       ['/api/departments', '/api/doctors', '/api/display', '/api/health'].some((p) => error.config?.url?.includes(p));
 
     if (!isSilentEndpoint) {
-      if (status === 403) {
+      if (status === 401 && error.config?.skipAuthRedirect) {
+        // Unauthenticated public view handles 401 state inline
+      } else if (status === 403) {
         showToast(detail || 'Access forbidden for your current role.', 'error');
       } else if (status === 429) {
         showToast(detail || 'Too many requests. Please wait before retrying.', 'warning');
@@ -75,7 +77,7 @@ api.interceptors.response.use(
       }
     }
 
-    if (status === 401 && !error.config?.url?.includes('/auth/')) {
+    if (status === 401 && !error.config?.skipAuthRedirect && !error.config?.url?.includes('/auth/')) {
       localStorage.removeItem('healpath_token');
       localStorage.removeItem('healpath_user');
       if (!window.location.hash.includes('/login')) {
@@ -170,11 +172,33 @@ export const logoutAllPatientSessions = () =>
   api.post('/api/patient/auth/logout-all', {}, { skipToast: true }).then(r => r.data);
 
 // --- Token & Patient APIs ---
+export const saveTokenCapability = (tokenId, secureHash) => {
+  if (!tokenId || !secureHash) return;
+  try {
+    sessionStorage.setItem(`healpath_token_secret_${tokenId}`, secureHash);
+  } catch {
+    // Ignore storage errors
+  }
+};
+
+export const getStoredTokenCapability = (tokenId) => {
+  if (!tokenId) return null;
+  try {
+    return sessionStorage.getItem(`healpath_token_secret_${tokenId}`);
+  } catch {
+    return null;
+  }
+};
+
 export const createToken = (data) => api.post('/api/tokens', data).then(r => r.data);
-export const getToken = (id) => api.get(`/api/tokens/${id}`).then(r => r.data);
+export const getToken = (id, secureHash = null, config = {}) =>
+  api.get(`/api/tokens/${id}`, {
+    ...config,
+    params: secureHash ? { ...(config.params || {}), secure: secureHash } : config.params,
+  }).then(r => r.data);
 export const getTokenBySecureHash = (hash) => api.get(`/api/tokens/secure/${hash}`).then(r => r.data);
 export const lookupTokens = (phone) => api.get('/api/tokens/lookup', { params: { phone } }).then(r => r.data);
-export const rescheduleToken = (id, delayMinutes) => api.post(`/api/tokens/${id}/reschedule`, { delay_minutes: delayMinutes }).then(r => r.data);
+export const rescheduleToken = (id, delayMinutes) => api.post(`/api/tokens/${id}/reschedule`, { delay_minutes: delayMinutes }, { skipAuthRedirect: true }).then(r => r.data);
 export const getTokenMessages = (id, secureHash = null) =>
   api.get(`/api/tokens/${id}/messages`, { params: secureHash ? { secure: secureHash } : {} }).then(r => r.data);
 
@@ -186,6 +210,7 @@ export const getAppointmentDetails = (id) => api.get(`/api/appointments/${id}`).
 export const rescheduleAppointment = (id, newSlotTime, reason) => api.post(`/api/appointments/${id}/reschedule`, { new_slot_time: newSlotTime, reason }).then(r => r.data);
 export const cancelAppointment = (id, reason) => api.post(`/api/appointments/${id}/cancel`, { reason }).then(r => r.data);
 export const checkInAppointment = (id) => api.post(`/api/appointments/${id}/check-in`).then(r => r.data);
+export const searchAppointments = (q) => api.get('/api/appointments/search', { params: { q } }).then(r => r.data);
 export const verifyQrCheckIn = (payload) => api.post('/api/checkin/verify', payload, { skipToast: true }).then(r => r.data);
 
 // --- Feature 4: Emergency Patient Priority APIs ---
@@ -225,6 +250,10 @@ export const reassignDoctorQueue = (doctorId, targetDoctorId) => api.post(`/api/
 // --- Feature 5 & 2: Advanced Hospital Analytics & Notification Logs ---
 export const getAdminAnalytics = (range = 'today') => api.get('/api/admin/analytics', { params: { range } }).then(r => r.data);
 export const getNotificationLogs = () => api.get('/api/admin/notifications').then(r => r.data);
+export const getAdminUsers = () => api.get('/api/admin/users').then(r => r.data);
+export const deactivateStaffUser = (userId) => api.post(`/api/staff/users/${userId}/deactivate`).then(r => r.data);
+export const activateStaffUser = (userId) => api.post(`/api/staff/users/${userId}/activate`).then(r => r.data);
+export const revokeStaffSessions = (userId) => api.post(`/api/staff/users/${userId}/revoke-sessions`).then(r => r.data);
 
 // --- Staff Core APIs ---
 export const getQueue = (deptId) => api.get('/api/queue', { params: { department_id: deptId } }).then(r => r.data);
@@ -244,8 +273,14 @@ export const updateDoctorStatus = (doctorId, status) => api.patch(`/api/doctors/
 export const suggestDepartment = (symptoms) => api.post('/api/ai/suggest-department', { symptoms }).then(r => r.data);
 export const triageSymptoms = (data) => api.post('/api/ai/triage', data).then(r => r.data);
 export const resetConversation = (conversationId) => api.post('/api/ai/conversation/reset', { conversation_id: conversationId }).then(r => r.data);
-export const chat = (message, language = 'en', tokenId = null, conversationId = null) =>
-  api.post('/api/chat', { message, language, token_id: tokenId, conversation_id: conversationId }).then(r => r.data);
+export const chat = (message, language = 'en', tokenId = null, conversationId = null, secureHash = null) =>
+  api.post('/api/chat', {
+    message,
+    language,
+    token_id: tokenId,
+    conversation_id: conversationId,
+    ...(secureHash ? { secure_hash: secureHash } : {}),
+  }).then(r => r.data);
 
 // --- Stage 6: Predictive Queue Waiting Time APIs ---
 export const getQueuePrediction = (tokenId, phone = null, secureHash = null) =>

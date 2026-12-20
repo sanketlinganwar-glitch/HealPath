@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+﻿import React, { useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { Download, Printer, QrCode, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -118,7 +118,7 @@ export function QRCodeCard({
 
       {/* Canvas QR Code */}
       <div className="flex flex-col items-center justify-center p-3 bg-slate-50/80 rounded-2xl border border-slate-100">
-        <canvas ref={canvasRef} className="rounded-xl shadow-xs" />
+        <canvas ref={canvasRef} className="rounded-xl shadow-sm" />
         <p className="text-[11px] text-slate-500 font-medium mt-2 flex items-center space-x-1">
           <QrCode className="w-3.5 h-3.5 text-slate-400" />
           <span>{t('scanQr')}</span>
@@ -138,7 +138,7 @@ export function QRCodeCard({
         <button
           type="button"
           onClick={handlePrint}
-          className="inline-flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs transition shadow-xs"
+          className="inline-flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs transition shadow-sm"
         >
           <Printer className="w-3.5 h-3.5" />
           <span>Print</span>

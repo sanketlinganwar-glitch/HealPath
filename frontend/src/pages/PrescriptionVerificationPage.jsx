@@ -14,8 +14,10 @@ import {
   HeartPulse
 } from 'lucide-react';
 import { verifyPrescriptionToken } from '../api/client';
+import { useLanguage } from '../context/LanguageContext';
 
 export function PrescriptionVerificationPage() {
+  const { t } = useLanguage();
   const { token } = useParams();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
@@ -52,10 +54,10 @@ export function PrescriptionVerificationPage() {
             <Activity className="w-8 h-8 stroke-[2.5]" />
           </div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-            Prescription Integrity Verification
+            {t('rxVerifyTitle')}
           </h2>
           <p className="text-xs text-slate-500">
-            Sanjeevan Multispecialty Hospital & Research Institute, Yavatmal
+            {t('hospitalSubtitle')}
           </p>
         </div>
 
@@ -89,7 +91,7 @@ export function PrescriptionVerificationPage() {
               className="inline-flex items-center space-x-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Back to Hospital Home</span>
+              <span>{t('backHomeBtn')}</span>
             </Link>
           </div>
         ) : (
@@ -102,7 +104,7 @@ export function PrescriptionVerificationPage() {
               <div>
                 <div className="flex items-center space-x-2">
                   <span className="text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-600 text-white">
-                    VERIFIED AUTHENTIC
+                    {t('verifiedAuthentic')}
                   </span>
                   <span className="text-xs font-mono font-bold text-slate-900">
                     {data.prescription_number}
@@ -187,10 +189,10 @@ export function PrescriptionVerificationPage() {
 
               <Link
                 to="/patient/dashboard"
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs flex items-center space-x-1.5 transition"
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center space-x-1.5 transition"
               >
                 <HeartPulse className="w-3.5 h-3.5" />
-                <span>Access Health Wallet</span>
+                <span>{t('accessWalletBtn')}</span>
               </Link>
             </div>
           </div>

@@ -118,6 +118,14 @@ export function LabReportAnalyzerPanel({
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const fileInputRef = useRef(null);
+  const onReportsUpdatedRef = useRef(onReportsUpdated);
+  onReportsUpdatedRef.current = onReportsUpdated;
+
+  useEffect(() => {
+    if (!guestMode && !loadingList && onReportsUpdatedRef.current) {
+      onReportsUpdatedRef.current(reports);
+    }
+  }, [reports, guestMode, loadingList]);
 
   useEffect(() => {
     if (appLang === 'hi' || appLang === 'mr' || appLang === 'en') {
@@ -140,7 +148,6 @@ export function LabReportAnalyzerPanel({
       const data = await getMyLabReports();
       const list = Array.isArray(data) ? data : [];
       setReports(list);
-      if (onReportsUpdated) onReportsUpdated(list);
       if (list.length > 0 && (preferNewest || !selectedReportId || !list.some((r) => r.id === selectedReportId))) {
         setSelectedReportId(list[0].id);
       }
@@ -189,11 +196,7 @@ export function LabReportAnalyzerPanel({
       }
 
       const created = await analyzeLabReport(fd);
-      setReports((prev) => {
-        const next = [created, ...prev.filter((r) => r.id !== created.id)];
-        if (onReportsUpdated) onReportsUpdated(next);
-        return next;
-      });
+      setReports((prev) => [created, ...prev.filter((r) => r.id !== created.id)]);
       setSelectedReportId(created.id);
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -233,7 +236,6 @@ export function LabReportAnalyzerPanel({
       await deleteLabReport(reportId);
       setReports((prev) => {
         const next = prev.filter((r) => r.id !== reportId);
-        if (onReportsUpdated) onReportsUpdated(next);
         if (selectedReportId === reportId) {
           setSelectedReportId(next[0]?.id || null);
         }
@@ -265,7 +267,7 @@ export function LabReportAnalyzerPanel({
   return (
     <div className="space-y-6">
       {/* Header + Upload & OCR Form */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-5">
+      <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-start space-x-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-600 to-cyan-700 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -298,7 +300,7 @@ export function LabReportAnalyzerPanel({
                 onClick={() => setSummaryLang(item.code)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
                   summaryLang === item.code
-                    ? 'bg-teal-600 text-white shadow-xs'
+                    ? 'bg-teal-600 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -320,7 +322,7 @@ export function LabReportAnalyzerPanel({
               type="button"
               disabled={submitting}
               onClick={() => handleSampleClick(preset)}
-              className="px-3 py-1.5 rounded-xl bg-white hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-xs font-bold text-teal-800 transition shadow-2xs disabled:opacity-50"
+              className="px-3 py-1.5 rounded-xl bg-white hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-xs font-bold text-teal-800 transition shadow-sm disabled:opacity-50"
             >
               {summaryLang === 'hi' ? preset.labelHi : summaryLang === 'mr' ? preset.labelMr : preset.labelEn}
             </button>
@@ -331,10 +333,11 @@ export function LabReportAnalyzerPanel({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-5 space-y-3">
             <div>
-              <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">
+              <label htmlFor="lab-report-title-input" className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">
                 {t('labReportTitleLabel')}
               </label>
               <input
+                id="lab-report-title-input"
                 type="text"
                 value={reportTitle}
                 onChange={(e) => setReportTitle(e.target.value)}
@@ -344,10 +347,10 @@ export function LabReportAnalyzerPanel({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">
+              <span className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">
                 {t('labUploadLabel')}
-              </label>
-              <label className="flex flex-col items-center justify-center border-2 border-dashed border-teal-300 hover:border-teal-500 bg-teal-50/40 hover:bg-teal-50/80 rounded-2xl p-5 cursor-pointer transition text-center">
+              </span>
+              <label htmlFor="lab-report-file-input" className="flex flex-col items-center justify-center border-2 border-dashed border-teal-300 hover:border-teal-500 bg-teal-50/40 hover:bg-teal-50/80 rounded-2xl p-5 cursor-pointer transition text-center">
                 <FileUp className="w-7 h-7 text-teal-600 mb-2" />
                 <span className="text-xs font-extrabold text-teal-900">
                   {selectedFile ? selectedFile.name : 'Click to select Photo / PDF / TXT report'}
@@ -356,6 +359,7 @@ export function LabReportAnalyzerPanel({
                   {t('labUploadHint')}
                 </span>
                 <input
+                  id="lab-report-file-input"
                   ref={fileInputRef}
                   type="file"
                   accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,image/*,application/pdf,text/plain"
@@ -393,10 +397,11 @@ export function LabReportAnalyzerPanel({
 
           <div className="lg:col-span-7 flex flex-col justify-between space-y-3">
             <div>
-              <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">
+              <label htmlFor="lab-report-text-input" className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">
                 {t('labOrPasteLabel')}
               </label>
               <textarea
+                id="lab-report-text-input"
                 rows={5}
                 value={reportText}
                 onChange={(e) => setReportText(e.target.value)}
@@ -552,7 +557,7 @@ export function LabReportAnalyzerPanel({
 
           {/* Right Panel: Selected Report Breakdown */}
           {activeReport && (
-            <div className="lg:col-span-8 bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-5">
+            <div className="lg:col-span-8 bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-sm space-y-5">
               {/* Top Meta & Review Status */}
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>

@@ -37,11 +37,15 @@ import {
   reassignDoctorQueue,
   flagEmergency,
   getBillingDeskSummary,
+  searchAppointments,
+  checkInAppointment,
   showToast
 } from '../api/client';
 import { usePolling } from '../hooks/usePolling';
+import { useAuth } from '../context/AuthContext';
 
 export function ReceptionDashboard() {
+  const { user } = useAuth();
   const [departments, setDepartments] = useState([]);
   const [selectedDeptId, setSelectedDeptId] = useState(null);
   const [queueData, setQueueData] = useState(null);
@@ -58,6 +62,12 @@ export function ReceptionDashboard() {
   const [deptDoctors, setDeptDoctors] = useState([]);
   const [sourceDocId, setSourceDocId] = useState('');
   const [targetDocId, setTargetDocId] = useState('');
+
+  // Pre-Booked Appointment Search & Check-In Desk state
+  const [apptQuery, setApptQuery] = useState('');
+  const [apptResults, setApptResults] = useState([]);
+  const [searchingAppt, setSearchingAppt] = useState(false);
+  const [checkingInApptId, setCheckingInApptId] = useState(null);
   const [reassignSubmitting, setReassignSubmitting] = useState(false);
 
   // Walk-in form state
@@ -79,6 +89,19 @@ export function ReceptionDashboard() {
   const [billingTargetToken, setBillingTargetToken] = useState(null);
   const [showBillingModal, setShowBillingModal] = useState(false);
   const [deskFinance, setDeskFinance] = useState(null);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowReassignModal(false);
+        setEmergencyToken(null);
+        setShowWalkinModal(false);
+        setShowMessageModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     getDepartments()
@@ -123,24 +146,30 @@ export function ReceptionDashboard() {
   }, [selectedDeptId]);
 
   const handlePriorityChange = async (tokenId, newPriority) => {
+    if (newPriority === 'emergency') {
+      const targetToken = (queueData?.waiting || []).find((tok) => tok.id === tokenId);
+      handleOpenEmergency(targetToken || { id: tokenId, token_number: `#${tokenId}` });
+      return;
+    }
     try {
       await updateTokenPriority(tokenId, newPriority);
       showToast(`Priority updated to ${newPriority}`, 'success');
       fetchQueue();
     } catch (err) {
       console.error(err);
-      showToast('Failed to update priority', 'error');
     }
   };
 
   const handleSkip = async (tokenId) => {
+    if (!window.confirm('Skip this patient token? You can still requeue them from the skipped list.')) {
+      return;
+    }
     try {
       await skipToken(tokenId);
       showToast('Patient token skipped', 'warning');
       fetchQueue();
     } catch (err) {
       console.error(err);
-      showToast('Failed to skip token', 'error');
     }
   };
 
@@ -151,7 +180,43 @@ export function ReceptionDashboard() {
       fetchQueue();
     } catch (err) {
       console.error(err);
-      showToast('Failed to requeue token', 'error');
+    }
+  };
+
+  const handleSearchAppointments = async (e) => {
+    e.preventDefault();
+    const trimmed = apptQuery.trim();
+    if (!trimmed) {
+      setApptResults([]);
+      return;
+    }
+    setSearchingAppt(true);
+    try {
+      const list = await searchAppointments(trimmed);
+      setApptResults(Array.isArray(list) ? list : []);
+    } catch (err) {
+      setApptResults([]);
+    } finally {
+      setSearchingAppt(false);
+    }
+  };
+
+  const handleDeskCheckIn = async (appt) => {
+    setCheckingInApptId(appt.id);
+    try {
+      const res = await checkInAppointment(appt.id);
+      showToast(
+        `Checked in ${appt.patient_name || appt.appointment_code}${res?.token_number ? ` → Token ${res.token_number}` : ''}`,
+        'success'
+      );
+      setApptResults((prev) =>
+        prev.map((a) => (a.id === appt.id ? { ...a, status: 'checked_in' } : a))
+      );
+      fetchQueue();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setCheckingInApptId(null);
     }
   };
 
@@ -271,7 +336,7 @@ export function ReceptionDashboard() {
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-6">
       {/* Top Header & Quick Action Buttons */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm">
         <div>
           <div className="flex items-center space-x-2">
             <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
@@ -322,7 +387,7 @@ export function ReceptionDashboard() {
               setBillingTargetToken(null);
               setShowBillingModal(true);
             }}
-            className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition"
+            className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition"
             title="Create patient bill or collect OPD fee"
           >
             <Receipt className="w-3.5 h-3.5" />
@@ -334,7 +399,7 @@ export function ReceptionDashboard() {
           <button
             type="button"
             onClick={() => setShowWalkinModal(true)}
-            className="inline-flex items-center space-x-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition"
+            className="inline-flex items-center space-x-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Walk-in Token</span>
@@ -370,7 +435,7 @@ export function ReceptionDashboard() {
 
       {/* KPI Stats Cards (Mobile 2x2, Desktop 4x1) */}
       {loading && !queueData && (
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 text-slate-600 text-xs sm:text-sm flex items-center gap-2.5 shadow-2xs">
+        <div className="p-5 rounded-2xl bg-white border border-slate-200 text-slate-600 text-xs sm:text-sm flex items-center gap-2.5 shadow-sm">
           <RefreshCw className="w-4 h-4 animate-spin text-blue-600 shrink-0" />
           <span>Connecting to Reception OPD Queue &amp; Billing Desk (waking server if idle)...</span>
         </div>
@@ -389,7 +454,7 @@ export function ReceptionDashboard() {
       )}
       {queueData && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-          <div className="p-3.5 sm:p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
+          <div className="p-3.5 sm:p-4 bg-white rounded-2xl border border-slate-200/80 shadow-sm">
             <span className="block text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
               Waiting in Queue
             </span>
@@ -398,7 +463,7 @@ export function ReceptionDashboard() {
             </span>
           </div>
 
-          <div className="p-3.5 sm:p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
+          <div className="p-3.5 sm:p-4 bg-white rounded-2xl border border-slate-200/80 shadow-sm">
             <span className="block text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
               In Consultation
             </span>
@@ -407,7 +472,7 @@ export function ReceptionDashboard() {
             </span>
           </div>
 
-          <div className="p-3.5 sm:p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
+          <div className="p-3.5 sm:p-4 bg-white rounded-2xl border border-slate-200/80 shadow-sm">
             <span className="block text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
               Completed Today
             </span>
@@ -416,7 +481,7 @@ export function ReceptionDashboard() {
             </span>
           </div>
 
-          <div className="p-3.5 sm:p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
+          <div className="p-3.5 sm:p-4 bg-white rounded-2xl border border-slate-200/80 shadow-sm">
             <span className="block text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
               Skipped / Missed
             </span>
@@ -427,8 +492,82 @@ export function ReceptionDashboard() {
         </div>
       )}
 
+      {/* Pre-Booked Appointment Check-In Desk */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+        <form onSubmit={handleSearchAppointments} className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              aria-label="Search booked appointments"
+              value={apptQuery}
+              onChange={(e) => setApptQuery(e.target.value)}
+              placeholder="Search pre-booked appointment (code, patient name, or mobile) to check in..."
+              className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              disabled={searchingAppt}
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition disabled:opacity-50 shrink-0"
+            >
+              {searchingAppt ? 'Searching...' : 'Find Appointment'}
+            </button>
+            {apptResults.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setApptQuery('');
+                  setApptResults([]);
+                }}
+                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold shrink-0"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </form>
+
+        {apptResults.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+            {apptResults.map((appt) => (
+              <div
+                key={appt.id}
+                className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono font-bold text-blue-700">{appt.appointment_code}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold uppercase">
+                      {appt.status}
+                    </span>
+                  </div>
+                  <p className="font-bold text-slate-900 truncate mt-0.5">
+                    {appt.patient_name || 'Patient'} • {appt.doctor_name}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {new Date(appt.slot_time).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                  </p>
+                </div>
+                {appt.status === 'booked' && (
+                  <button
+                    type="button"
+                    disabled={checkingInApptId === appt.id}
+                    onClick={() => handleDeskCheckIn(appt)}
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shrink-0 disabled:opacity-50"
+                  >
+                    {checkingInApptId === appt.id ? 'Checking...' : 'Check In'}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Main Queue Container */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-xs border border-slate-200/80 overflow-hidden">
+      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -481,7 +620,7 @@ export function ReceptionDashboard() {
               key={t.id}
               className={`p-3.5 rounded-2xl border space-y-2.5 transition ${
                 t.priority === 'emergency'
-                  ? 'bg-rose-50/80 border-rose-300 shadow-xs'
+                  ? 'bg-rose-50/80 border-rose-300 shadow-sm'
                   : t.priority === 'senior'
                   ? 'bg-amber-50/60 border-amber-200'
                   : 'bg-slate-50/60 border-slate-200'
@@ -559,6 +698,17 @@ export function ReceptionDashboard() {
                     className="p-1.5 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition"
                   >
                     <MessageSquare className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Collect OPD / Lab Fee"
+                    onClick={() => {
+                      setBillingTargetToken(t);
+                      setShowBillingModal(true);
+                    }}
+                    className="px-2 py-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition"
+                  >
+                    ₹ Bill
                   </button>
                   <button
                     type="button"
@@ -789,7 +939,7 @@ export function ReceptionDashboard() {
 
       {/* DOCTOR REASSIGNMENT MODAL */}
       {showReassignModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div role="dialog" aria-modal="true" aria-label="Doctor Queue Reassignment" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
           <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-4 animate-scale-up max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center space-x-2">
@@ -873,7 +1023,7 @@ export function ReceptionDashboard() {
                 <button
                   type="submit"
                   disabled={reassignSubmitting}
-                  className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-xs disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-sm disabled:opacity-50"
                 >
                   {reassignSubmitting ? 'Transferring...' : 'Confirm Transfer'}
                 </button>
@@ -885,7 +1035,7 @@ export function ReceptionDashboard() {
 
       {/* EMERGENCY ESCALATION MODAL */}
       {emergencyToken && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div role="dialog" aria-modal="true" aria-label="Escalate Emergency Priority" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
           <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl border border-rose-300 p-5 sm:p-6 space-y-4 animate-scale-up">
             <div className="flex items-center space-x-2 text-rose-600">
               <ShieldAlert className="w-6 h-6 animate-pulse" />
@@ -923,7 +1073,7 @@ export function ReceptionDashboard() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition shadow-xs"
+                  className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition shadow-sm"
                 >
                   Escalate Turn
                 </button>
@@ -935,7 +1085,7 @@ export function ReceptionDashboard() {
 
       {/* WALK-IN REGISTRATION MODAL */}
       {showWalkinModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div role="dialog" aria-modal="true" aria-label="Walk-in Patient Token Registration" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
           <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-4 animate-scale-up max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <h3 className="text-base font-extrabold text-slate-900">
@@ -1019,7 +1169,7 @@ export function ReceptionDashboard() {
                 >
                   <option value="normal">Normal</option>
                   <option value="senior">Senior (60+)</option>
-                  <option value="emergency">Emergency</option>
+                  {user?.role !== 'receptionist' && <option value="emergency">Emergency</option>}
                 </select>
               </div>
 
@@ -1044,7 +1194,7 @@ export function ReceptionDashboard() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-xs"
+                  className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-sm"
                 >
                   Create Walk-in
                 </button>
@@ -1056,7 +1206,7 @@ export function ReceptionDashboard() {
 
       {/* SEND MESSAGE TO PATIENT MODAL */}
       {showMessageModal && activeTokenForMsg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div role="dialog" aria-modal="true" aria-label="Send SMS to Patient" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
           <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-4 animate-scale-up">
             <h3 className="text-sm font-extrabold text-slate-900">
               Send SMS to Token {activeTokenForMsg.token_number}
@@ -1083,7 +1233,7 @@ export function ReceptionDashboard() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-xs"
+                  className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-sm"
                 >
                   Send to Patient
                 </button>

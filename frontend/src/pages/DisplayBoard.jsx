@@ -37,6 +37,7 @@ export function DisplayBoard() {
   const isSpeakingRef = useRef(false);
   const activeUtteranceRef = useRef(null);
   const speechTimeoutRef = useRef(null);
+  const pendingTimersRef = useRef(new Set());
 
   // Check speech synthesis availability on mount
   useEffect(() => {
@@ -57,10 +58,15 @@ export function DisplayBoard() {
     return () => {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
+        if (window.speechSynthesis.onvoiceschanged === loadVoices) {
+          window.speechSynthesis.onvoiceschanged = null;
+        }
       }
       if (speechTimeoutRef.current) {
         clearTimeout(speechTimeoutRef.current);
       }
+      pendingTimersRef.current.forEach((tid) => clearTimeout(tid));
+      pendingTimersRef.current.clear();
     };
   }, []);
 
@@ -194,12 +200,18 @@ export function DisplayBoard() {
         }
         activeUtteranceRef.current = null;
         isSpeakingRef.current = false;
-        setTimeout(() => setActiveAnnouncement(null), 1500);
+        const clearAnnounceTimer = setTimeout(() => {
+          pendingTimersRef.current.delete(clearAnnounceTimer);
+          setActiveAnnouncement(null);
+        }, 1500);
+        pendingTimersRef.current.add(clearAnnounceTimer);
 
         // Pause 600ms between sequential token announcements
-        setTimeout(() => {
+        const nextQueueTimer = setTimeout(() => {
+          pendingTimersRef.current.delete(nextQueueTimer);
           processQueue();
         }, 600);
+        pendingTimersRef.current.add(nextQueueTimer);
       };
 
       utterance.onend = finishSpeech;
@@ -367,7 +379,7 @@ export function DisplayBoard() {
               onClick={() => setLang('en')}
               className={`px-2.5 py-1 rounded-xl text-xs font-bold transition ${
                 lang === 'en'
-                  ? 'bg-[#007C9E] text-white shadow-xs'
+                  ? 'bg-[#007C9E] text-white shadow-sm'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -378,7 +390,7 @@ export function DisplayBoard() {
               onClick={() => setLang('hi')}
               className={`px-2.5 py-1 rounded-xl text-xs font-bold transition ${
                 lang === 'hi'
-                  ? 'bg-[#007C9E] text-white shadow-xs'
+                  ? 'bg-[#007C9E] text-white shadow-sm'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -389,7 +401,7 @@ export function DisplayBoard() {
               onClick={() => setLang('mr')}
               className={`px-2.5 py-1 rounded-xl text-xs font-bold transition ${
                 lang === 'mr'
-                  ? 'bg-[#007C9E] text-white shadow-xs'
+                  ? 'bg-[#007C9E] text-white shadow-sm'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -536,7 +548,7 @@ export function DisplayBoard() {
                   dept.next_up.map((tokNum, i) => (
                     <span
                       key={i}
-                      className={`px-3 py-1.5 rounded-xl font-mono text-sm sm:text-base font-bold shadow-xs ${
+                      className={`px-3 py-1.5 rounded-xl font-mono text-sm sm:text-base font-bold shadow-sm ${
                         i === 0
                           ? 'bg-[#FDB931]/20 border border-[#FDB931]/50 text-[#FDB931]'
                           : 'bg-[#002633] text-slate-100 border border-[#005A75]/60'

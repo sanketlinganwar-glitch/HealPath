@@ -19,7 +19,7 @@ import {
   Sparkles,
   Info
 } from 'lucide-react';
-import { getToken, rescheduleToken, getTokenMessages, submitFeedback, getQueuePrediction, showToast } from '../api/client';
+import { getToken, rescheduleToken, getTokenMessages, submitFeedback, getQueuePrediction, showToast, getStoredTokenCapability, saveTokenCapability } from '../api/client';
 import { usePolling } from '../hooks/usePolling';
 import { useLanguage } from '../context/LanguageContext';
 import { ChatWidget } from '../components/ChatWidget';
@@ -28,6 +28,23 @@ import { buildAppHashUrl } from '../utils/assets';
 
 export function PatientTrackPage() {
   const { id } = useParams();
+  const [authError, setAuthError] = useState(false);
+
+  const resolveCapability = (overrideHash = null) => {
+    if (overrideHash) {
+      saveTokenCapability(id, overrideHash);
+      return overrideHash;
+    }
+    const hash = window.location.hash || '';
+    const qIdx = hash.indexOf('?');
+    const qs = qIdx !== -1 ? hash.slice(qIdx) : window.location.search;
+    const urlCap = new URLSearchParams(qs).get('secure') || new URLSearchParams(qs).get('secure_hash');
+    if (urlCap) {
+      saveTokenCapability(id, urlCap);
+      return urlCap;
+    }
+    return getStoredTokenCapability(id);
+  };
   const [tokenData, setTokenData] = useState(null);
   const [predictionData, setPredictionData] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -45,15 +62,17 @@ export function PatientTrackPage() {
     if (!tokenData) return;
     setSubmittingFeedback(true);
     try {
+      const cap = resolveCapability(tokenData?.secure_hash);
       await submitFeedback({
         token_id: tokenData.id,
         rating: feedbackRating,
-        comments: feedbackComment.trim() || undefined
+        comments: feedbackComment.trim() || undefined,
+        ...(cap ? { secure_hash: cap } : {})
       });
       setFeedbackSubmitted(true);
       showToast('Thank you! Your feedback has been recorded.', 'success');
     } catch (err) {
-      showToast(err.response?.data?.detail || err.message || 'Failed to submit feedback', 'error');
+      console.error(err);
     } finally {
       setSubmittingFeedback(false);
     }
@@ -61,33 +80,45 @@ export function PatientTrackPage() {
 
   const fetchTokenData = async () => {
     if (!id) return;
+    const cap = resolveCapability();
+    const hasJwt = Boolean(localStorage.getItem('healpath_token'));
     try {
-      const data = await getToken(id);
+      const data = await getToken(id, cap, {
+        skipAuthRedirect: !hasJwt,
+        skipToast: !hasJwt,
+      });
+      const resolvedCap = resolveCapability(data.secure_hash || cap);
+      setAuthError(false);
       setTokenData(data);
       try {
-        const pred = await getQueuePrediction(data.id, null, data.secure_hash);
+        const pred = await getQueuePrediction(data.id, null, resolvedCap);
         setPredictionData(pred);
       } catch (pErr) {
         // Fallback to data fields if standalone endpoint fails
       }
-      const msgs = await getTokenMessages(id, data.secure_hash || null).catch(() => []);
+      const msgs = await getTokenMessages(id, resolvedCap || null).catch(() => []);
       setMessages(msgs);
     } catch (err) {
+      const st = err.response?.status;
+      if (st === 401 || st === 403 || st === 404) {
+        if (st === 401 || st === 403) setAuthError(true);
+      }
       console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  // Live polling every 5s
-  usePolling(fetchTokenData, 5000);
+  const isTerminalState = tokenData?.status === 'completed' || tokenData?.status === 'skipped';
+  // Live polling every 5s while queue turn is active
+  usePolling(fetchTokenData, 5000, !isTerminalState && !authError);
 
   const handleReschedule = async (delayMin) => {
     setRescheduling(true);
     try {
       const updated = await rescheduleToken(id, delayMin);
       setTokenData((prev) => ({ ...prev, ...updated }));
-      const msgs = await getTokenMessages(id, updated?.secure_hash || tokenData?.secure_hash || null).catch(() => []);
+      const msgs = await getTokenMessages(id, resolveCapability(updated?.secure_hash || null)).catch(() => []);
       setMessages(msgs);
       showToast(`Token rescheduled by ${delayMin} minutes.`, 'success');
     } catch (err) {
@@ -102,6 +133,8 @@ export function PatientTrackPage() {
 
   const getWhatsAppShareUrl = () => {
     if (!tokenData) return '';
+    // Never transmit private ?secure= tracking capability secrets inside WhatsApp chat links
+    const safeTrackUrl = buildAppHashUrl(`/patient/lookup`);
     const shareText = encodeURIComponent(
       `🏥 *HealPath Hospital Token Update*\n` +
       `Token: *${tokenData.token_number}*\n` +
@@ -109,7 +142,7 @@ export function PatientTrackPage() {
       `Status: ${tokenData.status.toUpperCase()}\n` +
       `Position in Queue: ${tokenData.position || 'N/A'}\n` +
       `Estimated Wait: ${tokenData.est_wait_min || 0} minutes\n` +
-      `Track Live: ${window.location.href}`
+      `Check Status: ${safeTrackUrl}`
     );
     return `https://wa.me/?text=${shareText}`;
   };
@@ -125,13 +158,32 @@ export function PatientTrackPage() {
 
   if (!tokenData) {
     return (
-      <div className="max-w-md mx-auto my-12 p-8 text-center bg-white rounded-3xl shadow-sm border border-slate-200">
-        <AlertTriangle className="w-12 h-12 text-rose-500 mx-auto mb-3" />
-        <h3 className="text-lg font-bold text-slate-900 mb-1">Token Not Found</h3>
-        <p className="text-xs text-slate-500 mb-4">The requested token could not be located in our system.</p>
-        <Link to="/patient" className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold inline-block">
-          Register New Token
-        </Link>
+      <div className="max-w-md mx-auto my-12 p-8 text-center bg-white rounded-3xl shadow-sm border border-slate-200 space-y-3">
+        <AlertTriangle className="w-12 h-12 text-rose-500 mx-auto mb-2" />
+        <h3 className="text-lg font-bold text-slate-900">
+          {authError ? 'Pass Verification Required' : 'Token Not Found'}
+        </h3>
+        <p className="text-xs text-slate-500 leading-relaxed">
+          {authError
+            ? 'For patient privacy, full token updates require your QR tracking link or Patient Health Wallet OTP sign-in.'
+            : 'The requested token could not be located in our system.'}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+          {authError ? (
+            <>
+              <Link to="/login?tab=patient" className="px-4 py-2 bg-teal-600 text-white rounded-xl text-xs font-bold inline-block">
+                Sign In via OTP
+              </Link>
+              <Link to="/patient/lookup" className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold inline-block">
+                Quick Status Lookup
+              </Link>
+            </>
+          ) : (
+            <Link to="/patient" className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold inline-block">
+              Register New Token
+            </Link>
+          )}
+        </div>
       </div>
     );
   }
@@ -146,9 +198,11 @@ export function PatientTrackPage() {
       {/* Real-time sync badge */}
       <div className="flex items-center justify-between text-xs text-slate-500 px-1">
         <div className="flex items-center space-x-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="font-semibold text-slate-700">Live Queue Sync Active</span>
-          <span className="text-slate-400">• Updated every 5s</span>
+          <span className={`w-2 h-2 rounded-full ${isCompleted || isSkipped ? 'bg-slate-400' : 'bg-emerald-500 animate-pulse'}`} />
+          <span className="font-semibold text-slate-700">
+            {isCompleted || isSkipped ? 'Consultation Concluded' : 'Live Queue Sync Active'}
+          </span>
+          {!(isCompleted || isSkipped) && <span className="text-slate-400">• Updated every 5s</span>}
         </div>
         <div className="text-[11px] text-slate-400">
           Token ID: #{tokenData.id}
@@ -202,7 +256,7 @@ export function PatientTrackPage() {
 
           {/* Status Badge */}
           <div className="flex items-center space-x-2">
-            <span className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider shadow-xs ${
+            <span className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider shadow-sm ${
               isInProgress
                 ? 'bg-emerald-400 text-emerald-950 animate-pulse'
                 : isCompleted
@@ -234,7 +288,7 @@ export function PatientTrackPage() {
 
         {/* Live Metrics Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-6 border-t border-white/10 text-center">
-          <div className="p-3 bg-white/5 rounded-2xl backdrop-blur-xs">
+          <div className="p-3 bg-white/5 rounded-2xl backdrop-blur-sm">
             <span className="block text-[11px] text-blue-200 uppercase tracking-wider mb-1 font-semibold">
               Queue Position
             </span>
@@ -243,7 +297,7 @@ export function PatientTrackPage() {
             </span>
           </div>
 
-          <div className="p-3 bg-white/5 rounded-2xl backdrop-blur-xs">
+          <div className="p-3 bg-white/5 rounded-2xl backdrop-blur-sm">
             <span className="block text-[11px] text-blue-200 uppercase tracking-wider mb-1 font-semibold">
               {t('peopleAhead')}
             </span>
@@ -252,7 +306,7 @@ export function PatientTrackPage() {
             </span>
           </div>
 
-          <div className="p-3 bg-white/5 rounded-2xl backdrop-blur-xs">
+          <div className="p-3 bg-white/5 rounded-2xl backdrop-blur-sm">
             <span className="block text-[11px] text-blue-200 uppercase tracking-wider mb-1 font-semibold">
               {t('estWait')}
             </span>
@@ -261,7 +315,7 @@ export function PatientTrackPage() {
             </span>
           </div>
 
-          <div className="p-3 bg-white/5 rounded-2xl backdrop-blur-xs">
+          <div className="p-3 bg-white/5 rounded-2xl backdrop-blur-sm">
             <span className="block text-[11px] text-blue-200 uppercase tracking-wider mb-1 font-semibold">
               Now Serving
             </span>
@@ -355,7 +409,7 @@ export function PatientTrackPage() {
       {/* Action Controls: WhatsApp & Reschedule */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* WhatsApp Share Card */}
-        <div className="p-5 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div className="p-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div className="space-y-0.5">
             <h4 className="text-sm font-bold text-slate-900 flex items-center space-x-1.5">
               <Phone className="w-4 h-4 text-emerald-600" />
@@ -369,7 +423,7 @@ export function PatientTrackPage() {
             href={getWhatsAppShareUrl()}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center space-x-1.5 transition"
+            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm flex items-center space-x-1.5 transition"
           >
             <Share2 className="w-4 h-4" />
             <span>Share</span>
@@ -377,7 +431,7 @@ export function PatientTrackPage() {
         </div>
 
         {/* Reschedule Turn Card (Waiting tokens only) */}
-        <div className="p-5 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+        <div className="p-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
           <div className="mb-2">
             <h4 className="text-sm font-bold text-slate-900 flex items-center space-x-1.5">
               <CalendarClock className="w-4 h-4 text-blue-600" />
@@ -423,7 +477,7 @@ export function PatientTrackPage() {
       </div>
 
       {/* QR Code Pass & Tracking Token Card */}
-      <div className="bg-white rounded-3xl p-6 shadow-xs border border-slate-200/80">
+      <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2.5">
             <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
@@ -494,12 +548,12 @@ export function PatientTrackPage() {
                       key={star}
                       type="button"
                       onClick={() => setFeedbackRating(star)}
-                      className="p-1.5 focus:outline-hidden transition hover:scale-110"
+                      className="p-1.5 focus:outline-none transition hover:scale-110"
                     >
                       <Star
                         className={`w-7 h-7 ${
                           star <= feedbackRating
-                            ? 'text-amber-400 fill-amber-400 drop-shadow-xs'
+                            ? 'text-amber-400 fill-amber-400 drop-shadow-sm'
                             : 'text-slate-300'
                         }`}
                       />
@@ -520,7 +574,7 @@ export function PatientTrackPage() {
                   value={feedbackComment}
                   onChange={(e) => setFeedbackComment(e.target.value)}
                   placeholder="Doctor attentiveness, staff behavior, cleanliness, or queue speed..."
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-teal-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-teal-200 focus:ring-2 focus:ring-teal-500 focus:outline-none"
                 />
               </div>
 
@@ -537,7 +591,7 @@ export function PatientTrackPage() {
       )}
 
       {/* Messages Section (System and Staff updates) */}
-      <div className="bg-white rounded-3xl p-6 shadow-xs border border-slate-200/80 space-y-4">
+      <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
             <MessageCircle className="w-4 h-4 text-blue-600" />
@@ -584,7 +638,7 @@ export function PatientTrackPage() {
       </div>
 
       {/* Embedded Chat Widget for instant AI query */}
-      <ChatWidget tokenId={tokenData.id} />
+      <ChatWidget tokenId={tokenData.id} secureHash={resolveCapability(tokenData.secure_hash)} />
     </div>
   );
 }

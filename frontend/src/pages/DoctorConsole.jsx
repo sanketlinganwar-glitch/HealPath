@@ -33,15 +33,29 @@ import {
   createPrescription,
   getPrescriptionForToken,
   getPrescriptionByToken,
+  downloadPrescriptionPdf,
+  getDoctors,
   showToast
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { usePolling } from '../hooks/usePolling';
 import { resolveAssetUrl } from '../utils/assets';
 
+const createBlankRxForm = () => ({
+  diagnosis: '',
+  clinical_notes: '',
+  tests_recommended: '',
+  follow_up_date: '',
+  medicines: [
+    { name: '', dosage: '', frequency: '1-0-1', duration: '5 days', instructions: 'After food' }
+  ]
+});
+
 export function DoctorConsole() {
   const { user } = useAuth();
-  const doctorId = user?.doctor_id || 1; // Default to Dr. Rajesh Sharma if admin viewing
+  const [selectedDoctorId, setSelectedDoctorId] = useState(user?.doctor_id || 1);
+  const [allDoctors, setAllDoctors] = useState([]);
+  const doctorId = user?.doctor_id || selectedDoctorId || 1;
   const [consoleData, setConsoleData] = useState(null);
   const [calling, setCalling] = useState(false);
   const [completing, setCompleting] = useState(false);
@@ -50,29 +64,48 @@ export function DoctorConsole() {
   // Digital Prescription state
   const [showPrescriptionModal, setShowPrescriptionModal] = useState(false);
   const [existingPrescription, setExistingPrescription] = useState(null);
-  const [prescriptionForm, setPrescriptionForm] = useState({
-    diagnosis: '',
-    clinical_notes: '',
-    follow_up_date: '',
-    medicines: [
-      { name: 'Paracetamol 650mg', dosage: '1 tab', frequency: '1-0-1', duration: '3 days', instructions: 'After food' }
-    ]
-  });
+  const [prescriptionForm, setPrescriptionForm] = useState(createBlankRxForm);
 
-  // Emergency clinical verification modal
+  // Emergency clinical verification modal & flagged lab modal
   const [verifyTokenModal, setVerifyTokenModal] = useState(null);
   const [clinicalNotes, setClinicalNotes] = useState('');
+  const [selectedLabPatient, setSelectedLabPatient] = useState(null);
+  const [consoleError, setConsoleError] = useState('');
+
+  useEffect(() => {
+    if (user?.role === 'admin') {
+      getDoctors().then((docs) => setAllDoctors(docs || [])).catch(() => {});
+    }
+  }, [user?.role]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowPrescriptionModal(false);
+        setVerifyTokenModal(null);
+        setSelectedLabPatient(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const fetchConsole = async () => {
     try {
       const data = await getDoctorCurrent(doctorId);
       setConsoleData(data);
+      setConsoleError('');
     } catch (err) {
       console.error(err);
+      setConsoleError(err.response?.data?.detail || 'Unable to sync live doctor queue.');
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchConsole();
+  }, [doctorId]);
 
   // Poll every 5s
   usePolling(fetchConsole, 5000);
@@ -87,16 +120,23 @@ export function DoctorConsole() {
             setPrescriptionForm({
               diagnosis: p.diagnosis || '',
               clinical_notes: p.clinical_notes || '',
+              tests_recommended: p.tests_recommended || '',
               follow_up_date: p.follow_up_date ? p.follow_up_date.split('T')[0] : '',
               medicines: Array.isArray(p.medicines) && p.medicines.length > 0 ? p.medicines : [
                 { name: '', dosage: '', frequency: '1-0-1', duration: '5 days', instructions: 'After meals' }
               ]
             });
+          } else {
+            setPrescriptionForm(createBlankRxForm());
           }
         })
-        .catch(() => setExistingPrescription(null));
+        .catch(() => {
+          setExistingPrescription(null);
+          setPrescriptionForm(createBlankRxForm());
+        });
     } else {
       setExistingPrescription(null);
+      setPrescriptionForm(createBlankRxForm());
     }
   }, [consoleData?.current?.id]);
 
@@ -109,7 +149,7 @@ export function DoctorConsole() {
       showToast(`Duty roster updated to: ${newStatus.toUpperCase()}`, 'success');
       fetchConsole();
     } catch (err) {
-      showToast(err.message || 'Failed to update roster', 'error');
+      // Global axios interceptor handles API error toast
     }
   };
 
@@ -125,7 +165,7 @@ export function DoctorConsole() {
       setClinicalNotes('');
       fetchConsole();
     } catch (err) {
-      showToast(err.message || 'Verification failed', 'error');
+      // Global axios interceptor handles API error toast
     }
   };
 
@@ -186,6 +226,7 @@ export function DoctorConsole() {
         doctor_id: resolvedDoctorId,
         diagnosis: prescriptionForm.diagnosis.trim(),
         clinical_notes: prescriptionForm.clinical_notes.trim() || undefined,
+        tests_recommended: prescriptionForm.tests_recommended.trim() || undefined,
         follow_up_date: prescriptionForm.follow_up_date || undefined,
         medicines: validMeds
       };
@@ -195,7 +236,7 @@ export function DoctorConsole() {
       showToast('Digital prescription saved and signed!', 'success');
       setShowPrescriptionModal(false);
     } catch (err) {
-      showToast(err.response?.data?.detail || err.message || 'Failed to save prescription', 'error');
+      console.error(err);
     }
   };
 
@@ -212,9 +253,11 @@ export function DoctorConsole() {
   };
 
   const handleComplete = async (tokenId) => {
+    if (!window.confirm('Mark this consultation as completed?')) return;
     setCompleting(true);
     try {
       await completeToken(tokenId);
+      showToast('Consultation marked completed.', 'success');
       fetchConsole();
     } catch (err) {
       console.error(err);
@@ -239,10 +282,22 @@ export function DoctorConsole() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {consoleError && (
+        <div role="alert" className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs font-semibold">
+          <span>{consoleError}</span>
+          <button
+            type="button"
+            onClick={fetchConsole}
+            className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0 transition"
+          >
+            Retry
+          </button>
+        </div>
+      )}
       {/* Doctor Profile & Duty Roster Banner */}
       <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center space-x-4">
-          <div className="w-16 h-18 sm:w-18 sm:h-20 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 overflow-hidden shrink-0">
+          <div className="w-16 h-[72px] sm:w-[72px] sm:h-20 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 overflow-hidden shrink-0">
             {doctor?.image_url ? (
               <img
                 src={resolveAssetUrl(doctor.image_url)}
@@ -279,6 +334,22 @@ export function DoctorConsole() {
             <p className="text-xs text-blue-200 mt-0.5">
               {doctor?.qualification ? `${doctor.qualification} • ` : ''}{doctor?.specialization} • {doctor?.department_name} (Room: {doctor?.room})
             </p>
+            {user?.role === 'admin' && allDoctors.length > 0 && (
+              <div className="mt-2">
+                <select
+                  aria-label="Inspect clinician console"
+                  value={doctorId}
+                  onChange={(e) => setSelectedDoctorId(Number(e.target.value))}
+                  className="px-2.5 py-1 rounded-lg bg-white/15 border border-white/25 text-white text-xs font-bold outline-none cursor-pointer"
+                >
+                  {allDoctors.map((d) => (
+                    <option key={d.id} value={d.id} className="text-slate-900">
+                      Switch View: {d.name} ({d.department_name || d.specialization})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </div>
 
@@ -290,7 +361,7 @@ export function DoctorConsole() {
               onClick={() => handleStatusChange('available')}
               className={`px-3 py-1.5 rounded-xl transition ${
                 doctor?.duty_status === 'available' || doctor?.status === 'available'
-                  ? 'bg-emerald-500 text-white shadow-xs font-black'
+                  ? 'bg-emerald-500 text-white shadow-sm font-black'
                   : 'text-blue-100 hover:text-white'
               }`}
             >
@@ -301,7 +372,7 @@ export function DoctorConsole() {
               onClick={() => handleStatusChange('busy')}
               className={`px-3 py-1.5 rounded-xl transition ${
                 doctor?.duty_status === 'busy' || doctor?.status === 'busy'
-                  ? 'bg-amber-500 text-white shadow-xs font-black'
+                  ? 'bg-amber-500 text-white shadow-sm font-black'
                   : 'text-blue-100 hover:text-white'
               }`}
             >
@@ -312,7 +383,7 @@ export function DoctorConsole() {
               onClick={() => handleStatusChange('on_break')}
               className={`px-3 py-1.5 rounded-xl transition flex items-center space-x-1 ${
                 doctor?.duty_status === 'on_break'
-                  ? 'bg-purple-600 text-white shadow-xs font-black'
+                  ? 'bg-purple-600 text-white shadow-sm font-black'
                   : 'text-blue-100 hover:text-white'
               }`}
             >
@@ -324,7 +395,7 @@ export function DoctorConsole() {
               onClick={() => handleStatusChange('off_duty')}
               className={`px-3 py-1.5 rounded-xl transition ${
                 doctor?.duty_status === 'off_duty'
-                  ? 'bg-slate-600 text-white shadow-xs font-black'
+                  ? 'bg-slate-600 text-white shadow-sm font-black'
                   : 'text-blue-100 hover:text-white'
               }`}
             >
@@ -332,7 +403,7 @@ export function DoctorConsole() {
             </button>
           </div>
 
-          <div className="px-4 py-2 bg-white/10 rounded-2xl backdrop-blur-xs text-center min-w-[90px]">
+          <div className="px-4 py-2 bg-white/10 rounded-2xl backdrop-blur-sm text-center min-w-[90px]">
             <span className="text-[10px] text-blue-200 block uppercase font-bold tracking-wider">Queue</span>
             <span className="text-xl font-black text-cyan-300">{waitingCount} waiting</span>
           </div>
@@ -340,7 +411,7 @@ export function DoctorConsole() {
           <button
             type="button"
             onClick={openChangePasswordModal}
-            className="inline-flex items-center space-x-1.5 px-3.5 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl font-bold text-xs backdrop-blur-xs transition cursor-pointer"
+            className="inline-flex items-center space-x-1.5 px-3.5 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl font-bold text-xs backdrop-blur-sm transition cursor-pointer"
             title="Change account password"
           >
             <KeyRound className="w-4 h-4 text-cyan-300" />
@@ -438,7 +509,7 @@ export function DoctorConsole() {
                 <button
                   type="button"
                   onClick={() => setShowPrescriptionModal(true)}
-                  className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-xs flex items-center justify-center space-x-1.5 transition"
+                  className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-sm flex items-center justify-center space-x-1.5 transition"
                 >
                   <FileText className="w-4 h-4" />
                   <span>{existingPrescription ? 'View / Edit Rx' : '+ Write Prescription'}</span>
@@ -458,7 +529,7 @@ export function DoctorConsole() {
             </div>
           ) : (
             /* No Active Consultation: Call Next Patient Card */
-            <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200/80 shadow-xs text-center space-y-6">
+            <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200/80 shadow-sm text-center space-y-6">
               <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto">
                 <Users className="w-8 h-8" />
               </div>
@@ -486,7 +557,7 @@ export function DoctorConsole() {
 
         {/* Right Column: Next Up Queue Preview + Flagged Lab Alerts (1 col) */}
         <div className="space-y-6">
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
               <Clock className="w-4 h-4 text-blue-600" />
@@ -538,7 +609,7 @@ export function DoctorConsole() {
                     <button
                       type="button"
                       onClick={() => setVerifyTokenModal(token)}
-                      className="w-full mt-1 py-1.5 px-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] rounded-lg shadow-xs flex items-center justify-center space-x-1 transition"
+                      className="w-full mt-1 py-1.5 px-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] rounded-lg shadow-sm flex items-center justify-center space-x-1 transition"
                     >
                       <ShieldAlert className="w-3.5 h-3.5" />
                       <span>Verify Emergency Priority</span>
@@ -550,13 +621,45 @@ export function DoctorConsole() {
           )}
         </div>
 
-        <FlaggedLabAlertsSidebar />
+        <FlaggedLabAlertsSidebar
+          onSelectPatient={(rep) =>
+            setSelectedLabPatient({
+              id: rep.patient_id,
+              name: rep.patient_name || `Patient #${rep.patient_id}`,
+            })
+          }
+        />
         </div>
       </div>
 
+      {/* Flagged Patient Lab Review Modal (opened from sidebar) */}
+      {selectedLabPatient && (
+        <div role="dialog" aria-modal="true" aria-label="Patient Lab Reports Review" className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-50 rounded-3xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
+                Lab Reports Review — {selectedLabPatient.name}
+              </h3>
+              <button
+                type="button"
+                aria-label="Close lab review dialog"
+                onClick={() => setSelectedLabPatient(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-200/70 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <DoctorLabReportsReview
+              patientId={selectedLabPatient.id}
+              patientName={selectedLabPatient.name}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Emergency Clinical Verification Modal */}
       {verifyTokenModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-label="Clinical Emergency Triage" className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2 text-rose-600">
@@ -584,7 +687,7 @@ export function DoctorConsole() {
                 value={clinicalNotes}
                 onChange={(e) => setClinicalNotes(e.target.value)}
                 placeholder="Observed vitals, acute distress, immediate intervention rationale..."
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-500 focus:outline-hidden"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-500 focus:outline-none"
               />
             </div>
 
@@ -610,7 +713,7 @@ export function DoctorConsole() {
 
       {/* Digital Prescription Modal */}
       {showPrescriptionModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div role="dialog" aria-modal="true" aria-label="Digital Prescription Pad" className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6 my-8">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div>
@@ -660,7 +763,7 @@ export function DoctorConsole() {
                   value={prescriptionForm.diagnosis}
                   onChange={(e) => setPrescriptionForm({ ...prescriptionForm, diagnosis: e.target.value })}
                   placeholder="e.g. Acute Viral Bronchitis, Mild Hypertension"
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-none"
                 />
               </div>
 
@@ -742,7 +845,20 @@ export function DoctorConsole() {
                 </div>
               </div>
 
-              {/* Clinical Advice & Follow-up */}
+              {/* Clinical Advice, Recommended Tests & Follow-up */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Recommended Lab Tests / Investigations
+                </label>
+                <input
+                  type="text"
+                  value={prescriptionForm.tests_recommended}
+                  onChange={(e) => setPrescriptionForm({ ...prescriptionForm, tests_recommended: e.target.value })}
+                  placeholder="e.g. CBC, HbA1c, Chest X-Ray PA View"
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                />
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -753,7 +869,7 @@ export function DoctorConsole() {
                     value={prescriptionForm.clinical_notes}
                     onChange={(e) => setPrescriptionForm({ ...prescriptionForm, clinical_notes: e.target.value })}
                     placeholder="Adequate hydration, avoid cold drinks, steam inhalation..."
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -764,7 +880,7 @@ export function DoctorConsole() {
                     type="date"
                     value={prescriptionForm.follow_up_date}
                     onChange={(e) => setPrescriptionForm({ ...prescriptionForm, follow_up_date: e.target.value })}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:outline-none"
                   />
                 </div>
               </div>
@@ -772,11 +888,17 @@ export function DoctorConsole() {
               <div className="flex items-center justify-between pt-4 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => {
+                    if (existingPrescription?.id) {
+                      downloadPrescriptionPdf(existingPrescription.id, existingPrescription.prescription_number);
+                    } else {
+                      showToast('Save & sign the prescription first to download the official PDF.', 'warning');
+                    }
+                  }}
                   className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl flex items-center space-x-1.5 transition"
                 >
                   <Printer className="w-4 h-4" />
-                  <span>Print Rx</span>
+                  <span>{existingPrescription?.id ? 'Download PDF Rx' : 'Save First for PDF'}</span>
                 </button>
                 <div className="flex items-center space-x-2">
                   <button

@@ -26,6 +26,9 @@ export function DemoControlsPage() {
   }
 
   const handleReset = async () => {
+    if (!window.confirm('Reset the live demo database and restore baseline sample tokens, appointments, and clinicians?')) {
+      return;
+    }
     setResetting(true);
     try {
       const res = await demoReset();
@@ -33,7 +36,6 @@ export function DemoControlsPage() {
       showToast('Database reset and re-seeded successfully!', 'success');
     } catch (err) {
       console.error(err);
-      showToast('Reset failed.', 'error');
     } finally {
       setResetting(false);
     }
@@ -47,7 +49,6 @@ export function DemoControlsPage() {
       showToast(`Added ${res.added} random waiting patients!`, 'success');
     } catch (err) {
       console.error(err);
-      showToast('Simulation failed.', 'error');
     } finally {
       setSimulating(false);
     }
@@ -79,7 +80,7 @@ export function DemoControlsPage() {
       {/* Control Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         {/* Card 1: Reset */}
-        <div className="p-6 bg-white rounded-3xl border border-slate-200/80 shadow-xs space-y-4 flex flex-col justify-between">
+        <div className="p-6 bg-white rounded-3xl border border-slate-200/80 shadow-sm space-y-4 flex flex-col justify-between">
           <div className="space-y-2">
             <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
               <RotateCcw className="w-5 h-5" />
@@ -94,14 +95,14 @@ export function DemoControlsPage() {
             type="button"
             disabled={resetting}
             onClick={handleReset}
-            className="w-full py-2.5 px-4 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs transition"
+            className="w-full py-2.5 px-4 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-sm transition"
           >
             {resetting ? 'Resetting Data...' : 'Wipe & Re-Seed Database'}
           </button>
         </div>
 
         {/* Card 2: Simulate Traffic */}
-        <div className="p-6 bg-white rounded-3xl border border-slate-200/80 shadow-xs space-y-4 flex flex-col justify-between">
+        <div className="p-6 bg-white rounded-3xl border border-slate-200/80 shadow-sm space-y-4 flex flex-col justify-between">
           <div className="space-y-2">
             <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
               <Users className="w-5 h-5" />
@@ -128,7 +129,7 @@ export function DemoControlsPage() {
             type="button"
             disabled={simulating}
             onClick={handleSimulate}
-            className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs transition"
+            className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-sm transition"
           >
             {simulating ? 'Injecting Traffic...' : `Add ${simCount} Random Patients`}
           </button>

@@ -12,8 +12,9 @@ export default defineConfig({
       workbox: {
         clientsClaim: true,
         skipWaiting: true,
+        navigateFallbackDenylist: [/^\/api\//],
       },
-      includeAssets: ['hospital-cross.svg'],
+      includeAssets: ['hospital-cross.svg', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
         name: 'HealPath - Hospital Queue & Staff Management',
         short_name: 'HealPath',
@@ -29,6 +30,18 @@ export default defineConfig({
             sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any'
+          },
+          {
+            src: 'pwa-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: 'pwa-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable'
           }
         ]
       }

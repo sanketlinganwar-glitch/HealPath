@@ -16,8 +16,9 @@ import {
   Lock,
   PhoneCall
 } from 'lucide-react';
-import { getDepartments, getDoctors, createToken, suggestDepartment } from '../api/client';
+import { getDepartments, getDoctors, createToken, suggestDepartment, saveTokenCapability } from '../api/client';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
 
 export function PatientRegisterPage() {
   const [departments, setDepartments] = useState([]);
@@ -40,6 +41,8 @@ export function PatientRegisterPage() {
   const [aiSuggestion, setAiSuggestion] = useState(null);
   const [errors, setErrors] = useState({});
   const { lang, t } = useLanguage();
+  const { user } = useAuth();
+  const isTriageStaff = Boolean(user && ['admin', 'doctor'].includes(user.role));
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -139,7 +142,11 @@ export function PatientRegisterPage() {
       };
 
       const resToken = await createToken(payload);
-      navigate(`/patient/track/${resToken.id}`);
+      saveTokenCapability(resToken.id, resToken.secure_hash);
+      const trackPath = resToken.secure_hash
+        ? `/patient/track/${resToken.id}?secure=${encodeURIComponent(resToken.secure_hash)}`
+        : `/patient/track/${resToken.id}`;
+      navigate(trackPath);
     } catch (err) {
       console.error(err);
     } finally {
@@ -186,7 +193,7 @@ export function PatientRegisterPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="reg-full-name" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('fullName')} *
                 </label>
                 <div className="relative">
@@ -194,6 +201,7 @@ export function PatientRegisterPage() {
                     <User className="w-4 h-4" />
                   </div>
                   <input
+                    id="reg-full-name"
                     type="text"
                     required
                     value={formData.name}
@@ -206,7 +214,7 @@ export function PatientRegisterPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="reg-phone" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('phoneNumber')} *
                 </label>
                 <div className="relative">
@@ -214,6 +222,7 @@ export function PatientRegisterPage() {
                     <Phone className="w-4 h-4" />
                   </div>
                   <input
+                    id="reg-phone"
                     type="tel"
                     required
                     maxLength={10}
@@ -229,10 +238,11 @@ export function PatientRegisterPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="reg-age" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('age')} *
                 </label>
                 <input
+                  id="reg-age"
                   type="number"
                   required
                   min={0}
@@ -246,10 +256,11 @@ export function PatientRegisterPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="reg-gender" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('gender')}
                 </label>
                 <select
+                  id="reg-gender"
                   value={formData.gender}
                   onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                   className="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 focus:bg-white transition font-medium"
@@ -261,10 +272,11 @@ export function PatientRegisterPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="reg-priority" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('priority')}
                 </label>
                 <select
+                  id="reg-priority"
                   value={formData.priority}
                   onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
                   className={`w-full px-3 py-2.5 text-sm font-semibold rounded-xl border transition ${
@@ -277,8 +289,14 @@ export function PatientRegisterPage() {
                 >
                   <option value="normal">{t('normal')}</option>
                   <option value="senior">{t('senior')} (60+ yrs)</option>
-                  <option value="emergency">{t('emergency')}</option>
+                  {isTriageStaff && <option value="emergency">{t('emergency')}</option>}
                 </select>
+                {!isTriageStaff && (
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    For life-threatening emergencies, visit Casualty immediately or call{' '}
+                    <a href="tel:+919552625262" className="font-bold text-rose-600 underline">+91 95526 25262</a>.
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -291,10 +309,11 @@ export function PatientRegisterPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="reg-department" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('department')} *
                 </label>
                 <select
+                  id="reg-department"
                   value={formData.department_id}
                   onChange={(e) => setFormData({ ...formData, department_id: e.target.value, doctor_id: '' })}
                   className="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 focus:bg-white transition font-medium"
@@ -311,10 +330,11 @@ export function PatientRegisterPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="reg-doctor" className="block text-xs font-bold text-slate-700 mb-1">
                   {t('doctorPreference')}
                 </label>
                 <select
+                  id="reg-doctor"
                   value={formData.doctor_id}
                   onChange={(e) => setFormData({ ...formData, doctor_id: e.target.value })}
                   className="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 focus:bg-white transition font-medium"

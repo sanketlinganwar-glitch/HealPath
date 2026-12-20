@@ -44,7 +44,24 @@ export function AdminFinancePanel() {
   const [loadError, setLoadError] = useState(null);
 
   const [invSearch, setInvSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [invStatusFilter, setInvStatusFilter] = useState('');
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(invSearch.trim()), 300);
+    return () => clearTimeout(t);
+  }, [invSearch]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setCollectTarget(null);
+        setShowExpenseModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Modals
   const [showBillModal, setShowBillModal] = useState(false);
@@ -71,7 +88,7 @@ export function AdminFinancePanel() {
         getFinanceSummary({ range }),
         getBillingInvoices({
           payment_status: invStatusFilter || undefined,
-          search: invSearch.trim() || undefined,
+          search: debouncedSearch || undefined,
           limit: 60,
         }),
         getHospitalExpenses({ limit: 60 }),
@@ -89,7 +106,7 @@ export function AdminFinancePanel() {
     } finally {
       setLoading(false);
     }
-  }, [range, invStatusFilter, invSearch]);
+  }, [range, invStatusFilter, debouncedSearch]);
 
   useEffect(() => {
     loadFinanceData();
@@ -173,7 +190,7 @@ export function AdminFinancePanel() {
   return (
     <div className="space-y-6">
       {/* Header Toolbar */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h3 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
             <IndianRupee className="w-5 h-5 text-emerald-600" />
@@ -197,7 +214,7 @@ export function AdminFinancePanel() {
                 type="button"
                 onClick={() => setRange(item.id)}
                 className={`px-3 py-1 rounded-lg transition ${
-                  range === item.id ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
+                  range === item.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 {item.label}
@@ -226,7 +243,7 @@ export function AdminFinancePanel() {
           <button
             type="button"
             onClick={() => setShowExpenseModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm"
           >
             <PlusCircle className="w-3.5 h-3.5" />
             <span>Record Expense</span>
@@ -235,7 +252,7 @@ export function AdminFinancePanel() {
           <button
             type="button"
             onClick={() => setShowBillModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm"
           >
             <Receipt className="w-3.5 h-3.5" />
             <span>New Patient Bill</span>
@@ -263,7 +280,7 @@ export function AdminFinancePanel() {
         </div>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-3xl border border-emerald-200/80 shadow-2xs flex items-center justify-between">
+        <div className="bg-white p-5 rounded-3xl border border-emerald-200/80 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Collected Revenue</span>
             <p className="text-2xl font-black text-emerald-700 mt-1">{formatInr(summary?.collected_revenue)}</p>
@@ -276,12 +293,13 @@ export function AdminFinancePanel() {
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-rose-200/80 shadow-2xs flex items-center justify-between">
+        <div className="bg-white p-5 rounded-3xl border border-rose-200/80 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Hospital Expenses</span>
             <p className="text-2xl font-black text-rose-700 mt-1">{formatInr(summary?.total_expenses)}</p>
             <p className="text-[11px] text-slate-500 mt-1">
-              {summary?.expense_count || 0} recorded entries
+              {summary?.expense_count || 0} realized entries
+              {(summary?.pending_expenses || 0) > 0 && ` (+ ${formatInr(summary.pending_expenses)} pending)`}
             </p>
           </div>
           <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
@@ -289,7 +307,7 @@ export function AdminFinancePanel() {
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Net Surplus / Balance</span>
             <p className={`text-2xl font-black mt-1 ${(summary?.net_balance || 0) >= 0 ? 'text-blue-700' : 'text-rose-700'}`}>
@@ -304,7 +322,7 @@ export function AdminFinancePanel() {
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-amber-200/80 shadow-2xs flex items-center justify-between">
+        <div className="bg-white p-5 rounded-3xl border border-amber-200/80 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pending Patient Dues</span>
             <p className="text-2xl font-black text-amber-700 mt-1">{formatInr(summary?.pending_receivables)}</p>
@@ -321,7 +339,7 @@ export function AdminFinancePanel() {
       {/* Revenue vs Expenses Trend + Breakdown Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Dual Bar Chart */}
-        <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+        <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-extrabold text-slate-900">Daily Revenue vs Operating Expenses</h4>
             <div className="flex items-center gap-4 text-[11px] font-bold">
@@ -364,7 +382,7 @@ export function AdminFinancePanel() {
         </div>
 
         {/* Payment Method & Expense Breakdown */}
-        <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+        <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-4">
           <h4 className="text-sm font-extrabold text-slate-900">Collection Channels &amp; Cost Heads</h4>
 
           <div className="grid grid-cols-2 gap-2.5">
@@ -408,7 +426,7 @@ export function AdminFinancePanel() {
       </div>
 
       {/* Billing & Fee Collection Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+      <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h4 className="text-sm font-extrabold text-slate-900">
             Patient Billing &amp; Fee Collection Ledger ({invoices.length})
@@ -498,9 +516,14 @@ export function AdminFinancePanel() {
                     <button
                       type="button"
                       onClick={async () => {
-                        await deleteBillingInvoice(inv.id);
-                        showToast('Invoice deleted.', 'success');
-                        loadFinanceData();
+                        if (!window.confirm(`Delete invoice ${inv.invoice_number}? This action cannot be undone.`)) return;
+                        try {
+                          await deleteBillingInvoice(inv.id);
+                          showToast('Invoice deleted.', 'success');
+                          loadFinanceData();
+                        } catch (err) {
+                          // Global interceptor handles error toast
+                        }
                       }}
                       className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
                       title="Delete invoice"
@@ -516,7 +539,7 @@ export function AdminFinancePanel() {
       </div>
 
       {/* Hospital Expenses Ledger */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+      <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <h4 className="text-sm font-extrabold text-slate-900">
             Hospital Operating Expenses ({expenses.length})
@@ -561,9 +584,13 @@ export function AdminFinancePanel() {
                     <select
                       value={exp.status}
                       onChange={async (e) => {
-                        await updateHospitalExpenseStatus(exp.id, e.target.value);
-                        showToast('Expense status updated.', 'success');
-                        loadFinanceData();
+                        try {
+                          await updateHospitalExpenseStatus(exp.id, e.target.value);
+                          showToast('Expense status updated.', 'success');
+                          loadFinanceData();
+                        } catch (err) {
+                          // Global interceptor handles error toast
+                        }
                       }}
                       className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border outline-none ${
                         exp.status === 'paid'
@@ -582,9 +609,14 @@ export function AdminFinancePanel() {
                     <button
                       type="button"
                       onClick={async () => {
-                        await deleteHospitalExpense(exp.id);
-                        showToast('Expense deleted.', 'success');
-                        loadFinanceData();
+                        if (!window.confirm(`Delete expense ${exp.expense_number}?`)) return;
+                        try {
+                          await deleteHospitalExpense(exp.id);
+                          showToast('Expense deleted.', 'success');
+                          loadFinanceData();
+                        } catch (err) {
+                          // Global interceptor handles error toast
+                        }
                       }}
                       className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
                       title="Delete expense"
@@ -609,7 +641,7 @@ export function AdminFinancePanel() {
 
       {/* Collect Due Payment Modal */}
       {collectTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div role="dialog" aria-modal="true" aria-label="Collect Due Balance" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
           <div className="max-w-md w-full bg-white rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
@@ -676,7 +708,7 @@ export function AdminFinancePanel() {
 
       {/* Add Hospital Expense Modal */}
       {showExpenseModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div role="dialog" aria-modal="true" aria-label="Record Hospital Operating Expense" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
           <div className="max-w-lg w-full bg-white rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h4 className="font-extrabold text-sm text-slate-900">Record Hospital Operating Expense</h4>
@@ -727,23 +759,58 @@ export function AdminFinancePanel() {
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  placeholder="Vendor / Payee Name"
-                  value={expenseForm.vendor_name}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, vendor_name: e.target.value })}
-                  className="px-3 py-2 border border-slate-200 rounded-xl outline-none"
-                />
-                <select
-                  value={expenseForm.payment_method}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, payment_method: e.target.value })}
-                  className="px-3 py-2 border border-slate-200 rounded-xl bg-white outline-none"
-                >
-                  <option value="bank_transfer">Bank Transfer (NEFT/RTGS)</option>
-                  <option value="upi">UPI</option>
-                  <option value="cash">Petty Cash</option>
-                  <option value="cheque">Cheque</option>
-                </select>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Department</label>
+                  <select
+                    value={expenseForm.department_id}
+                    onChange={(e) => setExpenseForm({ ...expenseForm, department_id: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white outline-none"
+                  >
+                    <option value="">General Hospital Ops</option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Vendor / Payee</label>
+                  <input
+                    type="text"
+                    placeholder="Vendor / Payee Name"
+                    value={expenseForm.vendor_name}
+                    onChange={(e) => setExpenseForm({ ...expenseForm, vendor_name: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Payment Mode</label>
+                  <select
+                    value={expenseForm.payment_method}
+                    onChange={(e) => setExpenseForm({ ...expenseForm, payment_method: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white outline-none"
+                  >
+                    <option value="bank_transfer">Bank Transfer (NEFT/RTGS)</option>
+                    <option value="upi">UPI</option>
+                    <option value="cash">Petty Cash</option>
+                    <option value="cheque">Cheque</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Settlement Status</label>
+                  <select
+                    value={expenseForm.status}
+                    onChange={(e) => setExpenseForm({ ...expenseForm, status: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white outline-none"
+                  >
+                    <option value="paid">Paid</option>
+                    <option value="approved">Approved</option>
+                    <option value="pending">Pending</option>
+                  </select>
+                </div>
               </div>
               <input
                 type="text"

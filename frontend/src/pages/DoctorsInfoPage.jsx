@@ -45,6 +45,7 @@ function getDoctorStatusConfig(doc, t) {
   const dutyStatus = doc.duty_status || doc.status;
   if (dutyStatus === 'busy' || doc.status === 'busy') {
     return {
+      statusKey: 'consulting',
       label: t ? t('filterConsulting') : 'CONSULTING',
       badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200',
       dotClass: 'bg-amber-500 animate-pulse',
@@ -53,6 +54,7 @@ function getDoctorStatusConfig(doc, t) {
   }
   if (dutyStatus === 'on_break') {
     return {
+      statusKey: 'on_break',
       label: t ? t('dutyOnBreak') : 'ON BREAK',
       badgeClass: 'bg-purple-100 text-purple-800 border border-purple-200',
       dotClass: 'bg-purple-500',
@@ -61,6 +63,7 @@ function getDoctorStatusConfig(doc, t) {
   }
   if (dutyStatus === 'off_duty' || doc.status === 'off') {
     return {
+      statusKey: 'off_duty',
       label: t ? t('filterOffDuty') : 'OFF DUTY',
       badgeClass: 'bg-slate-100 text-slate-700 border border-slate-200',
       dotClass: 'bg-slate-400',
@@ -68,6 +71,7 @@ function getDoctorStatusConfig(doc, t) {
     };
   }
   return {
+    statusKey: 'in_opd',
     label: t ? t('filterInOpd') : 'IN OPD',
     badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
     dotClass: 'bg-emerald-500',
@@ -101,6 +105,14 @@ export function DoctorsInfoPage() {
   const { t } = useLanguage();
 
   useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setSelectedDoctorProfile(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
     // Check if URL contains query param for dept
     const params = new URLSearchParams(location.search);
     const deptParam = params.get('dept');
@@ -123,11 +135,13 @@ export function DoctorsInfoPage() {
 
     let matchesStatus = true;
     if (selectedStatus === 'in_opd') {
-      matchesStatus = statusCfg.label === 'IN OPD';
+      matchesStatus = statusCfg.statusKey === 'in_opd';
     } else if (selectedStatus === 'consulting') {
-      matchesStatus = statusCfg.label === 'CONSULTING';
+      matchesStatus = statusCfg.statusKey === 'consulting';
+    } else if (selectedStatus === 'on_break') {
+      matchesStatus = statusCfg.statusKey === 'on_break';
     } else if (selectedStatus === 'off_duty') {
-      matchesStatus = statusCfg.label === 'OFF DUTY';
+      matchesStatus = statusCfg.statusKey === 'off_duty';
     } else if (selectedStatus === 'verified') {
       matchesStatus = statusCfg.isVerified;
     } else if (selectedStatus === 'not_verified') {
@@ -228,6 +242,7 @@ export function DoctorsInfoPage() {
               {t('filterInOpd')}
             </button>
             <button
+              type="button"
               onClick={() => setSelectedStatus('consulting')}
               className={`px-3 py-1 rounded-lg font-bold transition ${
                 selectedStatus === 'consulting' ? 'bg-amber-600 text-white' : 'text-amber-700 hover:bg-amber-50'
@@ -236,6 +251,16 @@ export function DoctorsInfoPage() {
               {t('filterConsulting')}
             </button>
             <button
+              type="button"
+              onClick={() => setSelectedStatus('on_break')}
+              className={`px-3 py-1 rounded-lg font-bold transition ${
+                selectedStatus === 'on_break' ? 'bg-purple-600 text-white' : 'text-purple-700 hover:bg-purple-50'
+              }`}
+            >
+              {t('dutyOnBreak')}
+            </button>
+            <button
+              type="button"
               onClick={() => setSelectedStatus('off_duty')}
               className={`px-3 py-1 rounded-lg font-bold transition ${
                 selectedStatus === 'off_duty' ? 'bg-slate-600 text-white' : 'text-slate-600 hover:bg-slate-100'
@@ -289,7 +314,7 @@ export function DoctorsInfoPage() {
             return (
               <div
                 key={doc.id}
-                className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs hover:shadow-xl hover:border-teal-400 transition-all flex flex-col justify-between space-y-5 group"
+                className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-teal-400 transition-all flex flex-col justify-between space-y-5 group"
               >
                 <div className="space-y-4">
                   {/* Top Doctor Avatar & Status */}
@@ -313,7 +338,7 @@ export function DoctorsInfoPage() {
                         </div>
                       </div>
                     ) : (
-                      <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-2xl bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/60 border border-slate-200 text-slate-700 flex flex-col items-center justify-center p-2 shadow-xs group-hover:border-teal-300 transition-all shrink-0">
+                      <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-2xl bg-gradient-to-br from-slate-100 via-slate-50 to-teal-50/60 border border-slate-200 text-slate-700 flex flex-col items-center justify-center p-2 shadow-sm group-hover:border-teal-300 transition-all shrink-0">
                         <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center mb-1">
                           <Stethoscope className="w-5 h-5 text-teal-600" />
                         </div>
@@ -376,7 +401,7 @@ export function DoctorsInfoPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <Link
                       to={`/book-appointment?doctor_id=${doc.id}&dept_id=${doc.department_id}`}
-                      className="w-full py-2.5 px-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl text-center shadow-xs transition touch-target flex items-center justify-center space-x-1"
+                      className="w-full py-2.5 px-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl text-center shadow-sm transition touch-target flex items-center justify-center space-x-1"
                     >
                       <Calendar className="w-3.5 h-3.5" />
                       <span>{t('docBookSlot')}</span>
@@ -407,7 +432,7 @@ export function DoctorsInfoPage() {
 
       {/* Doctor Profile Modal */}
       {selectedDoctorProfile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+        <div role="dialog" aria-modal="true" aria-label="Doctor Profile" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-100 space-y-6 relative">
             <button
               onClick={() => setSelectedDoctorProfile(null)}

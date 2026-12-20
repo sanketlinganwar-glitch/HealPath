@@ -133,7 +133,7 @@ export function LandingPage() {
   const handlePhoneLookup = (e) => {
     e.preventDefault();
     if (lookupPhone.trim().length === 10) {
-      navigate(`/patient/lookup?phone=${lookupPhone.trim()}`);
+      navigate(`/patient/lookup?phone=${encodeURIComponent(lookupPhone.trim())}`);
     }
   };
 
@@ -539,7 +539,7 @@ export function LandingPage() {
 
           <Link
             to="/doctors-info"
-            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#007C9E] text-xs sm:text-sm font-bold text-[#003344] shadow-xs transition shrink-0"
+            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#007C9E] text-xs sm:text-sm font-bold text-[#003344] shadow-sm transition shrink-0"
           >
             <span>{t('viewAllPrefix')} {doctors.length} {t('doctorsSuffix')}</span>
             <ArrowRight className="w-4 h-4 text-[#007C9E]" />
@@ -560,7 +560,7 @@ export function LandingPage() {
             return (
               <div
                 key={doc.id}
-                className="bg-white rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-xl hover:border-[#7AC3D9] transition-all overflow-hidden flex flex-col justify-between group"
+                className="bg-white rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-[#7AC3D9] transition-all overflow-hidden flex flex-col justify-between group"
               >
                 <div>
                   <div className="px-5 pt-4 flex items-center justify-between gap-2">
@@ -576,7 +576,7 @@ export function LandingPage() {
                   </div>
 
                   <div className="mt-3 bg-gradient-to-b from-[#EAF5F8] via-[#F2F9FB] to-white px-5 pt-3 pb-2 flex justify-center border-y border-slate-100/80">
-                    <div className="relative w-48 sm:w-52 aspect-[9/10] rounded-2xl overflow-hidden border border-[#CBE4ED] bg-[#E8F4F8] shadow-xs">
+                    <div className="relative w-48 sm:w-52 aspect-[9/10] rounded-2xl overflow-hidden border border-[#CBE4ED] bg-[#E8F4F8] shadow-sm">
                       {doc.image_url ? (
                         <>
                           <img
@@ -672,7 +672,7 @@ export function LandingPage() {
             return (
               <div
                 key={dept.id}
-                className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs hover:shadow-xl hover:border-[#7AC3D9] hover:-translate-y-0.5 transition-all flex flex-col justify-between group space-y-4"
+                className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-[#7AC3D9] hover:-translate-y-0.5 transition-all flex flex-col justify-between group space-y-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -863,7 +863,7 @@ export function LandingPage() {
                   href="https://maps.google.com/?q=Sanjeevan+Hospital+Yavatmal"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center space-x-1.5 px-4 py-2 bg-[#007C9E] hover:bg-[#00617D] text-white font-bold text-xs rounded-xl shadow-xs transition shrink-0"
+                  className="inline-flex items-center space-x-1.5 px-4 py-2 bg-[#007C9E] hover:bg-[#00617D] text-white font-bold text-xs rounded-xl shadow-sm transition shrink-0"
                 >
                   <MapPin className="w-3.5 h-3.5" />
                   <span>{t('openMapsBtn')}</span>

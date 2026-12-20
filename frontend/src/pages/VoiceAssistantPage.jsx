@@ -21,7 +21,7 @@ import {
   Sparkles,
   HelpCircle
 } from 'lucide-react';
-import { chat, createToken, resetConversation } from '../api/client';
+import { chat, createToken, resetConversation, saveTokenCapability } from '../api/client';
 import { useLanguage } from '../context/LanguageContext';
 import { VoiceWaveform } from '../components/VoiceWaveform';
 import { QRCodeCard } from '../components/QRCodeCard';
@@ -174,7 +174,13 @@ export function VoiceAssistantPage() {
     }
 
     try {
-      const res = await chat(textToSend, lang, null, conversationId);
+      const res = await chat(
+        textToSend,
+        lang,
+        createdTokenResult?.id || null,
+        conversationId,
+        createdTokenResult?.secure_hash || null
+      );
       if (res.conversation_id) setConversationId(res.conversation_id);
 
       const botMsg = {
@@ -233,6 +239,7 @@ export function VoiceAssistantPage() {
       };
 
       const tokenRes = await createToken(payload);
+      saveTokenCapability(tokenRes.id, tokenRes.secure_hash);
       setCreatedTokenResult(tokenRes);
       setRegistrationDraft(null);
 
@@ -330,11 +337,11 @@ export function VoiceAssistantPage() {
     <div className="min-h-screen bg-slate-900 text-white flex flex-col justify-between pb-8">
       {/* Top Header Bar */}
       <header className="bg-slate-950/80 backdrop-blur-md border-b border-slate-800 px-4 sm:px-8 py-3.5 sticky top-0 z-30">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div className="flex items-center space-x-3">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center space-x-3 min-w-0">
             <AIOrbLogo size={44} isActive={isListening || isSpeaking || isLoading} />
-            <div>
-              <div className="flex items-center space-x-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-base sm:text-lg font-black tracking-tight bg-gradient-to-r from-cyan-300 to-blue-200 bg-clip-text text-transparent">
                   {t('voiceAssistantTitle')}
                 </h1>
@@ -342,14 +349,14 @@ export function VoiceAssistantPage() {
                   Vidarbha AI
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 truncate">
                 Sanjeevan Multispecialty Hospital & Research Institute, Yavatmal
               </p>
             </div>
           </div>
 
           {/* Language Switcher & Controls */}
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center bg-slate-800 rounded-xl p-1 border border-slate-700">
               <button
                 type="button"
@@ -440,10 +447,10 @@ export function VoiceAssistantPage() {
                 <div
                   className={`p-4 rounded-2xl max-w-[88%] leading-relaxed ${
                     isUser
-                      ? 'bg-blue-600 text-white rounded-br-xs'
+                      ? 'bg-blue-600 text-white rounded-br-sm'
                       : isEmergency
-                      ? 'bg-rose-950 text-rose-100 border-2 border-rose-500 rounded-bl-xs'
-                      : 'bg-slate-800 text-slate-100 border border-slate-700 rounded-bl-xs'
+                      ? 'bg-rose-950 text-rose-100 border-2 border-rose-500 rounded-bl-sm'
+                      : 'bg-slate-800 text-slate-100 border border-slate-700 rounded-bl-sm'
                   }`}
                 >
                   {!isUser && (
@@ -586,6 +593,14 @@ export function VoiceAssistantPage() {
                 {t('tapToSpeak')} ({lang === 'mr' ? 'मराठी' : lang === 'hi' ? 'हिंदी' : 'English'})
               </p>
             )}
+            {speechError && (
+              <p
+                role="alert"
+                className="mt-2 px-3 py-1.5 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs font-semibold max-w-md mx-auto"
+              >
+                {speechError}
+              </p>
+            )}
           </div>
 
           {/* Giant Microphone Button (Minimum 64px+, Styled at 80px) */}
@@ -633,7 +648,7 @@ export function VoiceAssistantPage() {
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               placeholder="Or type your question in Marathi, Hindi, or English..."
-              className="flex-1 bg-slate-900 text-white placeholder-slate-500 border border-slate-700 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+              className="min-w-0 flex-1 bg-slate-900 text-white placeholder-slate-500 border border-slate-700 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
             />
             <button
               type="submit"

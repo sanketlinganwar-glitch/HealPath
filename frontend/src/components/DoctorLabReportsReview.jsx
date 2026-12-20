@@ -73,7 +73,7 @@ export function DoctorLabReportsReview({ patientId, patientName }) {
   const flaggedTotal = reports.filter((r) => r.flagged_for_doctor).length;
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-xs space-y-4">
+    <div className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <div className="flex items-center space-x-2">
           <FlaskConical className="w-4 h-4 text-cyan-600" />
@@ -209,29 +209,32 @@ export function DoctorLabReportsReview({ patientId, patientName }) {
  * Compact hospital-wide sidebar alert widget for DoctorConsole showing unreviewed
  * out-of-range patient lab reports needing clinician attention.
  */
-export function FlaggedLabAlertsSidebar() {
+export function FlaggedLabAlertsSidebar({ onSelectPatient }) {
   const [flagged, setFlagged] = useState([]);
+  const [fetchError, setFetchError] = useState(false);
+
+  const fetchFlagged = useCallback(async () => {
+    try {
+      const list = await getFlaggedLabReports(true);
+      if (Array.isArray(list)) {
+        setFlagged(list.slice(0, 5));
+        setFetchError(false);
+      }
+    } catch (err) {
+      setFetchError(true);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    const fetchFlagged = async () => {
-      try {
-        const list = await getFlaggedLabReports(true);
-        if (active && Array.isArray(list)) setFlagged(list.slice(0, 5));
-      } catch (err) {
-        // Silent background poll
-      }
-    };
     fetchFlagged();
     const timer = setInterval(fetchFlagged, 20000);
     return () => {
-      active = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [fetchFlagged]);
 
   return (
-    <div className="bg-white rounded-3xl p-5 border border-rose-200/80 shadow-xs space-y-3">
+    <div className="bg-white rounded-3xl p-5 border border-rose-200/80 shadow-sm space-y-3">
       <div className="flex items-center justify-between pb-2.5 border-b border-rose-100">
         <h3 className="text-xs font-extrabold uppercase tracking-wider text-rose-800 flex items-center gap-1.5">
           <AlertTriangle className="w-4 h-4 text-rose-600" />
@@ -242,30 +245,52 @@ export function FlaggedLabAlertsSidebar() {
         </span>
       </div>
 
-      {flagged.length === 0 ? (
+      {fetchError && flagged.length === 0 ? (
+        <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <span>Unable to sync lab alerts.</span>
+          <button
+            type="button"
+            onClick={fetchFlagged}
+            className="px-2 py-0.5 rounded bg-amber-600 text-white text-[10px] font-bold hover:bg-amber-700"
+          >
+            Retry
+          </button>
+        </div>
+      ) : flagged.length === 0 ? (
         <p className="text-xs text-slate-400 italic py-2 text-center">
           No unreviewed abnormal lab reports.
         </p>
       ) : (
         <div className="space-y-2">
-          {flagged.map((rep) => (
-            <div
-              key={rep.id}
-              className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-1"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-slate-900 truncate">
-                  {rep.patient_name || `Patient #${rep.patient_id}`}
-                </span>
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-600 text-white shrink-0">
-                  {rep.abnormal_count} Out-of-Range
-                </span>
-              </div>
-              <p className="text-[11px] font-semibold text-rose-900 truncate">
-                {rep.report_title}
-              </p>
-            </div>
-          ))}
+          {flagged.map((rep) => {
+            const Tag = onSelectPatient ? 'button' : 'div';
+            return (
+              <Tag
+                key={rep.id}
+                {...(onSelectPatient
+                  ? {
+                      type: 'button',
+                      onClick: () => onSelectPatient(rep),
+                    }
+                  : {})}
+                className={`w-full text-left p-3 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-1 ${
+                  onSelectPatient ? 'hover:bg-rose-100/70 transition cursor-pointer' : ''
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-900 truncate">
+                    {rep.patient_name || `Patient #${rep.patient_id}`}
+                  </span>
+                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-600 text-white shrink-0">
+                    {rep.abnormal_count} Out-of-Range
+                  </span>
+                </div>
+                <p className="text-[11px] font-semibold text-rose-900 truncate">
+                  {rep.report_title}
+                </p>
+              </Tag>
+            );
+          })}
         </div>
       )}
     </div>

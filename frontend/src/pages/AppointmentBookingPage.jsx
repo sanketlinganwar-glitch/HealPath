@@ -351,7 +351,7 @@ export function AppointmentBookingPage() {
       </div>
 
       {/* Progress Stepper (Apollo-Inspired Clean Flow) */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <div className="grid grid-cols-4 gap-2 text-center text-xs">
           <div className={`p-2 rounded-xl transition ${currentStep === 1 ? 'bg-teal-600 text-white font-bold' : currentStep > 1 ? 'text-teal-700 font-semibold bg-teal-50' : 'text-slate-400'}`}>
             <span>{t('step1Short')}</span>
@@ -419,13 +419,13 @@ export function AppointmentBookingPage() {
                       onClick={() => setSelectedDoctor(doc)}
                       className={`p-4 rounded-2xl border cursor-pointer transition flex items-start justify-between space-x-3 ${
                         selectedDoctor?.id === doc.id
-                          ? 'bg-teal-50/80 border-teal-600 ring-2 ring-teal-500/20 shadow-xs'
+                          ? 'bg-teal-50/80 border-teal-600 ring-2 ring-teal-500/20 shadow-sm'
                           : 'bg-white border-slate-200 hover:border-slate-300'
                       }`}
                     >
                       <div className="flex items-start space-x-3">
                         {doc.image_url ? (
-                          <div className="w-12 h-14 rounded-xl overflow-hidden border border-teal-200 shrink-0 mt-0.5 bg-slate-100 shadow-xs">
+                          <div className="w-12 h-14 rounded-xl overflow-hidden border border-teal-200 shrink-0 mt-0.5 bg-slate-100 shadow-sm">
                             <img
                               src={resolveAssetUrl(doc.image_url)}
                               alt={doc.name}
@@ -443,7 +443,7 @@ export function AppointmentBookingPage() {
                             </div>
                           </div>
                         ) : (
-                          <div className="w-12 h-14 rounded-xl bg-gradient-to-br from-teal-50 to-teal-100/70 border border-teal-200 text-teal-800 flex flex-col items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                          <div className="w-12 h-14 rounded-xl bg-gradient-to-br from-teal-50 to-teal-100/70 border border-teal-200 text-teal-800 flex flex-col items-center justify-center shrink-0 mt-0.5 shadow-sm">
                             <span className="font-black text-xs">{getDoctorInitials(doc.name)}</span>
                             <span className="text-[8px] uppercase font-bold text-teal-600">MD</span>
                           </div>
@@ -496,10 +496,11 @@ export function AppointmentBookingPage() {
           <div className="space-y-4">
             {/* Consultation Date */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <label htmlFor="appt-consult-date" className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                 Consultation Date <span className="text-rose-500">*</span>
               </label>
               <input
+                id="appt-consult-date"
                 type="date"
                 value={selectedDate}
                 min={formatLocalDate(new Date())}
@@ -617,10 +618,11 @@ export function AppointmentBookingPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Full Name */}
             <div className="space-y-1.5 sm:col-span-2">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <label htmlFor="appt-patient-name" className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                 Patient Full Name <span className="text-rose-500">*</span>
               </label>
               <input
+                id="appt-patient-name"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -632,10 +634,11 @@ export function AppointmentBookingPage() {
 
             {/* Mobile Phone */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <label htmlFor="appt-patient-phone" className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                 10-Digit Mobile Number <span className="text-rose-500">*</span>
               </label>
               <input
+                id="appt-patient-phone"
                 type="tel"
                 maxLength={10}
                 value={phone}
@@ -649,10 +652,11 @@ export function AppointmentBookingPage() {
             {/* Age & Gender */}
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <label htmlFor="appt-patient-age" className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                   Age <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  id="appt-patient-age"
                   type="number"
                   min="0"
                   max="120"
@@ -665,8 +669,9 @@ export function AppointmentBookingPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Gender</label>
+                <label htmlFor="appt-patient-gender" className="text-xs font-bold text-slate-700 uppercase tracking-wider">Gender</label>
                 <select
+                  id="appt-patient-gender"
                   value={gender}
                   onChange={(e) => setGender(e.target.value)}
                   className="w-full px-3 py-3 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium"
@@ -680,10 +685,11 @@ export function AppointmentBookingPage() {
 
             {/* Medical Notes / Symptoms */}
             <div className="space-y-1.5 sm:col-span-2">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <label htmlFor="appt-patient-notes" className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                 Primary Symptoms or Clinical Concern (Optional)
               </label>
               <textarea
+                id="appt-patient-notes"
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}

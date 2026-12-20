@@ -38,9 +38,15 @@ import { CommandCriticalAlertsPanel } from '../components/CommandCriticalAlertsP
 import {
   getStats,
   getDoctors,
+  getDepartments,
   getAppointments,
   getOTSchedule,
   updateDoctorStatus,
+  getFeedbackSummary,
+  getAdminUsers,
+  activateStaffUser,
+  deactivateStaffUser,
+  revokeStaffSessions,
   getDepartmentHeatmap,
   getConsultationVelocity,
   getNotificationStatus,
@@ -53,13 +59,19 @@ import {
   getFinanceSummary,
   showToast
 } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { usePolling } from '../hooks/usePolling';
 import { resolveAssetUrl } from '../utils/assets';
 
 export function AdminDashboard() {
+  const { user: currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [stats, setStats] = useState(null);
   const [doctors, setDoctors] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [feedbackSummary, setFeedbackSummary] = useState(null);
+  const [staffUsers, setStaffUsers] = useState([]);
+  const [actingUserId, setActingUserId] = useState(null);
   const [appointments, setAppointments] = useState([]);
   const [otSchedule, setOtSchedule] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -91,18 +103,24 @@ export function AdminDashboard() {
 
   const fetchAdminData = async () => {
     try {
-      const [s, d, a, ot, fin] = await Promise.all([
+      const [s, d, depts, a, ot, fin, fb, users] = await Promise.all([
         getStats(),
         getDoctors(),
+        getDepartments().catch(() => []),
         getAppointments(),
         getOTSchedule(),
         getFinanceSummary({ range: '30d' }).catch(() => null),
+        getFeedbackSummary().catch(() => null),
+        getAdminUsers().catch(() => []),
       ]);
       setStats(s);
       setDoctors(d || []);
+      setDepartments(depts || []);
       setAppointments(a || []);
       setOtSchedule(ot || []);
       if (fin) setFinanceKpi(fin);
+      if (fb) setFeedbackSummary(fb);
+      if (Array.isArray(users)) setStaffUsers(users);
     } catch (err) {
       console.error('Failed to load admin data:', err);
     } finally {
@@ -175,7 +193,42 @@ export function AdminDashboard() {
       fetchAdminData();
     } catch (err) {
       console.error(err);
-      showToast('Failed to update doctor status', 'error');
+    }
+  };
+
+  const handleToggleUserActive = async (staffUser) => {
+    const actionLabel = staffUser.is_active ? 'deactivate' : 'reactivate';
+    if (!window.confirm(`${actionLabel.charAt(0).toUpperCase() + actionLabel.slice(1)} account "${staffUser.username}"?`)) {
+      return;
+    }
+    setActingUserId(staffUser.id);
+    try {
+      if (staffUser.is_active) {
+        await deactivateStaffUser(staffUser.id);
+        showToast(`Deactivated ${staffUser.username} and revoked active sessions.`, 'success');
+      } else {
+        await activateStaffUser(staffUser.id);
+        showToast(`Reactivated ${staffUser.username}.`, 'success');
+      }
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActingUserId(null);
+    }
+  };
+
+  const handleRevokeUserSessions = async (staffUser) => {
+    if (!window.confirm(`Force logout all active sessions for "${staffUser.username}"?`)) return;
+    setActingUserId(staffUser.id);
+    try {
+      await revokeStaffSessions(staffUser.id);
+      showToast(`Sessions revoked for ${staffUser.username}.`, 'success');
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActingUserId(null);
     }
   };
 
@@ -248,7 +301,7 @@ export function AdminDashboard() {
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs print:hidden">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm print:hidden">
         <div>
           <div className="flex items-center space-x-2">
             <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
@@ -267,7 +320,7 @@ export function AdminDashboard() {
           <button
             type="button"
             onClick={openChangePasswordModal}
-            className="inline-flex items-center justify-center space-x-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer"
+            className="inline-flex items-center justify-center space-x-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs sm:text-sm rounded-xl shadow-sm transition cursor-pointer"
             title="Change staff account password"
           >
             <KeyRound className="w-4 h-4 text-teal-600" />
@@ -277,7 +330,7 @@ export function AdminDashboard() {
           <button
             type="button"
             onClick={handlePrintReport}
-            className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer"
+            className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition cursor-pointer"
           >
             <Printer className="w-4 h-4" />
             <span>Print Daily Summary</span>
@@ -298,7 +351,7 @@ export function AdminDashboard() {
 
       {/* Responsive KPI Grid: 1 col on mobile, 2 on tablet, 4 on desktop */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 sm:p-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
+        <div className="p-4 sm:p-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
               Total OPD Tokens
@@ -313,7 +366,7 @@ export function AdminDashboard() {
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
+        <div className="p-4 sm:p-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
               Completed Consults
@@ -330,7 +383,7 @@ export function AdminDashboard() {
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
+        <div className="p-4 sm:p-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
               Waiting in Queue
@@ -347,7 +400,7 @@ export function AdminDashboard() {
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
+        <div className="p-4 sm:p-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
               Doctors on Duty
@@ -372,7 +425,7 @@ export function AdminDashboard() {
           role="button"
           tabIndex={0}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveTab('finance'); }}
-          className="cursor-pointer bg-gradient-to-r from-emerald-50 via-white to-rose-50/70 rounded-2xl sm:rounded-3xl border border-emerald-200/80 p-4 sm:p-5 shadow-2xs hover:shadow-md transition grid grid-cols-2 lg:grid-cols-4 gap-3 items-center"
+          className="cursor-pointer bg-gradient-to-r from-emerald-50 via-white to-rose-50/70 rounded-2xl sm:rounded-3xl border border-emerald-200/80 p-4 sm:p-5 shadow-sm hover:shadow-md transition grid grid-cols-2 lg:grid-cols-4 gap-3 items-center"
         >
           <div>
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">
@@ -515,7 +568,8 @@ export function AdminDashboard() {
 
       {/* Tab 1: Department Overview (Preserved Baseline) */}
       {activeTab === 'overview' && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-4">
+        <div className="space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
               Department Performance Breakdown
@@ -596,6 +650,61 @@ export function AdminDashboard() {
             ))}
           </div>
         </div>
+
+        {/* Patient Feedback & Experience Ratings Summary */}
+        {feedbackSummary && (
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
+                  Patient Feedback &amp; Experience Ratings
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Verified OPD satisfaction scores submitted by patients after consultation
+                </p>
+              </div>
+              <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+                {feedbackSummary.total_reviews || 0} Responses
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Overall Satisfaction</span>
+                <span className="text-xl font-black text-slate-900">
+                  {Number(feedbackSummary.average_rating || 0).toFixed(1)} / 5
+                </span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">5-Star Reviews</span>
+                <span className="text-xl font-black text-emerald-700">
+                  {feedbackSummary.rating_breakdown?.['5'] || 0} of {feedbackSummary.total_reviews || 0}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Departments Rated</span>
+                <span className="text-xl font-black text-amber-600">
+                  {feedbackSummary.department_ratings?.length || 0}
+                </span>
+              </div>
+            </div>
+
+            {Array.isArray(feedbackSummary.recent_feedback) && feedbackSummary.recent_feedback.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {feedbackSummary.recent_feedback.slice(0, 4).map((item, idx) => (
+                  <div key={item.id || idx} className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
+                    <div className="flex items-center justify-between font-bold text-slate-800">
+                      <span>{item.department_name || 'OPD'} • {item.rating}/5 ★ ({item.patient_name || 'Patient'})</span>
+                      <span className="text-[10px] text-slate-400">{item.created_at}</span>
+                    </div>
+                    {item.comments && <p className="text-slate-600 italic">&ldquo;{item.comments}&rdquo;</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        </div>
       )}
 
       {/* Tab: Revenue & Expenses Command Center */}
@@ -603,7 +712,7 @@ export function AdminDashboard() {
 
       {/* Tab 2: Department Bottleneck Heatmap (Stage 9) */}
       {activeTab === 'heatmap' && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center space-x-2">
@@ -618,14 +727,27 @@ export function AdminDashboard() {
             </div>
 
             {/* Filter Controls */}
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filter heatmap by department"
+                value={selectedDeptId}
+                onChange={(e) => setSelectedDeptId(e.target.value)}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 outline-none"
+              >
+                <option value="">All Departments</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
               <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
                 {['today', '7d', '30d'].map((r) => (
                   <button
                     key={r}
                     onClick={() => setHeatmapRange(r)}
                     className={`px-3 py-1 rounded-lg transition capitalize ${
-                      heatmapRange === r ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
+                      heatmapRange === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
                     }`}
                   >
                     {r}
@@ -659,8 +781,8 @@ export function AdminDashboard() {
               <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200">
                 <tr>
                   <th className="py-3 px-3 text-left">Department</th>
-                  {['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'].map((h) => (
-                    <th key={h} className="py-3 px-2">{h}</th>
+                  {(heatmapData?.heatmap?.[0]?.hourly_cells || []).map((c) => (
+                    <th key={c.hour} className="py-3 px-2">{c.hour_label}</th>
                   ))}
                   <th className="py-3 px-3 text-right">Peak</th>
                 </tr>
@@ -692,7 +814,7 @@ export function AdminDashboard() {
                       );
                     })}
                     <td className="py-3 px-3 text-right font-mono font-bold text-slate-700 whitespace-nowrap">
-                      {row.summary?.peak_hour || '11:00'}
+                      {row.summary?.peak_hour || '—'}
                     </td>
                   </tr>
                 ))}
@@ -750,7 +872,7 @@ export function AdminDashboard() {
 
       {/* Tab 3: Consultation Velocity (Stage 9) */}
       {activeTab === 'velocity' && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center space-x-2">
@@ -764,18 +886,33 @@ export function AdminDashboard() {
               </p>
             </div>
 
-            <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
-              {['today', '7d', '30d'].map((r) => (
-                <button
-                  key={r}
-                  onClick={() => setHeatmapRange(r)}
-                  className={`px-3 py-1 rounded-lg transition capitalize ${
-                    heatmapRange === r ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  {r}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filter velocity by department"
+                value={selectedDeptId}
+                onChange={(e) => setSelectedDeptId(e.target.value)}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 outline-none"
+              >
+                <option value="">All Departments</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+                {['today', '7d', '30d'].map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => setHeatmapRange(r)}
+                    className={`px-3 py-1 rounded-lg transition capitalize ${
+                      heatmapRange === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -784,28 +921,28 @@ export function AdminDashboard() {
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Throughput Velocity</span>
               <span className="text-2xl font-black text-slate-900 mt-1 block">
-                {velocityData?.overall_velocity_per_hour || 0}
+                {velocityData?.overall_velocity_per_hour ?? 0}
               </span>
               <span className="text-[11px] text-slate-500">Patients completed / hour</span>
             </div>
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Avg Consult Duration</span>
               <span className="text-2xl font-black text-emerald-600 mt-1 block">
-                {velocityData?.avg_consult_duration_min || 8.5}m
+                {velocityData?.avg_consult_duration_min ?? 0}m
               </span>
               <span className="text-[11px] text-emerald-700 font-semibold">Doctor in-cabin time</span>
             </div>
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Avg Queue Wait</span>
               <span className="text-2xl font-black text-amber-600 mt-1 block">
-                {velocityData?.avg_wait_duration_min || 12}m
+                {velocityData?.avg_wait_duration_min ?? 0}m
               </span>
               <span className="text-[11px] text-amber-700 font-semibold">Token to call interval</span>
             </div>
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Completion Rate</span>
               <span className="text-2xl font-black text-blue-600 mt-1 block">
-                {velocityData?.completion_rate_pct || 0}%
+                {velocityData?.completion_rate_pct ?? 0}%
               </span>
               <span className="text-[11px] text-blue-700 font-semibold">
                 {velocityData?.completed_consultations || 0} of {velocityData?.total_tokens || 0} tokens
@@ -815,7 +952,7 @@ export function AdminDashboard() {
 
           {/* Hourly Completions Throughput Chart */}
           <div className="space-y-3">
-            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400">Hourly Completion Velocity (09:00 - 18:00)</h4>
+            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400">Hourly Completion Velocity</h4>
             <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">
               {velocityData?.hourly_velocity?.map((h) => (
                 <div key={h.hour} className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-center">
@@ -899,7 +1036,7 @@ export function AdminDashboard() {
 
       {/* Tab 4: WhatsApp & SMS Omnichannel Gateway (Stage 9) */}
       {activeTab === 'notifications' && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center space-x-2">
@@ -1068,7 +1205,7 @@ export function AdminDashboard() {
 
       {/* Tab 5: Cabin LED Displays Gateway (Stage 9) */}
       {activeTab === 'hardware' && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center space-x-2">
@@ -1142,7 +1279,7 @@ export function AdminDashboard() {
                   <option value="101">Cabin 101 (General OPD)</option>
                   <option value="102">Cabin 102 (Pediatrics)</option>
                   <option value="103">Cabin 103 (Orthopedics)</option>
-                  <option value="104">Cabin 104 (Gynecology)</option>
+                  <option value="104">Cabin 104 (ENT / Specialty)</option>
                   <option value="105">Cabin 105 (Cardiology)</option>
                 </select>
               </div>
@@ -1162,7 +1299,7 @@ export function AdminDashboard() {
                 <button
                   type="submit"
                   disabled={simulatingCall}
-                  className="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center space-x-1.5"
+                  className="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center space-x-1.5"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>{simulatingCall ? 'Broadcasting...' : 'Broadcast to Display'}</span>
@@ -1216,7 +1353,7 @@ export function AdminDashboard() {
 
       {/* Tab 6: Staff & Doctors (Preserved Baseline) */}
       {activeTab === 'doctors' && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-4">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
               Medical Staff & Duty Rosters
@@ -1243,7 +1380,7 @@ export function AdminDashboard() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center space-x-3">
                       {doc.image_url ? (
-                        <div className="w-12 h-14 rounded-xl overflow-hidden border border-slate-200 shrink-0 bg-slate-100 shadow-xs">
+                        <div className="w-12 h-14 rounded-xl overflow-hidden border border-slate-200 shrink-0 bg-slate-100 shadow-sm">
                           <img
                             src={resolveAssetUrl(doc.image_url)}
                             alt={doc.name}
@@ -1261,7 +1398,7 @@ export function AdminDashboard() {
                           </div>
                         </div>
                       ) : (
-                        <div className="w-12 h-14 rounded-xl bg-teal-50/80 border border-teal-200 text-teal-700 flex flex-col items-center justify-center shrink-0 shadow-xs">
+                        <div className="w-12 h-14 rounded-xl bg-teal-50/80 border border-teal-200 text-teal-700 flex flex-col items-center justify-center shrink-0 shadow-sm">
                           <span className="font-extrabold text-xs">{doc.name.replace(/^Dr\.\s*/i, '').slice(0, 2).toUpperCase()}</span>
                           <span className="text-[8px] uppercase font-bold text-teal-600">Doc</span>
                         </div>
@@ -1301,12 +1438,84 @@ export function AdminDashboard() {
               </div>
             ))}
           </div>
+
+          {/* System Access & Staff Accounts Management */}
+          {staffUsers.length > 0 && (
+            <div className="pt-6 border-t border-slate-200 space-y-3">
+              <div>
+                <h4 className="font-extrabold text-sm text-slate-900">
+                  Staff User Accounts &amp; Session Controls ({staffUsers.length})
+                </h4>
+                <p className="text-xs text-slate-500">
+                  Deactivate compromised/inactive credentials or force-revoke active JWT sessions.
+                </p>
+              </div>
+              <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+                <table className="w-full text-left text-xs min-w-[560px]">
+                  <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200">
+                    <tr>
+                      <th className="py-2.5 px-3">Username</th>
+                      <th className="py-2.5 px-3">Name</th>
+                      <th className="py-2.5 px-3">Role</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3 text-right">Session &amp; Access</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {staffUsers.map((su) => {
+                      const isSelf = currentUser?.id === su.id;
+                      const isBusy = actingUserId === su.id;
+                      return (
+                        <tr key={su.id} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-3 font-mono font-bold text-slate-800">{su.username}</td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-900">{su.name}</td>
+                          <td className="py-2.5 px-3 capitalize text-slate-600">{su.role}</td>
+                          <td className="py-2.5 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                su.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {su.is_active ? `Active (v${su.session_version})` : 'Deactivated'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right space-x-2">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRevokeUserSessions(su)}
+                              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] disabled:opacity-50"
+                            >
+                              Revoke Sessions
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy || (isSelf && su.is_active)}
+                              onClick={() => handleToggleUserActive(su)}
+                              title={isSelf && su.is_active ? 'Cannot deactivate your own active admin account' : undefined}
+                              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] disabled:opacity-50 ${
+                                su.is_active
+                                  ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
+                              }`}
+                            >
+                              {su.is_active ? 'Deactivate' : 'Activate'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* Tab 7: Appointments (Preserved Baseline) */}
       {activeTab === 'appointments' && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-4">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
               Scheduled Patient Appointments
@@ -1351,7 +1560,7 @@ export function AdminDashboard() {
 
       {/* Tab 8: OT Schedule (Preserved Baseline) */}
       {activeTab === 'ot' && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-4">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex items-center space-x-2">
             <Scissors className="w-5 h-5 text-rose-600" />
             <h3 className="font-extrabold text-sm sm:text-base text-slate-900">

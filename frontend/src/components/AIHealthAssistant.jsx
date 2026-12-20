@@ -25,7 +25,7 @@ import {
   Maximize2,
   Minimize2
 } from 'lucide-react';
-import { chat, triageSymptoms, resetConversation, createToken } from '../api/client';
+import { chat, triageSymptoms, resetConversation, createToken, saveTokenCapability, getStoredTokenCapability } from '../api/client';
 import { useLanguage } from '../context/LanguageContext';
 import { VoiceWaveform } from './VoiceWaveform';
 import { QRCodeCard } from './QRCodeCard';
@@ -38,9 +38,8 @@ import {
   isSpeechSynthesisSupported
 } from '../utils/speech';
 
-export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, initialOpen = false }) {
+export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectDepartment = null, initialOpen = false }) {
   const [isOpen, setIsOpen] = useState(initialOpen);
-  const [activeTab, setActiveTab] = useState('voice'); // 'voice' | 'chat'
   const [speechRate, setSpeechRate] = useState(0.9); // 0.8x for elderly clarity
   const [conversationId, setConversationId] = useState(() => {
     return localStorage.getItem('healpath_ai_conv_id') || null;
@@ -66,7 +65,6 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
   const [inputText, setInputText] = useState('');
   const [interimText, setInterimText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [lastFailedText, setLastFailedText] = useState(null);
   const [lastBotSpokenText, setLastBotSpokenText] = useState('');
   
   // Voice states
@@ -230,7 +228,6 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
     setInputText('');
     setInterimText('');
     setIsLoading(true);
-    setLastFailedText(null);
     setSpeechError(null);
 
     // If user is confirming a pending registration draft:
@@ -244,7 +241,8 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
     }
 
     try {
-      const res = await chat(textToSend, lang, tokenId, conversationId);
+      const resolvedSecret = secureHash || getStoredTokenCapability(tokenId);
+      const res = await chat(textToSend, lang, tokenId, conversationId, resolvedSecret);
       if (res.conversation_id) {
         setConversationId(res.conversation_id);
       }
@@ -278,7 +276,6 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
         handleSpeak(toUtter);
       }
     } catch (err) {
-      setLastFailedText(textToSend);
       const errorMsg = {
         id: `err-${Date.now()}`,
         sender: 'bot',
@@ -309,6 +306,7 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
       };
 
       const tokenRes = await createToken(payload);
+      saveTokenCapability(tokenRes.id, tokenRes.secure_hash);
       setCreatedTokenResult(tokenRes);
       setRegistrationDraft(null);
 
@@ -395,7 +393,14 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
     } else if (action === 'emergency') {
       handleSend('Emergency help and casualty helpline number');
     } else if (action === 'track_token') {
-      window.location.hash = '#/patient/lookup';
+      if (createdTokenResult?.id) {
+        const cap = createdTokenResult.secure_hash || getStoredTokenCapability(createdTokenResult.id);
+        window.location.hash = cap
+          ? `#/patient/track/${createdTokenResult.id}?secure=${encodeURIComponent(cap)}`
+          : `#/patient/track/${createdTokenResult.id}`;
+      } else {
+        window.location.hash = '#/patient/lookup';
+      }
       setIsOpen(false);
     } else if (action === 'view_display') {
       window.location.hash = '#/display';
@@ -415,7 +420,7 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
     switch (urgency) {
       case 'EMERGENCY':
         return (
-          <div className="flex items-center space-x-1 px-2.5 py-0.5 bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider rounded-full animate-pulse shadow-xs">
+          <div className="flex items-center space-x-1 px-2.5 py-0.5 bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider rounded-full animate-pulse shadow-sm">
             <ShieldAlert className="w-3.5 h-3.5" />
             <span>CRITICAL EMERGENCY</span>
           </div>
@@ -468,7 +473,7 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
           {/* Circular Animated Orbs Emblem */}
           <span className="relative inline-flex items-center justify-center transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
             <AIOrbLogo size={56} />
-            <span className="absolute top-0.5 right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white shadow-xs" />
+            <span className="absolute top-0.5 right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white shadow-sm" />
           </span>
         </button>
       )}
@@ -650,12 +655,12 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
                   className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
                 >
                   <div
-                    className={`p-3.5 rounded-2xl max-w-[92%] leading-relaxed shadow-xs transition-all ${
+                    className={`p-3.5 rounded-2xl max-w-[92%] leading-relaxed shadow-sm transition-all ${
                       isUser
-                        ? 'bg-gradient-to-r from-blue-700 to-indigo-700 text-white rounded-br-xs'
+                        ? 'bg-gradient-to-r from-blue-700 to-indigo-700 text-white rounded-br-sm'
                         : isEmergency
-                        ? 'bg-rose-50 text-rose-950 border-2 border-rose-400 rounded-bl-xs'
-                        : 'bg-white text-slate-800 border border-slate-200/90 rounded-bl-xs'
+                        ? 'bg-rose-50 text-rose-950 border-2 border-rose-400 rounded-bl-sm'
+                        : 'bg-white text-slate-800 border border-slate-200/90 rounded-bl-sm'
                     }`}
                   >
                     {/* Bot Header with Urgency indicator */}
@@ -826,7 +831,7 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
             {/* Interim live speech transcription preview */}
             {interimText && (
               <div className="flex flex-col items-end">
-                <div className="p-3 rounded-2xl bg-blue-100 text-blue-900 border border-blue-300 rounded-br-xs max-w-[90%] text-xs italic animate-pulse">
+                <div className="p-3 rounded-2xl bg-blue-100 text-blue-900 border border-blue-300 rounded-br-sm max-w-[90%] text-xs italic animate-pulse">
                   <span className="text-[10px] block font-bold text-blue-600 not-italic uppercase mb-0.5">
                     Live Hearing:
                   </span>
@@ -880,7 +885,7 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
                 type="button"
                 onClick={toggleMic}
                 aria-label={isListening ? 'Stop listening' : 'Start voice assistant'}
-                className={`w-16 h-16 sm:w-18 sm:h-18 rounded-full flex items-center justify-center shadow-2xl transition-all transform active:scale-95 z-10 ${
+                className={`w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full flex items-center justify-center shadow-2xl transition-all transform active:scale-95 z-10 ${
                   isListening
                     ? 'bg-rose-500 hover:bg-rose-600 text-white ring-4 ring-rose-300'
                     : isSpeaking
@@ -914,7 +919,7 @@ export function AIHealthAssistant({ tokenId = null, onSelectDepartment = null, i
               <button
                 type="submit"
                 disabled={!inputText.trim() || isLoading}
-                className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-slate-900 font-bold text-xs shadow-xs transition flex items-center space-x-1"
+                className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-slate-900 font-bold text-xs shadow-sm transition flex items-center space-x-1"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Send</span>

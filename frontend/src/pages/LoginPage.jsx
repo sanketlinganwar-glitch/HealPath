@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { getPatientAuthConfig } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { sanitizeNextRoute } from '../utils/assets';
 
 const SHOW_DEV_QUICK_FILL =
   import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_CREDENTIALS === 'true';
@@ -77,10 +79,11 @@ function resolvePortalDestination(safeNext) {
 }
 
 export function LoginPage() {
+  const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const rawNext = searchParams.get('next') || '';
-  const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '';
+  const safeNext = sanitizeNextRoute(rawNext);
   const switchRequested = searchParams.get('switch') === '1';
   const requiredRolesParam = searchParams.get('required') || '';
   const portalInfo = resolvePortalDestination(safeNext);
@@ -336,10 +339,10 @@ export function LoginPage() {
             <Activity className="w-8 h-8 stroke-[2.5]" />
           </div>
           <h2 className="text-2xl font-black text-[#003B4D] tracking-tight">
-            HealPath &bull; Sanjeevan Portal
+            {t('portalHeader')}
           </h2>
           <p className="text-xs text-slate-500 font-medium">
-            Sanjeevan Multispecialty Hospital & Research Institute, Yavatmal
+            {t('hospitalSubtitle')}
           </p>
         </div>
 
@@ -423,7 +426,7 @@ export function LoginPage() {
             }`}
           >
             <HeartPulse className="w-4 h-4" />
-            <span>Health Wallet</span>
+            <span>{t('healthWalletTab')}</span>
           </button>
 
           <button
@@ -436,7 +439,7 @@ export function LoginPage() {
             }`}
           >
             <Lock className="w-4 h-4" />
-            <span>Staff Portal</span>
+            <span>{t('staffPortalTab')}</span>
           </button>
         </div>
 
@@ -475,7 +478,7 @@ export function LoginPage() {
                           'Google Sign-In is installed — add GOOGLE_CLIENT_ID in Render Environment to activate 1-click Google login.'
                         )
                       }
-                      className="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm rounded-xl border border-slate-300 shadow-xs transition flex items-center justify-center space-x-2.5 touch-target"
+                      className="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm rounded-xl border border-slate-300 shadow-sm transition flex items-center justify-center space-x-2.5 touch-target"
                     >
                       <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
                         <path
@@ -513,7 +516,7 @@ export function LoginPage() {
             <form onSubmit={otpSent ? handleVerifyOtp : handleRequestOtp} className="space-y-4">
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700">Hospital Mobile Number</label>
+                  <label htmlFor="login-patient-phone" className="text-xs font-bold text-slate-700">Hospital Mobile Number</label>
                   {otpSent && (
                     <button
                       type="button"
@@ -535,6 +538,7 @@ export function LoginPage() {
                     <Phone className="w-4 h-4 text-[#007C9E]" />
                   </div>
                   <input
+                    id="login-patient-phone"
                     type="tel"
                     maxLength={10}
                     disabled={otpSent}
@@ -552,7 +556,7 @@ export function LoginPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">
+                <label htmlFor="login-patient-email" className="text-xs font-bold text-slate-700">
                   Email Address <span className="font-normal text-slate-400">(Optional — for Email OTP delivery)</span>
                 </label>
                 <div className="relative">
@@ -560,6 +564,7 @@ export function LoginPage() {
                     <Mail className="w-4 h-4 text-[#007C9E]" />
                   </div>
                   <input
+                    id="login-patient-email"
                     type="email"
                     disabled={otpSent}
                     value={email}
@@ -573,7 +578,7 @@ export function LoginPage() {
               {otpSent && (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700">
+                    <label htmlFor="login-patient-otp" className="text-xs font-bold text-slate-700">
                       {deliveryChannel === 'email' ? '6-Digit Email Verification OTP' : '6-Digit Verification OTP'}
                     </label>
                     <button
@@ -591,6 +596,7 @@ export function LoginPage() {
                       <Key className="w-4 h-4 text-[#007C9E]" />
                     </div>
                     <input
+                      id="login-patient-otp"
                       type="text"
                       inputMode="numeric"
                       maxLength={6}
@@ -650,12 +656,13 @@ export function LoginPage() {
           /* TAB 2: HOSPITAL STAFF LOGIN */
           <form onSubmit={handleStaffLogin} className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Staff Username</label>
+              <label htmlFor="login-staff-username" className="text-xs font-bold text-slate-700">Staff Username</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                   <User className="w-4 h-4 text-[#007C9E]" />
                 </div>
                 <input
+                  id="login-staff-username"
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -666,12 +673,13 @@ export function LoginPage() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Password</label>
+              <label htmlFor="login-staff-password" className="text-xs font-bold text-slate-700">Password</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                   <Key className="w-4 h-4 text-[#007C9E]" />
                 </div>
                 <input
+                  id="login-staff-password"
                   type={showStaffPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

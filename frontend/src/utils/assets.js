@@ -36,3 +36,18 @@ export function buildAppHashUrl(hashRoute) {
     : `#${hashRoute.startsWith('/') ? hashRoute : `/${hashRoute}`}`;
   return `${getAppBaseUrl()}${cleanRoute}`;
 }
+
+/**
+ * Validates post-login internal redirect targets cleanly, blocking protocol-relative
+ * ('//'), backslash ('/\evil.com'), control-character, and external URL open-redirect vectors.
+ */
+export function sanitizeNextRoute(rawNext) {
+  if (typeof rawNext !== 'string') return '';
+  const candidate = rawNext.trim();
+  if (!candidate.startsWith('/')) return '';
+  if (candidate.startsWith('//')) return '';
+  if (candidate.includes('\\') || candidate.includes('://')) return '';
+  if (/[\x00-\x1f\x7f]/.test(candidate)) return '';
+  if (/^\/[\s]*[/\\]/.test(candidate)) return '';
+  return candidate;
+}
