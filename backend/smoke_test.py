@@ -32,7 +32,7 @@ def run_smoke_tests():
     print("\n[1] Testing GET /api/health...")
     r = client.get("/api/health")
     assert r.status_code == 200, f"Expected 200, got {r.status_code}: {r.text}"
-    assert r.json() == {"status": "ok"}
+    assert r.json().get("status") == "ok" and r.json().get("database") == "connected"
     print("  [OK] Health check passed: status ok")
 
     # 2. Departments
@@ -92,7 +92,7 @@ def run_smoke_tests():
 
     # 6. Track Token Details & Secure QR Lookup
     print(f"\n[6] Testing GET /api/tokens/{token_id} and GET /api/tokens/secure/{secure_hash}...")
-    r = client.get(f"/api/tokens/{token_id}")
+    r = client.get(f"/api/tokens/{token_id}", params={"secure": secure_hash})
     assert r.status_code == 200, f"Get token failed: {r.text}"
     track_data = r.json()
     assert "now_serving" in track_data
@@ -159,6 +159,7 @@ def run_smoke_tests():
     print(f"\n[11] Testing POST /api/feedback for completed consultation...")
     fb_payload = {
         "token_id": called_id,
+        "secure_hash": called_token.get("secure_hash"),
         "rating": 5,
         "wait_time_rating": 4,
         "staff_rating": 5,

@@ -1,0 +1,14 @@
+HealPath Database Migrations (Alembic)
+
+Usage (from repository root):
+- Fresh / empty target database:
+    ALEMBIC_DATABASE_URL="sqlite:///./path/to/new.db" backend/venv/Scripts/python.exe -m alembic -c backend/alembic.ini upgrade head
+    DATABASE_URL="postgresql://..." alembic -c backend/alembic.ini upgrade head
+
+- Existing pre-Alembic database (after running startup additive migration / backup):
+    ALEMBIC_DATABASE_URL="sqlite:///./path/to/copy.db" alembic -c backend/alembic.ini stamp head
+    alembic -c backend/alembic.ini check
+
+Notes:
+- Legacy one-off SQL consultant/department data scripts remain in backend/migrations/ for audit provenance.
+- Never store database credentials in alembic.ini. Always provide DATABASE_URL or ALEMBIC_DATABASE_URL via environment.

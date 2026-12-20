@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
-from backend.auth import log_security_audit, require_staff
+from backend.auth import log_security_audit, require_admin
 from backend.db import get_db
 from backend.models import User
 from backend.rate_limit import get_client_ip, rate_limit
@@ -22,7 +22,7 @@ def get_critical_alerts(
     include_acknowledged: bool = Query(True),
     category: Optional[str] = Query(None),
     severity: Optional[str] = Query(None, pattern="^(critical|high|warning)$"),
-    current_user: User = Depends(require_staff),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Unified Command Center Critical Alerts across triage, queues, hardware, labs, messaging, and billing."""
@@ -39,7 +39,7 @@ def get_critical_alerts(
 def acknowledge_command_alert(
     payload: AlertActionRequest,
     request: Request,
-    current_user: User = Depends(require_staff),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Acknowledge a critical operational alert with staff identity and timestamp."""
@@ -68,7 +68,7 @@ def acknowledge_command_alert(
 def resolve_command_alert(
     payload: AlertActionRequest,
     request: Request,
-    current_user: User = Depends(require_staff),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Mark a critical operational alert resolved in the Command Center."""
@@ -101,7 +101,7 @@ def resolve_command_alert(
 def raise_custom_command_alert(
     payload: CustomAlertCreateRequest,
     request: Request,
-    current_user: User = Depends(require_staff),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Allow hospital staff to broadcast an immediate incident alert (e.g. stock shortage / vital risk)."""

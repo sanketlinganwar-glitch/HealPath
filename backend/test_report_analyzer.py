@@ -176,10 +176,25 @@ def run_report_analyzer_tests():
         assert r_img_with_text.json()["flagged_for_doctor"] is False
         print("  [OK] Binary magic-byte guard & image fallback validated cleanly")
 
-    # 6. Doctor Clinical Review & Ownership Delete
-    r_review = client.patch(
+    # 6. Doctor Clinical Review, Doctor-Patient IDOR Enforcement & Ownership Delete
+    # Unrelated physician (doctor1 / Gen Med) must NOT read, flag-list, or review Ramesh's (Cardiology/doctor4) report
+    assert client.get(f"/api/lab-reports/{created_txt_id}", headers=doc_headers).status_code == 403
+    assert client.get(f"/api/lab-reports/patient/{rep_txt['patient_id']}", headers=doc_headers).status_code == 403
+    assert client.patch(
         f"/api/lab-reports/{created_txt_id}/review",
         headers=doc_headers,
+        json={"doctor_notes": "Unrelated doctor attempt"},
+    ).status_code == 403
+    assert not any(r["id"] == created_txt_id for r in client.get("/api/lab-reports/flagged?unreviewed_only=true", headers=doc_headers).json())
+
+    # Authorized Cardiologist (doctor4, Ramesh's attending doctor) CAN read and review Ramesh's report
+    r_doc4 = client.post("/api/auth/login", json={"username": "doctor4", "password": "doctor123"})
+    assert r_doc4.status_code == 200, f"Doctor4 login failed: {r_doc4.text}"
+    doc4_headers = {"Authorization": f"Bearer {r_doc4.json()['access_token']}"}
+
+    r_review = client.patch(
+        f"/api/lab-reports/{created_txt_id}/review",
+        headers=doc4_headers,
         json={"doctor_notes": "Urgent anemia and severe fasting hyperglycemia confirmed; immediate consult ordered."},
     )
     assert r_review.status_code == 200, f"Doctor review failed: {r_review.text}"
@@ -188,12 +203,12 @@ def run_report_analyzer_tests():
     assert "anemia" in reviewed["doctor_notes"].lower()
 
     # Patient sees doctor's review note via GET /patient/{id} and GET /my
-    r_staff_view = client.get(f"/api/lab-reports/patient/{reviewed['patient_id']}", headers=doc_headers)
+    r_staff_view = client.get(f"/api/lab-reports/patient/{reviewed['patient_id']}", headers=doc4_headers)
     assert r_staff_view.status_code == 200
     assert any(r["id"] == created_txt_id and r["reviewed_by_doctor_name"] for r in r_staff_view.json())
 
     # Reviewed report drops out of unreviewed queue
-    r_unrev = client.get("/api/lab-reports/flagged?unreviewed_only=true", headers=doc_headers)
+    r_unrev = client.get("/api/lab-reports/flagged?unreviewed_only=true", headers=doc4_headers)
     assert not any(r["id"] == created_txt_id for r in r_unrev.json())
 
     # Owner deletes test reports

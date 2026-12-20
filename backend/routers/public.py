@@ -1,8 +1,12 @@
+from datetime import date
 from typing import Optional, List
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from backend.db import get_db
+from backend.config import get_hospital_today
+from backend.db import check_db_connection, get_db
+from backend.rate_limit import rate_limiter
 from backend.models import Department, Doctor, Token
 from backend.schemas import DepartmentResponse, DoctorResponse, DisplayResponse, DisplayDepartment, DisplayServing
 from backend.services.queue import (
@@ -27,21 +31,48 @@ def _mask_public_patient_name(name: Optional[str]) -> Optional[str]:
 
 @router.get("/health")
 def health_check():
-    """Health check endpoint."""
-    return {"status": "ok"}
+    """Health check endpoint verifying live database and rate-limiter backend connectivity."""
+    db_ok, dialect = check_db_connection()
+    rl_status = rate_limiter.status()
+    redis_state = (
+        "connected"
+        if rl_status["redis_connected"]
+        else ("unavailable" if rl_status["redis_configured"] else "unconfigured")
+    )
+    if not db_ok:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "error",
+                "database": "unreachable",
+                "dialect": dialect,
+                "redis": redis_state,
+                "rate_limiter": rl_status,
+            },
+        )
+    return {
+        "status": "ok",
+        "database": "connected",
+        "dialect": dialect,
+        "redis": redis_state,
+        "rate_limiter": rl_status,
+    }
 
 @router.get("/departments", response_model=List[DepartmentResponse])
 def get_departments(db: Session = Depends(get_db)):
-    """List all hospital departments with active queue statistics."""
+    """List all hospital departments with today's active queue statistics."""
+    today = get_hospital_today()
     departments = db.query(Department).all()
     result = []
     for dept in departments:
         waiting_count = db.query(Token).filter(
             Token.department_id == dept.id,
+            Token.token_date == today,
             Token.status == "waiting"
         ).count()
         in_progress_count = db.query(Token).filter(
             Token.department_id == dept.id,
+            Token.token_date == today,
             Token.status == "in_progress"
         ).count()
         active_docs = get_active_doctors_count(db, dept.id)
@@ -98,7 +129,8 @@ def get_display_board(
     department_id: Optional[int] = Query(None, description="Optional department filter"),
     db: Session = Depends(get_db)
 ):
-    """Full-screen digital display board data for waiting areas."""
+    """Full-screen digital display board data for waiting areas (today's active queue)."""
+    today = get_hospital_today()
     dept_query = db.query(Department)
     if department_id:
         dept_query = dept_query.filter(Department.id == department_id)
@@ -109,6 +141,7 @@ def get_display_board(
         # Currently in-progress consultations
         in_progress_tokens = db.query(Token).filter(
             Token.department_id == dept.id,
+            Token.token_date == today,
             Token.status == "in_progress"
         ).all()
 
@@ -122,7 +155,7 @@ def get_display_board(
             })
 
         # Next waiting tokens
-        waiting_tokens = get_waiting_queue_tokens(db, dept.id)
+        waiting_tokens = get_waiting_queue_tokens(db, dept.id, target_date=today)
         next_up = [t.token_number for t in waiting_tokens[:5]]
         waiting_count = len(waiting_tokens)
 

@@ -1,8 +1,9 @@
 from datetime import datetime, date
 from sqlalchemy import (
-    Column, Integer, Float, String, Text, Boolean, DateTime, Date, ForeignKey, UniqueConstraint, Index
+    Column, Integer, Float, String, Text, Boolean, DateTime, Date, ForeignKey, UniqueConstraint, Index, text
 )
 from sqlalchemy.orm import relationship
+from backend.config import get_hospital_now, get_hospital_today
 from backend.db import Base
 
 class Department(Base):
@@ -68,7 +69,7 @@ class Patient(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100), nullable=False)
     phone = Column(String(20), nullable=False, index=True)
-    email = Column(String(120), nullable=True)
+    email = Column(String(120), nullable=True, index=True)
     age = Column(Integer, nullable=False)
     gender = Column(String(20), nullable=False)  # "male" | "female" | "other"
     uhid = Column(String(30), unique=True, index=True, nullable=True)  # e.g. "SH-445001-0042"
@@ -79,7 +80,7 @@ class Patient(Base):
     opted_out_at = Column(DateTime, nullable=True)
     session_version = Column(Integer, default=1, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
     tokens = relationship("Token", back_populates="patient")
     appointments = relationship("Appointment", back_populates="patient")
@@ -96,15 +97,15 @@ class Token(Base):
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=False)
     doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=True)
     patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False)
-    token_date = Column(Date, default=date.today, nullable=False)
+    token_date = Column(Date, default=get_hospital_today, nullable=False)
     seq = Column(Integer, nullable=False)
     token_number = Column(String(20), nullable=False)  # e.g. "C-012"
     priority = Column(String(20), default="normal", nullable=False)  # "normal" | "senior" | "emergency"
     status = Column(String(20), default="waiting", nullable=False)  # "waiting" | "in_progress" | "completed" | "skipped"
     source = Column(String(20), default="online", nullable=False)  # "online" | "walk_in" | "appointment"
     symptoms = Column(String(300), nullable=True)
-    sort_time = Column(DateTime, default=datetime.now, nullable=False)
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    sort_time = Column(DateTime, default=get_hospital_now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
     called_at = Column(DateTime, nullable=True)
     completed_at = Column(DateTime, nullable=True)
     appointment_id = Column(Integer, ForeignKey("appointments.id"), nullable=True)
@@ -125,6 +126,7 @@ class Token(Base):
     __table_args__ = (
         UniqueConstraint("department_id", "token_date", "seq", name="uq_dept_date_seq"),
         Index("ix_tokens_dept_status", "department_id", "status"),
+        Index("ix_tokens_dept_date", "department_id", "token_date"),
     )
 
     department = relationship("Department", back_populates="tokens")
@@ -146,7 +148,7 @@ class Appointment(Base):
     doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=True)
     slot_time = Column(DateTime, nullable=False)
     status = Column(String(20), default="booked", nullable=False)  # "booked" | "checked_in" | "cancelled" | "missed"
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
     # Unique appointment code & tracking
     appointment_code = Column(String(30), unique=True, index=True, nullable=True)
@@ -155,6 +157,18 @@ class Appointment(Base):
     payment_status = Column(String(20), default="free", nullable=False)
     cancellation_reason = Column(String(200), nullable=True)
     idempotency_key = Column(String(64), nullable=True, index=True)
+
+    __table_args__ = (
+        Index("ix_appointments_doctor_slot", "doctor_id", "slot_time"),
+        Index(
+            "uq_active_doctor_slot",
+            "doctor_id",
+            "slot_time",
+            unique=True,
+            sqlite_where=text("doctor_id IS NOT NULL AND status IN ('booked', 'checked_in')"),
+            postgresql_where=text("doctor_id IS NOT NULL AND status IN ('booked', 'checked_in')"),
+        ),
+    )
 
     patient = relationship("Patient", back_populates="appointments")
     department = relationship("Department", back_populates="appointments")
@@ -182,7 +196,7 @@ class Message(Base):
     token_id = Column(Integer, ForeignKey("tokens.id"), nullable=False, index=True)
     text = Column(Text, nullable=False)
     kind = Column(String(20), default="system", nullable=False)  # "system" | "staff"
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
     token = relationship("Token", back_populates="messages")
 
@@ -198,7 +212,7 @@ class EmergencyAuditLog(Base):
     staff_username = Column(String(50), nullable=False)
     staff_role = Column(String(20), nullable=False)
     reason = Column(Text, nullable=False)
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
     token = relationship("Token", back_populates="emergency_audit_logs")
 
@@ -222,7 +236,7 @@ class NotificationLog(Base):
     read_at = Column(DateTime, nullable=True)
     is_opted_out = Column(Boolean, default=False, nullable=False)
     language = Column(String(10), default="en", nullable=False)
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
 
 class HardwareDevice(Base):
@@ -234,7 +248,7 @@ class HardwareDevice(Base):
     cabin_id = Column(String(30), nullable=True)
     device_type = Column(String(50), default="led_7segment", nullable=False)
     status = Column(String(20), default="online", nullable=False)  # "online" | "offline"
-    last_heartbeat = Column(DateTime, default=datetime.now, nullable=False)
+    last_heartbeat = Column(DateTime, default=get_hospital_now, nullable=False)
     firmware_version = Column(String(20), default="v1.0.0", nullable=False)
     ip_address = Column(String(50), nullable=True)
 
@@ -255,10 +269,10 @@ class Prescription(Base):
     tests_recommended = Column(Text, nullable=True)
     follow_up_date = Column(Date, nullable=True)
     is_signed = Column(Boolean, default=True, nullable=False)
-    signed_at = Column(DateTime, default=datetime.now, nullable=False)
+    signed_at = Column(DateTime, default=get_hospital_now, nullable=False)
     signature_hash = Column(String(64), nullable=True)
     status = Column(String(20), default="active", nullable=False)  # "active" | "dispensed" | "archived"
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
     doctor = relationship("Doctor", back_populates="prescriptions")
     patient = relationship("Patient", back_populates="prescriptions")
@@ -276,7 +290,7 @@ class PrescriptionVerificationLog(Base):
     ip_address = Column(String(50), nullable=True)
     user_agent = Column(String(200), nullable=True)
     status = Column(String(20), default="valid", nullable=False)
-    verified_at = Column(DateTime, default=datetime.now, nullable=False)
+    verified_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
     prescription = relationship("Prescription", back_populates="verification_logs")
 
@@ -295,7 +309,7 @@ class Feedback(Base):
     comments = Column(Text, nullable=True)
     is_anonymous = Column(Boolean, default=False, nullable=False)
     is_moderated = Column(Boolean, default=True, nullable=False)
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
     patient = relationship("Patient", back_populates="feedbacks")
     department = relationship("Department", back_populates="feedbacks")
@@ -308,7 +322,7 @@ class PatientOTP(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     phone = Column(String(20), nullable=False, index=True)
-    email = Column(String(120), nullable=True)
+    email = Column(String(120), nullable=True, index=True)
     otp_hash = Column(String(128), nullable=False)
     purpose = Column(String(40), default="patient_login", nullable=False)
     expires_at = Column(DateTime, nullable=False)
@@ -316,7 +330,7 @@ class PatientOTP(Base):
     max_attempts = Column(Integer, default=5, nullable=False)
     is_used = Column(Boolean, default=False, nullable=False)
     used_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
     request_ip = Column(String(64), nullable=True)
 
 
@@ -332,7 +346,7 @@ class SecurityAuditLog(Base):
     outcome = Column(String(20), nullable=False)
     detail = Column(Text, nullable=True)
     ip_address = Column(String(64), nullable=True)
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
 
 class RevokedToken(Base):
@@ -343,7 +357,7 @@ class RevokedToken(Base):
     actor_type = Column(String(30), nullable=False)
     actor_id = Column(Integer, nullable=True)
     expires_at = Column(DateTime, nullable=True)
-    revoked_at = Column(DateTime, default=datetime.now, nullable=False)
+    revoked_at = Column(DateTime, default=get_hospital_now, nullable=False)
     reason = Column(String(80), default="logout", nullable=False)
 
 
@@ -370,7 +384,7 @@ class LabReport(Base):
     reviewed_by_doctor_name = Column(String(100), nullable=True)
     doctor_notes = Column(Text, nullable=True)
     reviewed_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
     patient = relationship("Patient", back_populates="lab_reports")
     token = relationship("Token")
@@ -399,7 +413,7 @@ class BillingInvoice(Base):
     notes = Column(String(300), nullable=True)
     collected_by_username = Column(String(60), nullable=True)
     paid_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.now, nullable=False, index=True)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False, index=True)
 
     patient = relationship("Patient", back_populates="billing_invoices")
     token = relationship("Token")
@@ -418,10 +432,10 @@ class HospitalExpense(Base):
     amount = Column(Float, nullable=False)
     payment_method = Column(String(30), default="bank_transfer", nullable=False)  # "bank_transfer" | "upi" | "cash" | "cheque"
     status = Column(String(20), default="paid", nullable=False, index=True)  # "paid" | "approved" | "pending"
-    incurred_date = Column(Date, default=date.today, nullable=False, index=True)
+    incurred_date = Column(Date, default=get_hospital_today, nullable=False, index=True)
     notes = Column(String(300), nullable=True)
     recorded_by_username = Column(String(60), nullable=True)
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
     department = relationship("Department")
 
@@ -440,4 +454,4 @@ class CommandAlertState(Base):
     note = Column(String(300), nullable=True)
     acted_by_username = Column(String(60), nullable=True)
     acted_by_role = Column(String(20), nullable=True)
-    acted_at = Column(DateTime, default=datetime.now, nullable=False)
+    acted_at = Column(DateTime, default=get_hospital_now, nullable=False)

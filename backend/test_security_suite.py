@@ -217,8 +217,12 @@ class TestSecuritySuite(unittest.TestCase):
         r_bad = client.get("/api/patient/wallet", headers={"Authorization": "Bearer not.a.jwt"})
         self.assertEqual(r_bad.status_code, 401)
 
-        # Wrong secret signature
-        forged = jwt.encode(base_claims, "wrong-secret-key", algorithm=app_config.JWT_ALGORITHM)
+        # Wrong secret signature (>=32B key avoids PyJWT InsecureKeyLengthWarning in negative test)
+        forged = jwt.encode(
+            base_claims,
+            "wrong-secret-key-for-tamper-verification-test-32bytes",
+            algorithm=app_config.JWT_ALGORITHM,
+        )
         self.assertEqual(client.get("/api/patient/wallet", headers={"Authorization": f"Bearer {forged}"}).status_code, 401)
 
         # Expired token
@@ -669,22 +673,57 @@ class TestSecuritySuite(unittest.TestCase):
         self.assertNotIn("Private appointment alert body", joined_notif_logs)
 
     def test_15_postgres_migrate_guard_and_endpoint_matrix(self):
-        """Verify migrate_db emits PostgreSQL DDL without SQLite PRAGMA and enforce 6-state matrix."""
+        """Verify migrate_db emits PostgreSQL DDL (including unique indexes) without SQLite PRAGMA and enforce 6-state matrix."""
         mock_pg_engine = MagicMock()
         mock_pg_engine.dialect.name = "postgresql"
         mock_conn = mock_pg_engine.connect.return_value.__enter__.return_value
 
+        pg_columns_by_table = {
+            "patients": [{"name": "id"}, {"name": "uhid"}, {"name": "email"}],
+            "patient_otps": [{"name": "id"}, {"name": "email"}],
+            "tokens": [
+                {"name": "id"},
+                {"name": "department_id"},
+                {"name": "token_date"},
+                {"name": "status"},
+                {"name": "secure_hash"},
+                {"name": "idempotency_key"},
+            ],
+            "appointments": [
+                {"name": "id"},
+                {"name": "appointment_code"},
+                {"name": "doctor_id"},
+                {"name": "slot_time"},
+                {"name": "status"},
+                {"name": "idempotency_key"},
+            ],
+            "prescriptions": [{"name": "id"}, {"name": "prescription_number"}, {"name": "verification_token"}],
+            "notification_logs": [{"name": "id"}, {"name": "meta_message_id"}],
+        }
         mock_inspector = MagicMock()
         mock_inspector.has_table.return_value = True
-        mock_inspector.get_columns.return_value = [{"name": "id"}]
+        mock_inspector.get_columns.side_effect = lambda tbl: pg_columns_by_table.get(tbl, [{"name": "id"}])
+        mock_inspector.get_indexes.return_value = []
         with patch("backend.db.inspect", return_value=mock_inspector):
             migrate_db(mock_pg_engine)
 
         executed_sql = [str(call.args[0]) for call in mock_conn.execute.call_args_list]
         self.assertTrue(any("ADD COLUMN IF NOT EXISTS session_version" in s for s in executed_sql))
         self.assertTrue(any("ADD COLUMN IF NOT EXISTS is_active" in s for s in executed_sql))
+        for expected_idx in (
+            "ix_patients_uhid",
+            "ix_tokens_secure_hash",
+            "ix_prescriptions_prescription_number",
+            "ix_prescriptions_verification_token",
+            "ix_appointments_appointment_code",
+            "uq_active_doctor_slot",
+        ):
+            self.assertTrue(
+                any(f"CREATE UNIQUE INDEX IF NOT EXISTS {expected_idx}" in s for s in executed_sql),
+                f"Missing PostgreSQL unique index DDL for {expected_idx}",
+            )
         self.assertFalse(any("PRAGMA" in s.upper() for s in executed_sql))
-        mock_conn.commit.assert_called_once()
+        self.assertGreaterEqual(mock_conn.commit.call_count, 7)
 
         expired_patient = jwt.encode(
             {
@@ -1189,6 +1228,147 @@ class TestSecuritySuite(unittest.TestCase):
                     json={"credential": "valid." + "d" * 25, "phone": g_phone},
                 )
                 self.assertEqual(r_conflict.status_code, 409)
+
+    def test_24_security_hardening_secrets_seed_rbac_feedback_and_redis_stores(self):
+        """Verify >=32B production HMAC enforcement, prod seed lock, admin hardware reads, redacted feedback summary, and Redis stores."""
+        from backend.models import Feedback, Token
+        from backend.seed import _resolve_seed_user_auth
+        from backend.services.ai_service import ConversationStore
+
+        # 1. Production HMAC enforcement requires >=32 chars for JWT, OTP, QR secrets
+        prod_weak = app_config.resolve_hmac_secret(
+            "too_short_16_byt",
+            label="TEST_SECRET",
+            dev_fallback="dev_fallback_secret_value",
+            production_mode=True,
+        )
+        self.assertNotEqual(prod_weak, "too_short_16_byt")
+        self.assertGreaterEqual(len(prod_weak), 32)
+        exact_32 = "a" * 32
+        self.assertEqual(
+            app_config.resolve_hmac_secret(
+                exact_32,
+                label="TEST_SECRET",
+                dev_fallback="dev_fallback_secret_value",
+                production_mode=True,
+            ),
+            exact_32,
+        )
+
+        # 2. Seeded demo credentials locked in ENV=production unless strong env password supplied
+        with patch.object(app_config, "IS_PRODUCTION", True):
+            with patch.dict(os.environ, {"SEED_ADMIN_PASSWORD": ""}, clear=False):
+                _pwd_hash, active = _resolve_seed_user_auth("SEED_ADMIN_PASSWORD", "admin", "admin123")
+                self.assertFalse(active)
+            with patch.dict(os.environ, {"SEED_ADMIN_PASSWORD": "StrongProdPassword!99"}, clear=False):
+                _pwd_hash, active = _resolve_seed_user_auth("SEED_ADMIN_PASSWORD", "admin", "admin123")
+                self.assertTrue(active)
+
+            # 3. RATE_LIMIT_FAIL_CLOSED defaults True in ENV=production when REDIS_URL is set
+            limiter_prod = HybridRateLimiter()
+            with patch.dict(os.environ, {"REDIS_URL": "redis://localhost:6379/0", "RATE_LIMIT_FAIL_CLOSED": ""}, clear=False):
+                self.assertTrue(limiter_prod._is_fail_closed())
+
+        # 4. Hardware device inventory & event history restricted to Admin only
+        fresh_recep = {
+            "Authorization": f"Bearer {client.post('/api/auth/login', json={'username': 'reception', 'password': 'reception123'}).json()['access_token']}"
+        }
+        fresh_doc1 = {
+            "Authorization": f"Bearer {client.post('/api/auth/login', json={'username': 'doctor1', 'password': 'doctor123'}).json()['access_token']}"
+        }
+        fresh_admin = {
+            "Authorization": f"Bearer {client.post('/api/auth/login', json={'username': 'admin', 'password': 'admin123'}).json()['access_token']}"
+        }
+        self.assertEqual(client.get("/api/hardware/devices", headers=fresh_recep).status_code, 403)
+        self.assertEqual(client.get("/api/hardware/devices", headers=fresh_doc1).status_code, 403)
+        self.assertEqual(client.get("/api/hardware/events/history", headers=fresh_recep).status_code, 403)
+        self.assertEqual(client.get("/api/hardware/events/history", headers=fresh_doc1).status_code, 403)
+        self.assertEqual(client.get("/api/hardware/devices", headers=fresh_admin).status_code, 200)
+        self.assertEqual(client.get("/api/hardware/events/history", headers=fresh_admin).status_code, 200)
+
+        # 5. Feedback summary hides patient-linked comments from public callers while serving staff/admin
+        completed_tok = self.db.query(Token).filter(Token.status == "completed").first()
+        if completed_tok and not self.db.query(Feedback).filter(Feedback.token_id == completed_tok.id).first():
+            self.db.add(
+                Feedback(
+                    token_id=completed_tok.id,
+                    patient_id=completed_tok.patient_id,
+                    department_id=completed_tok.department_id,
+                    doctor_id=completed_tok.doctor_id,
+                    rating=5,
+                    comments="Private patient review text",
+                    is_anonymous=False,
+                    is_moderated=True,
+                )
+            )
+            self.db.commit()
+
+        r_pub_fb = client.get("/api/feedback/summary")
+        self.assertEqual(r_pub_fb.status_code, 200)
+        self.assertEqual(r_pub_fb.json()["recent_feedback"], [])
+
+        r_staff_fb = client.get("/api/feedback/summary", headers=self.admin_headers)
+        self.assertEqual(r_staff_fb.status_code, 200)
+        self.assertGreater(len(r_staff_fb.json()["recent_feedback"]), 0)
+
+        # 6. Redis-backed AI session store & webhook replay protection
+        kv = {}
+
+        class _StoreRedis:
+            def ping(self):
+                return True
+
+            def register_script(self, _lua):
+                return lambda keys, args: [1, int(args[0])]
+
+            def get(self, key):
+                return kv.get(key)
+
+            def setex(self, key, _ttl, val):
+                kv[key] = val.encode("utf-8") if isinstance(val, str) else val
+                return True
+
+            def set(self, key, val, nx=False, ex=None):
+                if nx and key in kv:
+                    return False
+                kv[key] = val.encode("utf-8") if isinstance(val, str) else val
+                return True
+
+            def delete(self, *keys):
+                removed = 0
+                for k in keys:
+                    if k in kv:
+                        del kv[k]
+                        removed += 1
+                return removed
+
+            def scan_iter(self, match="*"):
+                prefix = match.rstrip("*")
+                return [k for k in list(kv.keys()) if k.startswith(prefix)]
+
+        try:
+            rate_limiter.configure_redis_client_for_test(_StoreRedis())
+
+            # Simulate worker A saving a session and fresh worker B loading it from Redis
+            store_a = ConversationStore(ttl_minutes=60)
+            s1 = store_a.get_or_create()
+            s1.add_message("user", "Hello cardiology")
+            store_a.save(s1)
+
+            store_b = ConversationStore(ttl_minutes=60)
+            s2 = store_b.get_or_create(conv_id=s1.conversation_id)
+            self.assertEqual(s2.conversation_id, s1.conversation_id)
+            self.assertEqual(s2.messages[-1]["text"], "Hello cardiology")
+            self.assertTrue(store_b.reset(s1.conversation_id))
+
+            # Webhook replay via Redis SET NX
+            from backend.routers.webhook import _check_and_record_replay, clear_webhook_replay_cache
+
+            clear_webhook_replay_cache()
+            self.assertFalse(_check_and_record_replay("digest-redis-1"))
+            self.assertTrue(_check_and_record_replay("digest-redis-1"))
+        finally:
+            rate_limiter.configure_redis_client_for_test(None)
 
 
 if __name__ == "__main__":

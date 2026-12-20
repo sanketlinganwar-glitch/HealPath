@@ -1,6 +1,7 @@
 import os
 import json
 import logging
+import re
 import time
 from datetime import datetime
 from typing import Optional, Dict, Any, List
@@ -55,9 +56,11 @@ class NotificationService:
 
     def is_patient_opted_out(self, db: Session, phone: str) -> bool:
         """Checks if the patient has opted out of WhatsApp notifications."""
-        clean_phone = phone.replace("+", "").replace("-", "").strip()
+        clean_phone = re.sub(r"[^0-9]", "", phone or "")
         if clean_phone.startswith("91") and len(clean_phone) == 12:
             clean_phone = clean_phone[2:]
+        if len(clean_phone) < 7:
+            return False
 
         patient = db.query(Patient).filter(
             (Patient.phone == clean_phone) | (Patient.phone == f"+91{clean_phone}") | (Patient.phone == phone)
@@ -78,9 +81,11 @@ class NotificationService:
 
     def opt_out_patient(self, db: Session, phone: str, reason: str = "User requested STOP") -> bool:
         """Marks a patient phone as opted out."""
-        clean_phone = phone.replace("+", "").replace("-", "").strip()
+        clean_phone = re.sub(r"[^0-9]", "", phone or "")
         if clean_phone.startswith("91") and len(clean_phone) == 12:
             clean_phone = clean_phone[2:]
+        if len(clean_phone) < 7:
+            return False
 
         patients = db.query(Patient).filter(
             (Patient.phone == clean_phone) | (Patient.phone == f"+91{clean_phone}") | (Patient.phone == phone)
@@ -88,7 +93,7 @@ class NotificationService:
 
         for p in patients:
             p.whatsapp_consent = False
-            p.opted_out_at = datetime.now()
+            p.opted_out_at = app_config.get_hospital_now()
 
         # Log opt-out record
         log_entry = NotificationLog(
@@ -100,7 +105,7 @@ class NotificationService:
             status="opted_out",
             delivery_status="opted_out",
             is_opted_out=True,
-            created_at=datetime.now()
+            created_at=app_config.get_hospital_now()
         )
         db.add(log_entry)
         db.commit()
@@ -109,9 +114,11 @@ class NotificationService:
 
     def opt_in_patient(self, db: Session, phone: str) -> bool:
         """Restores WhatsApp consent for a patient."""
-        clean_phone = phone.replace("+", "").replace("-", "").strip()
+        clean_phone = re.sub(r"[^0-9]", "", phone or "")
         if clean_phone.startswith("91") and len(clean_phone) == 12:
             clean_phone = clean_phone[2:]
+        if len(clean_phone) < 7:
+            return False
 
         patients = db.query(Patient).filter(
             (Patient.phone == clean_phone) | (Patient.phone == f"+91{clean_phone}") | (Patient.phone == phone)
@@ -131,7 +138,7 @@ class NotificationService:
             status="opted_in",
             delivery_status="opted_in",
             is_opted_out=False,
-            created_at=datetime.now()
+            created_at=app_config.get_hospital_now()
         )
         db.add(log_entry)
         db.commit()
@@ -148,21 +155,23 @@ class NotificationService:
         message_body: str,
         reference_type: Optional[str] = None,
         reference_id: Optional[int] = None,
-        language: str = "en"
+        language: str = "en",
+        auto_commit: bool = True,
     ) -> NotificationLog:
         """
         Dispatches notification via WhatsApp or SMS, falling back safely to simulation mode.
         Complies with deduplication, opt-out rules, and accurate delivery logging.
         """
-        # Deduplication check: Do not re-send identical notification within 2 minutes
+        # Deduplication check: Do not re-send non-failed identical notifications within 2 minutes
         recent_log = db.query(NotificationLog).filter(
             NotificationLog.recipient_phone == recipient_phone,
             NotificationLog.event_type == event_type,
             NotificationLog.reference_type == reference_type,
             NotificationLog.reference_id == reference_id,
+            NotificationLog.status != "failed",
         ).order_by(NotificationLog.created_at.desc()).first()
 
-        if recent_log and (datetime.now() - recent_log.created_at).total_seconds() < 120:
+        if recent_log and (app_config.get_hospital_now() - recent_log.created_at).total_seconds() < 120:
             logger.info("Duplicate notification suppressed (phone=%s, event=%s).", mask_phone(recipient_phone), event_type)
             return recent_log
 
@@ -182,11 +191,14 @@ class NotificationService:
                 is_opted_out=True,
                 language=language,
                 error_detail="Recipient has opted out of WhatsApp communications.",
-                created_at=datetime.now()
+                created_at=app_config.get_hospital_now()
             )
             db.add(log_entry)
-            db.commit()
-            db.refresh(log_entry)
+            if auto_commit:
+                db.commit()
+                db.refresh(log_entry)
+            else:
+                db.flush()
             return log_entry
 
         status = "simulated"
@@ -230,14 +242,14 @@ class NotificationService:
                         else:
                             status = "failed"
                             delivery_status = "failed"
-                            error_detail = f"HTTP {res.status_code}: {res.text}"
+                            error_detail = f"HTTP {res.status_code}: {res.text[:300]}"
                             if attempt < max_retries:
                                 time.sleep(0.5 * (attempt + 1))
                     except Exception as e:
-                        logger.error(f"WhatsApp dispatch attempt {attempt+1} error: {e}")
+                        logger.error("WhatsApp dispatch attempt %d error: %s", attempt + 1, type(e).__name__)
                         status = "failed"
                         delivery_status = "failed"
-                        error_detail = str(e)
+                        error_detail = type(e).__name__
                         if attempt < max_retries:
                             time.sleep(0.5 * (attempt + 1))
             else:
@@ -250,22 +262,32 @@ class NotificationService:
         elif channel == "sms":
             if self.sms_account_sid and self.sms_auth_token:
                 try:
-                    from twilio.rest import Client
-                    client = Client(self.sms_account_sid, self.sms_auth_token)
+                    import httpx
                     target_phone = f"+{formatted_phone}" if not formatted_phone.startswith("+") else formatted_phone
-                    msg = client.messages.create(
-                        body=message_body,
-                        from_=self.sms_from_number,
-                        to=target_phone
-                    )
-                    status = "sent"
-                    delivery_status = "sent"
-                    meta_message_id = getattr(msg, "sid", None)
+                    twilio_url = f"https://api.twilio.com/2010-04-01/Accounts/{self.sms_account_sid}/Messages.json"
+                    with httpx.Client(timeout=10.0) as client:
+                        resp = client.post(
+                            twilio_url,
+                            data={
+                                "To": target_phone,
+                                "From": self.sms_from_number or "",
+                                "Body": message_body,
+                            },
+                            auth=(self.sms_account_sid, self.sms_auth_token),
+                        )
+                    if resp.status_code < 400:
+                        status = "sent"
+                        delivery_status = "sent"
+                        meta_message_id = resp.json().get("sid")
+                    else:
+                        status = "failed"
+                        delivery_status = "failed"
+                        error_detail = f"HTTP {resp.status_code}: {resp.text[:300]}"
                 except Exception as e:
-                    logger.error(f"SMS dispatch error: {e}")
+                    logger.error("SMS dispatch error: %s", type(e).__name__)
                     status = "failed"
                     delivery_status = "failed"
-                    error_detail = str(e)
+                    error_detail = type(e).__name__
             else:
                 status = "simulated"
                 delivery_status = "simulated"
@@ -287,11 +309,14 @@ class NotificationService:
             error_detail=error_detail,
             is_opted_out=False,
             language=language,
-            created_at=datetime.now()
+            created_at=app_config.get_hospital_now()
         )
         db.add(log_entry)
-        db.commit()
-        db.refresh(log_entry)
+        if auto_commit:
+            db.commit()
+            db.refresh(log_entry)
+        else:
+            db.flush()
         return log_entry
 
     def handle_webhook_payload(self, db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -320,12 +345,17 @@ class NotificationService:
                         log = db.query(NotificationLog).filter(NotificationLog.meta_message_id == msg_id).first()
                         if log:
                             log.delivery_status = new_status
-                            ts_dt = datetime.fromtimestamp(int(timestamp)) if timestamp else datetime.now()
+                            ts_dt = (
+                                datetime.fromtimestamp(int(timestamp), tz=app_config.get_app_timezone()).replace(tzinfo=None)
+                                if timestamp
+                                else app_config.get_hospital_now()
+                            )
                             if new_status == "delivered":
                                 log.delivered_at = ts_dt
                             elif new_status == "read":
                                 log.read_at = ts_dt
                             elif new_status == "failed":
+                                log.status = "failed"
                                 errors = s.get("errors", [])
                                 log.error_detail = json.dumps(errors) if errors else "Delivery failed"
                             processed_statuses += 1
@@ -389,11 +419,11 @@ class NotificationService:
         serialized_recent = [
             {
                 "id": r.id,
-                "recipient_phone": r.recipient_phone,
+                "recipient_phone": mask_phone(r.recipient_phone) if r.recipient_phone else "",
                 "recipient_name": r.recipient_name,
                 "channel": r.channel,
                 "event_type": r.event_type,
-                "message_body": r.message_body,
+                "message_body": re.sub(r"(secure=)[A-Za-z0-9_-]+", r"\1[REDACTED]", r.message_body or ""),
                 "status": r.status,
                 "delivery_status": getattr(r, "delivery_status", r.status),
                 "meta_message_id": getattr(r, "meta_message_id", None),
@@ -485,7 +515,15 @@ class NotificationService:
             db, patient.phone, patient.name, "whatsapp", "checkin_confirmed", body, "token", token.id, language=lang
         )
 
-    def notify_turn_approaching(self, db: Session, token, patient, people_ahead: int, lang: str = "en"):
+    def notify_turn_approaching(
+        self,
+        db: Session,
+        token,
+        patient,
+        people_ahead: int,
+        lang: str = "en",
+        auto_commit: bool = True,
+    ):
         dept_name = token.department.name if token.department else "OPD"
 
         if lang == "hi":
@@ -508,7 +546,16 @@ class NotificationService:
             )
 
         return self.dispatch(
-            db, patient.phone, patient.name, "whatsapp", "turn_approaching", body, "token", token.id, language=lang
+            db,
+            patient.phone,
+            patient.name,
+            "whatsapp",
+            "turn_approaching",
+            body,
+            "token",
+            token.id,
+            language=lang,
+            auto_commit=auto_commit,
         )
 
     def notify_doctor_called(self, db: Session, token, patient, doctor, lang: str = "en"):

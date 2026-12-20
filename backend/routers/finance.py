@@ -3,9 +3,11 @@ from datetime import date, datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from backend.auth import get_current_actor, get_current_patient, log_security_audit, require_admin, require_staff
+from backend.config import get_hospital_now, get_hospital_today
 from backend.db import get_db
 from backend.models import BillingInvoice, Department, HospitalExpense, Patient, Token, User
 from backend.rate_limit import get_client_ip, rate_limit
@@ -28,7 +30,7 @@ from backend.services.finance_service import (
     serialize_expense,
     serialize_invoice,
 )
-from backend.services.otp_service import OTPError, normalize_phone
+from backend.services.otp_service import OTPError, normalize_phone, normalize_patient_phone_or_key
 
 router = APIRouter(prefix="/api/finance", tags=["Revenue & Expenses"])
 
@@ -73,7 +75,7 @@ def _find_billing_target(
 
     if payload.patient_phone:
         try:
-            clean_phone = normalize_phone(payload.patient_phone)
+            clean_phone = normalize_patient_phone_or_key(payload.patient_phone)
         except OTPError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.message)
         patient = db.query(Patient).filter(Patient.phone == clean_phone).first()
@@ -85,7 +87,7 @@ def _find_billing_target(
             phone=clean_phone,
             age=35,
             gender="other",
-            created_at=datetime.now(),
+            created_at=get_hospital_now(),
         )
         db.add(patient)
         db.flush()
@@ -125,7 +127,7 @@ def get_billing_desk_summary(
 ):
     """Reception & Admin billing desk snapshot for today's collections without staff payroll exposure."""
     _ = current_user
-    today_start = datetime.combine(date.today(), datetime.min.time())
+    today_start = datetime.combine(get_hospital_today(), datetime.min.time())
     today_invoices = db.query(BillingInvoice).filter(BillingInvoice.created_at >= today_start).all()
     collected_today = round(sum(i.paid_amount or 0.0 for i in today_invoices), 2)
     pending_today = round(
@@ -164,16 +166,23 @@ def list_billing_invoices(
     if patient_id is not None:
         q = q.filter(BillingInvoice.patient_id == patient_id)
 
-    rows = q.order_by(BillingInvoice.created_at.desc(), BillingInvoice.id.desc()).limit(limit).all()
     if search and search.strip():
-        needle = search.strip().lower()
-        rows = [
-            r for r in rows
-            if needle in (r.invoice_number or "").lower()
-            or needle in (r.patient.name if r.patient else "").lower()
-            or needle in (r.patient.phone if r.patient else "").lower()
-            or needle in (r.token.token_number if r.token else "").lower()
-        ]
+        escaped = search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        q = (
+            q.outerjoin(Patient, BillingInvoice.patient_id == Patient.id)
+            .outerjoin(Token, BillingInvoice.token_id == Token.id)
+            .filter(
+                or_(
+                    BillingInvoice.invoice_number.ilike(pattern, escape="\\"),
+                    Patient.name.ilike(pattern, escape="\\"),
+                    Patient.phone.ilike(pattern, escape="\\"),
+                    Token.token_number.ilike(pattern, escape="\\"),
+                )
+            )
+        )
+
+    rows = q.order_by(BillingInvoice.created_at.desc(), BillingInvoice.id.desc()).limit(limit).all()
     return [serialize_invoice(r) for r in rows]
 
 
@@ -209,7 +218,7 @@ def create_billing_invoice(
         waive=False,
     )
 
-    now = datetime.now()
+    now = get_hospital_now()
     inv = BillingInvoice(
         invoice_number=generate_invoice_number(now),
         patient_id=patient.id,
@@ -249,7 +258,11 @@ def create_billing_invoice(
     return serialize_invoice(inv)
 
 
-@router.patch("/invoices/{invoice_id}/pay", response_model=BillingInvoiceResponse)
+@router.patch(
+    "/invoices/{invoice_id}/pay",
+    response_model=BillingInvoiceResponse,
+    dependencies=[Depends(rate_limit(scope="finance_pay", max_requests=30, window_seconds=60))],
+)
 def collect_invoice_payment(
     invoice_id: int,
     payload: BillingPaymentCollectRequest,
@@ -265,34 +278,81 @@ def collect_invoice_payment(
     if inv.payment_status == "waived" and payload.waive:
         return serialize_invoice(inv)
 
+    expected_status = inv.payment_status
+    expected_paid = float(inv.paid_amount or 0.0)
+    now = get_hospital_now()
+
     if payload.waive:
-        inv.payment_status = "waived"
-        inv.collected_by_username = current_user.username
+        update_values = {
+            "payment_status": "waived",
+            "collected_by_username": current_user.username,
+        }
         if payload.notes:
-            inv.notes = payload.notes.strip()
+            update_values["notes"] = payload.notes.strip()
+        updated_rows = (
+            db.query(BillingInvoice)
+            .filter(
+                BillingInvoice.id == inv.id,
+                BillingInvoice.payment_status == expected_status,
+                BillingInvoice.paid_amount == expected_paid,
+            )
+            .update(update_values, synchronize_session=False)
+        )
+        if updated_rows != 1:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Invoice state changed concurrently. Refresh and retry.",
+            )
     else:
-        if payload.amount <= 0 and inv.paid_amount >= inv.total_amount:
+        if inv.payment_status == "waived":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Cannot collect payment on a waived invoice.")
+        remaining_due = round(max(0.0, (inv.total_amount or 0.0) - expected_paid), 2)
+        if remaining_due <= 0.0:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invoice is already fully paid.")
         if payload.amount <= 0:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Payment amount must be greater than zero.")
-        new_paid = (inv.paid_amount or 0.0) + float(payload.amount)
+        if float(payload.amount) > round(remaining_due + 0.01, 2):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Payment amount exceeds remaining balance due ({remaining_due:.2f}).",
+            )
+        new_paid = expected_paid + float(payload.amount)
         paid_amt, pay_status, pay_method = resolve_payment_state(
             inv.total_amount,
             new_paid,
             payload.payment_method,
             waive=False,
         )
-        inv.paid_amount = paid_amt
-        inv.payment_status = pay_status
-        inv.payment_method = pay_method
-        inv.collected_by_username = current_user.username
-        inv.paid_at = datetime.now()
+        update_values = {
+            "paid_amount": paid_amt,
+            "payment_status": pay_status,
+            "payment_method": pay_method,
+            "collected_by_username": current_user.username,
+            "paid_at": now,
+        }
         if payload.insurance_provider:
-            inv.insurance_provider = payload.insurance_provider.strip()
+            update_values["insurance_provider"] = payload.insurance_provider.strip()
         if payload.insurance_claim_id:
-            inv.insurance_claim_id = payload.insurance_claim_id.strip()
+            update_values["insurance_claim_id"] = payload.insurance_claim_id.strip()
         if payload.notes:
-            inv.notes = payload.notes.strip()
+            update_values["notes"] = payload.notes.strip()
+
+        updated_rows = (
+            db.query(BillingInvoice)
+            .filter(
+                BillingInvoice.id == inv.id,
+                BillingInvoice.payment_status == expected_status,
+                BillingInvoice.paid_amount == expected_paid,
+            )
+            .update(update_values, synchronize_session=False)
+        )
+        if updated_rows != 1:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Invoice state changed concurrently. Refresh and retry.",
+            )
 
     db.commit()
     db.refresh(inv)
@@ -401,7 +461,7 @@ def record_hospital_expense(
         if not dept:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Department not found")
 
-    incurred_d = date.today()
+    incurred_d = get_hospital_today()
     if payload.incurred_date:
         try:
             incurred_d = date.fromisoformat(payload.incurred_date)
@@ -420,7 +480,7 @@ def record_hospital_expense(
         incurred_date=incurred_d,
         notes=payload.notes.strip() if payload.notes else None,
         recorded_by_username=current_user.username,
-        created_at=datetime.now(),
+        created_at=get_hospital_now(),
     )
     db.add(exp)
     db.commit()
@@ -474,7 +534,10 @@ def delete_hospital_expense(
     return {"success": True, "deleted_id": expense_id}
 
 
-@router.get("/export-csv")
+@router.get(
+    "/export-csv",
+    dependencies=[Depends(rate_limit(scope="finance_export", max_requests=15, window_seconds=60))],
+)
 def export_finance_csv(
     range: str = Query("30d", pattern="^(today|7d|30d|all)$"),
     department_id: Optional[int] = Query(None),
@@ -488,6 +551,6 @@ def export_finance_csv(
         content=csv_data,
         media_type="text/csv",
         headers={
-            "Content-Disposition": f"attachment; filename=healpath_finance_{range}_{date.today().isoformat()}.csv"
+            "Content-Disposition": f"attachment; filename=healpath_finance_{range}_{get_hospital_today().isoformat()}.csv"
         },
     )

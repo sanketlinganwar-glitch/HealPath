@@ -8,11 +8,12 @@ from typing import Optional, Any, Dict
 from urllib.parse import urlparse, parse_qs
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 import backend.config as app_config
-from backend.auth import get_current_actor_optional, log_security_audit
+from backend.auth import get_current_actor_optional, log_security_audit, sign_qr_value, verify_qr_signature
 from backend.db import get_db
 from backend.models import Appointment, Patient, Token, Message
 from backend.rate_limit import rate_limit, get_client_ip
@@ -29,6 +30,7 @@ router = APIRouter(prefix="/api/checkin", tags=["checkin"])
 
 class QRCheckInRequest(BaseModel):
     """Universal payload accepted by QR scanner and manual arrival check-in."""
+    model_config = ConfigDict(extra="forbid")
     code: Optional[str] = Field(None, max_length=500)
     token: Optional[str] = Field(None, max_length=500)
     sig: Optional[str] = Field(None, max_length=256)
@@ -37,20 +39,15 @@ class QRCheckInRequest(BaseModel):
 
 
 def _verify_hmac_sig(value: str, sig: str) -> bool:
-    if not value or not sig:
-        return False
-    expected = hmac.new(
-        app_config.QR_SECRET.encode("utf-8"),
-        value.strip().encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest()
-    return hmac.compare_digest(expected, sig.strip())
+    return verify_qr_signature(value, sig)
 
 
 def _clean_phone_digits(phone: Optional[str]) -> str:
     if not phone:
         return ""
     digits = "".join(ch for ch in str(phone) if ch.isdigit())
+    if len(digits) == 12 and digits.startswith("00"):
+        return digits
     return digits[-10:] if len(digits) >= 10 else digits
 
 
@@ -161,7 +158,7 @@ def _parse_qr_payload(payload: QRCheckInRequest) -> Dict[str, Any]:
         extracted["token_number"] = upper_cand
     elif re.fullmatch(r"[0-9a-f]{24,64}", candidate.lower()) and not extracted["secure_hash"]:
         extracted["secure_hash"] = candidate.lower()
-    elif len(_clean_phone_digits(candidate)) == 10 and candidate.replace("+", "").replace("-", "").replace(" ", "").isdigit():
+    elif len(_clean_phone_digits(candidate)) in (10, 12) and candidate.replace("+", "").replace("-", "").replace(" ", "").isdigit():
         if not extracted["phone"]:
             extracted["phone"] = _clean_phone_digits(candidate)
 
@@ -174,8 +171,10 @@ def _redact_checkin_payload(
     appt_dict: Optional[dict],
     actor: Optional[dict],
     patient_id: Optional[int],
+    allow_capability_secret: bool = True,
+    allow_display_name: bool = True,
 ) -> tuple[Optional[dict], Optional[dict]]:
-    """Redact phone numbers and clinical notes from unauthenticated kiosk QR check-in responses."""
+    """Redact phone numbers, demographics, clinical notes, and optionally secure_hash from unauthenticated kiosk QR responses."""
     is_authorized_full = bool(
         actor and (
             actor["type"] == "staff"
@@ -185,17 +184,39 @@ def _redact_checkin_payload(
     if is_authorized_full:
         return token_dict, appt_dict
 
+    def _minimize_patient_obj(p_obj: Optional[dict]) -> None:
+        if not isinstance(p_obj, dict):
+            return
+        if p_obj.get("phone"):
+            p_obj["phone"] = mask_phone(p_obj["phone"])
+        if not allow_display_name:
+            p_obj["name"] = "Patient"
+        p_obj["age"] = 0
+        p_obj["gender"] = "other"
+        p_obj["uhid"] = None
+        p_obj["blood_group"] = None
+        p_obj["allergies"] = None
+        p_obj["medical_history"] = None
+
     if token_dict and isinstance(token_dict, dict):
-        if isinstance(token_dict.get("patient"), dict) and token_dict["patient"].get("phone"):
-            token_dict["patient"]["phone"] = mask_phone(token_dict["patient"]["phone"])
-        if "symptoms" in token_dict:
-            token_dict["symptoms"] = None
+        _minimize_patient_obj(token_dict.get("patient"))
+        for sensitive_field in (
+            "symptoms",
+            "emergency_reason",
+            "emergency_flagged_by",
+            "emergency_verified_by",
+        ):
+            if sensitive_field in token_dict:
+                token_dict[sensitive_field] = None
+        if not allow_capability_secret:
+            token_dict["secure_hash"] = None
 
     if appt_dict and isinstance(appt_dict, dict):
-        if isinstance(appt_dict.get("patient"), dict) and appt_dict["patient"].get("phone"):
-            appt_dict["patient"]["phone"] = mask_phone(appt_dict["patient"]["phone"])
+        _minimize_patient_obj(appt_dict.get("patient"))
         if "notes" in appt_dict:
             appt_dict["notes"] = None
+        if not allow_capability_secret and "qr_tracking_url" in appt_dict:
+            appt_dict["qr_tracking_url"] = None
 
     return token_dict, appt_dict
 
@@ -210,12 +231,16 @@ def _build_checkin_response(
     appt_dict: Optional[dict],
     actor: Optional[dict] = None,
     patient_id: Optional[int] = None,
+    allow_capability_secret: bool = True,
+    allow_display_name: bool = True,
 ) -> dict:
     token_dict, appt_dict = _redact_checkin_payload(
         token_dict=token_dict,
         appt_dict=appt_dict,
         actor=actor,
         patient_id=patient_id,
+        allow_capability_secret=allow_capability_secret,
+        allow_display_name=allow_display_name,
     )
     patient_obj = (token_dict or {}).get("patient") or (appt_dict or {}).get("patient") or {}
     return {
@@ -234,7 +259,7 @@ def _build_checkin_response(
         "room": (token_dict or {}).get("room") or (appt_dict or {}).get("room"),
         "qr_tracking_url": (
             f"#/patient/track/{token_dict['id']}?secure={token_dict.get('secure_hash') or ''}"
-            if token_dict and token_dict.get("id")
+            if token_dict and token_dict.get("id") and (allow_capability_secret or token_dict.get("secure_hash"))
             else None
         ),
     }
@@ -245,7 +270,14 @@ def _handle_appointment_checkin(
     appt: Appointment,
     input_phone: str,
     actor: Optional[dict] = None,
+    allow_capability_secret: bool = True,
 ) -> dict:
+    if actor and actor["type"] == "patient" and appt.patient_id != actor["patient"].id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: cannot check in another patient's appointment.",
+        )
+
     if input_phone and appt.patient:
         acct_phone = _clean_phone_digits(appt.patient.phone)
         if acct_phone and acct_phone != input_phone:
@@ -276,6 +308,7 @@ def _handle_appointment_checkin(
             appt_dict=format_appointment_response(appt),
             actor=actor,
             patient_id=appt.patient_id,
+            allow_capability_secret=allow_capability_secret,
         )
 
     if appt.status != "booked":
@@ -295,6 +328,7 @@ def _handle_appointment_checkin(
         appt_dict=format_appointment_response(appt),
         actor=actor,
         patient_id=appt.patient_id,
+        allow_capability_secret=allow_capability_secret,
     )
 
 
@@ -305,7 +339,14 @@ def _handle_token_verification(
     *,
     has_cryptographic_proof: bool = False,
     actor: Optional[dict] = None,
+    allow_capability_secret: bool = False,
 ) -> dict:
+    if actor and actor["type"] == "patient" and token_obj.patient_id != actor["patient"].id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: cannot verify another patient's OPD token.",
+        )
+
     if input_phone and token_obj.patient:
         acct_phone = _clean_phone_digits(token_obj.patient.phone)
         if acct_phone and acct_phone != input_phone:
@@ -324,6 +365,7 @@ def _handle_token_verification(
             appt_dict=None,
             actor=actor,
             patient_id=token_obj.patient_id,
+            allow_capability_secret=allow_capability_secret,
         )
 
     if token_obj.status == "skipped":
@@ -345,7 +387,13 @@ def _handle_token_verification(
                 detail="Mobile number verification or signed QR pass is required to restore a skipped token.",
             )
 
-        now = datetime.now()
+        if token_obj.token_date != app_config.get_hospital_today():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This skipped token is from a previous day. Please register for a fresh OPD token.",
+            )
+
+        now = app_config.get_hospital_now()
         token_obj.status = "waiting"
         token_obj.sort_time = now
         token_obj.near_notified = False
@@ -372,6 +420,7 @@ def _handle_token_verification(
             appt_dict=None,
             actor=actor,
             patient_id=token_obj.patient_id,
+            allow_capability_secret=allow_capability_secret,
         )
 
     # waiting or in_progress
@@ -388,6 +437,7 @@ def _handle_token_verification(
         appt_dict=None,
         actor=actor,
         patient_id=token_obj.patient_id,
+        allow_capability_secret=allow_capability_secret,
     )
 
 
@@ -399,17 +449,22 @@ def _execute_universal_checkin(
     actor: Optional[dict] = None,
 ) -> dict:
     hints = _parse_qr_payload(payload)
-    has_sig = False
+    sig_matches_code = False
+    sig_matches_token = False
+    sig_matches_uhid = False
+    sig_matches_raw = False
 
-    # Verify HMAC signature ONLY if explicitly provided (legacy Express QR passes)
+    # Verify HMAC signature specifically against the identifier being presented (blocks cross-field sig confusion)
     if hints["sig"]:
-        sig_target = hints["code"] or hints["token_number"] or hints["raw"]
-        if not _verify_hmac_sig(sig_target, hints["sig"]):
+        sig_matches_code = bool(hints["code"] and _verify_hmac_sig(hints["code"], hints["sig"]))
+        sig_matches_token = bool(hints["token_number"] and _verify_hmac_sig(hints["token_number"], hints["sig"]))
+        sig_matches_uhid = bool(hints["uhid"] and _verify_hmac_sig(hints["uhid"], hints["sig"]))
+        sig_matches_raw = bool(hints["raw"] and _verify_hmac_sig(hints["raw"], hints["sig"]))
+        if not any((sig_matches_code, sig_matches_token, sig_matches_uhid, sig_matches_raw)):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid or tampered QR pass cryptographic signature.",
             )
-        has_sig = True
 
     if not any([
         hints["code"],
@@ -426,27 +481,56 @@ def _execute_universal_checkin(
             detail="Please scan a valid QR pass or enter an Appointment Code, Token Number, UHID, or Mobile Number.",
         )
 
-    # Guard against unauthenticated sequential integer ID enumeration
+    # Guard against unauthenticated sequential integer ID enumeration and cross-parameter sig confusion
     is_authenticated_staff = bool(actor and actor["type"] == "staff")
-    if (hints["appointment_id"] or hints["token_id"]) and not (
-        is_authenticated_staff or hints["phone"] or hints["secure_hash"] or has_sig
-    ):
+    is_authenticated_patient = bool(actor and actor["type"] == "patient")
+    is_authenticated_actor = bool(is_authenticated_staff or is_authenticated_patient)
+    has_non_sequential_lookup = bool(
+        hints["code"]
+        or hints["secure_hash"]
+        or (hints["token_number"] and sig_matches_token)
+        or (hints["raw"] and sig_matches_raw)
+        or (hints["uhid"] and sig_matches_uhid)
+    )
+    if (hints["appointment_id"] or hints["token_id"]) and not is_authenticated_actor and not has_non_sequential_lookup:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Sequential pass lookup requires mobile number verification or staff login.",
+            detail="Sequential pass lookup requires authentication or a signed QR pass.",
         )
 
-    # 1. Appointment lookup by Appointment ID or Appointment Code (APT-...)
+    # 1. Appointment lookup by Appointment ID (authenticated only) or exact case-insensitive Appointment Code
     appt = None
-    if hints["appointment_id"]:
+    appt_matched_via = None
+    if hints["appointment_id"] and is_authenticated_actor:
         appt = db.query(Appointment).filter(Appointment.id == hints["appointment_id"]).first()
+        if appt:
+            appt_matched_via = "id"
     if not appt and hints["code"]:
-        appt = db.query(Appointment).filter(Appointment.appointment_code.ilike(hints["code"])).first()
+        appt = db.query(Appointment).filter(
+            func.upper(Appointment.appointment_code) == hints["code"].strip().upper()
+        ).first()
+        if appt:
+            appt_matched_via = "code"
     if not appt and hints["raw"] and not hints["raw"].isdigit():
-        appt = db.query(Appointment).filter(Appointment.appointment_code.ilike(hints["raw"])).first()
+        appt = db.query(Appointment).filter(
+            func.upper(Appointment.appointment_code) == hints["raw"].strip().upper()
+        ).first()
+        if appt:
+            appt_matched_via = "raw"
 
     if appt:
-        resp = _handle_appointment_checkin(db, appt, hints["phone"], actor=actor)
+        allow_sec = bool(
+            is_authenticated_staff
+            or (appt_matched_via == "code" and (not hints["sig"] or sig_matches_code))
+            or (appt_matched_via == "raw" and (not hints["sig"] or sig_matches_raw))
+        )
+        resp = _handle_appointment_checkin(
+            db,
+            appt,
+            hints["phone"],
+            actor=actor,
+            allow_capability_secret=allow_sec,
+        )
         log_security_audit(
             db,
             actor_type=actor["role"] if actor else "kiosk_public",
@@ -459,38 +543,67 @@ def _execute_universal_checkin(
         )
         return resp
 
-    # 2. Token lookup by secure_hash, token_id, or token_number
+    # 2. Token lookup by secure_hash, token_id (authenticated only), or exact case-insensitive token_number
     tok = None
-    has_secure_proof = has_sig
+    tok_matched_via = None
     if hints["secure_hash"]:
         tok = db.query(Token).filter(Token.secure_hash == hints["secure_hash"]).first()
         if tok:
-            has_secure_proof = True
-    if not tok and hints["token_id"]:
+            tok_matched_via = "secure_hash"
+    if not tok and hints["token_id"] and is_authenticated_actor:
         tok = db.query(Token).filter(Token.id == hints["token_id"]).first()
+        if tok:
+            tok_matched_via = "token_id"
     if not tok and hints["token_number"]:
-        today = date.today()
+        today = app_config.get_hospital_today()
+        tok_upper = hints["token_number"].strip().upper()
         tok = (
             db.query(Token)
-            .filter(Token.token_number.ilike(hints["token_number"]), Token.token_date == today)
+            .filter(func.upper(Token.token_number) == tok_upper, Token.token_date == today)
             .order_by(Token.created_at.desc())
             .first()
         )
         if not tok:
             tok = (
                 db.query(Token)
-                .filter(Token.token_number.ilike(hints["token_number"]))
+                .filter(func.upper(Token.token_number) == tok_upper)
                 .order_by(Token.created_at.desc())
                 .first()
             )
+        if tok:
+            tok_matched_via = "token_number"
+
+    # Proof is bound strictly to the exact identifier that matched the resolved token (blocks cross-field bypass)
+    has_secure_proof = bool(
+        tok_matched_via == "secure_hash"
+        or (tok_matched_via == "token_number" and sig_matches_token)
+        or (tok_matched_via == "raw" and sig_matches_raw)
+    )
 
     if tok:
+        if not (has_secure_proof or is_authenticated_staff or is_authenticated_patient):
+            log_security_audit(
+                db,
+                actor_type="kiosk_public",
+                actor_id=None,
+                action="qr_checkin_token",
+                resource_type="token",
+                resource_id=str(tok.id),
+                outcome="denied",
+                detail="Rejected bare token number lookup without QR secret or auth",
+                ip_address=get_client_ip(request) if request else None,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Token check-in requires scanning the QR pass or signing in.",
+            )
         resp = _handle_token_verification(
             db,
             tok,
             hints["phone"],
             has_cryptographic_proof=has_secure_proof,
             actor=actor,
+            allow_capability_secret=bool(has_secure_proof or is_authenticated_staff),
         )
         log_security_audit(
             db,
@@ -504,14 +617,61 @@ def _execute_universal_checkin(
         )
         return resp
 
-    # 3. Patient lookup by UHID or 10-digit Phone Number
+    # 3. Patient lookup by exact UHID / Phone — NEVER accept bare UHID or phone without auth or HMAC signature
+    has_signed_uhid = bool(hints["uhid"] and hints["sig"] and sig_matches_uhid)
+    if hints["uhid"] or hints["phone"]:
+        if not (is_authenticated_staff or is_authenticated_patient or has_signed_uhid):
+            log_security_audit(
+                db,
+                actor_type="kiosk_public",
+                actor_id=None,
+                action="qr_checkin_patient_lookup",
+                resource_type="patient",
+                outcome="denied",
+                detail="Rejected unauthenticated UHID/phone check-in without HMAC signature",
+                ip_address=get_client_ip(request) if request else None,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Patient authentication or a signed Health ID QR pass is required for check-in.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
     patient = None
     if hints["uhid"]:
-        patient = db.query(Patient).filter(Patient.uhid.ilike(hints["uhid"])).first()
+        patient = db.query(Patient).filter(func.upper(Patient.uhid) == hints["uhid"].strip().upper()).first()
     if not patient and hints["phone"]:
         patient = db.query(Patient).filter(Patient.phone == hints["phone"]).first()
 
+    if is_authenticated_patient and (not patient or patient.id != actor["patient"].id):
+        log_security_audit(
+            db,
+            actor_type="patient",
+            actor_id=actor["patient"].id,
+            action="qr_checkin_patient_lookup",
+            resource_type="patient",
+            resource_id=str(patient.id) if patient else None,
+            outcome="denied",
+            ip_address=get_client_ip(request) if request else None,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: cannot check in using another patient's Health ID or mobile number.",
+        )
+
     if patient:
+        def _audit_patient_path(res_type: str, res_id: int):
+            log_security_audit(
+                db,
+                actor_type=actor["role"] if actor else "kiosk_public",
+                actor_id=(actor["user"].id if actor and actor["type"] == "staff" else (actor["patient"].id if actor else None)),
+                action="qr_checkin_patient_lookup",
+                resource_type=res_type,
+                resource_id=str(res_id),
+                outcome="success",
+                ip_address=get_client_ip(request) if request else None,
+            )
+
         # Prioritize pending booked appointment for check-in
         booked_appt = (
             db.query(Appointment)
@@ -520,26 +680,34 @@ def _execute_universal_checkin(
             .first()
         )
         if booked_appt:
-            return _handle_appointment_checkin(db, booked_appt, hints["phone"], actor=actor)
+            resp = _handle_appointment_checkin(
+                db, booked_appt, hints["phone"], actor=actor, allow_capability_secret=bool(has_signed_uhid or is_authenticated_staff)
+            )
+            _audit_patient_path("appointment", booked_appt.id)
+            return resp
 
-        # Next check if patient already has an active waiting/in_progress/skipped token
+        # Next check if patient already has an active waiting/in_progress/skipped token today
         active_tok = (
             db.query(Token)
             .filter(
                 Token.patient_id == patient.id,
+                Token.token_date == app_config.get_hospital_today(),
                 Token.status.in_(["waiting", "in_progress", "skipped"]),
             )
             .order_by(Token.created_at.desc())
             .first()
         )
         if active_tok:
-            return _handle_token_verification(
+            resp = _handle_token_verification(
                 db,
                 active_tok,
                 hints["phone"],
-                has_cryptographic_proof=has_sig,
+                has_cryptographic_proof=has_signed_uhid,
                 actor=actor,
+                allow_capability_secret=bool(has_signed_uhid or is_authenticated_staff),
             )
+            _audit_patient_path("token", active_tok.id)
+            return resp
 
         # Or checked-in appointment
         checked_appt = (
@@ -549,11 +717,15 @@ def _execute_universal_checkin(
             .first()
         )
         if checked_appt:
-            return _handle_appointment_checkin(db, checked_appt, hints["phone"], actor=actor)
+            resp = _handle_appointment_checkin(
+                db, checked_appt, hints["phone"], actor=actor, allow_capability_secret=bool(has_signed_uhid or is_authenticated_staff)
+            )
+            _audit_patient_path("appointment", checked_appt.id)
+            return resp
 
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"No active booked appointment or OPD token found for patient {patient.name}.",
+            detail="No active booked appointment or OPD token found.",
         )
 
     raise HTTPException(

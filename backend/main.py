@@ -1,4 +1,5 @@
 import logging
+import threading
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
@@ -35,14 +36,23 @@ logger = logging.getLogger("healpath.main")
 
 
 def validate_security_config():
-    jwt_sec = os.getenv("JWT_SECRET")
-    if not jwt_sec or len(jwt_sec.strip()) < 16:
-        if app_config.is_production():
-            logger.critical("[Security] JWT_SECRET missing or short in production; ephemeral secret generated.")
+    jwt_sec = (os.getenv("JWT_SECRET") or os.getenv("JWT_SECRET_KEY") or "").strip()
+    otp_sec = (os.getenv("OTP_HASH_SECRET") or "").strip()
+    qr_sec = (os.getenv("QR_SECRET") or "").strip()
+
+    for label, val in (("JWT_SECRET", jwt_sec), ("OTP_HASH_SECRET", otp_sec), ("QR_SECRET", qr_sec)):
+        if not val or len(val) < 32:
+            if app_config.is_production():
+                logger.critical(
+                    "[Security] %s missing or under 32 bytes in ENV=production; minimum 32-byte key required.",
+                    label,
+                )
+            elif val:
+                logger.warning("[Security] %s is shorter than 32 bytes; upgrade recommended.", label)
+            else:
+                logger.warning("[Security] %s not explicitly set; using development fallback.", label)
         else:
-            logger.warning("[Security] JWT_SECRET not configured; using development secret fallback.")
-    else:
-        logger.info("[Security] JWT_SECRET loaded and active.")
+            logger.info("[Security] %s loaded and compliant (>=32 bytes).", label)
 
     gemini_key = os.getenv("GEMINI_API_KEY")
     if not gemini_key:
@@ -52,28 +62,36 @@ def validate_security_config():
 
 
 _db_initialized = False
+_init_db_lock = threading.Lock()
 
 
 def init_db():
     global _db_initialized
     if _db_initialized:
         return
-    Base.metadata.create_all(bind=engine)
-    migrate_db(engine)
-    db = SessionLocal()
-    try:
-        seed_database(db, force_reset=False)
-    finally:
-        db.close()
-    validate_security_config()
-    _db_initialized = True
+    with _init_db_lock:
+        if _db_initialized:
+            return
+        Base.metadata.create_all(bind=engine)
+        migrate_db(engine)
+        db = SessionLocal()
+        try:
+            seed_database(db, force_reset=False)
+        finally:
+            db.close()
+        validate_security_config()
+        _db_initialized = True
 
 
+if app_config.is_production():
+    app_config.assert_production_secrets()
 init_db()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if app_config.is_production():
+        app_config.assert_production_secrets()
     init_db()
     yield
 
@@ -88,21 +106,6 @@ app = FastAPI(
     openapi_url="/openapi.json" if app_config.ENABLE_API_DOCS else None,
 )
 
-# Restrict trusted Host headers to approved domains
-app.add_middleware(
-    TrustedHostMiddleware,
-    allowed_hosts=app_config.TRUSTED_HOSTS,
-)
-
-# Hardened CORS configuration - explicit allowlist, Bearer token model (no wildcard with credentials)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=app_config.CORS_ALLOWED_ORIGINS,
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With", "X-Hardware-Key"],
-)
-
 _SENSITIVE_NO_STORE_PREFIXES = (
     "/api/patient/",
     "/api/prescriptions/",
@@ -113,24 +116,19 @@ _SENSITIVE_NO_STORE_PREFIXES = (
     "/api/analytics/",
     "/api/staff/",
     "/api/admin/",
+    "/api/notifications/",
+    "/api/hardware",
+    "/api/ot-schedule",
+    "/api/stats",
+    "/api/tokens",
+    "/api/appointments",
+    "/api/queue",
+    "/api/checkin",
+    "/api/chat",
 )
 
 
-@app.middleware("http")
-async def security_and_size_middleware(request: Request, call_next):
-    # Enforce request body limit before endpoint body buffering
-    content_length = request.headers.get("content-length")
-    if content_length:
-        try:
-            if int(content_length) > app_config.MAX_REQUEST_BODY_BYTES:
-                return JSONResponse(
-                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    content={"detail": "Request payload exceeds maximum allowed size."},
-                )
-        except ValueError:
-            pass
-
-    response = await call_next(request)
+def _apply_security_headers(response: JSONResponse, path: str = "") -> JSONResponse:
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -138,13 +136,99 @@ async def security_and_size_middleware(request: Request, call_next):
     response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'self'"
     if app_config.is_production():
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-
-    path = request.url.path or ""
-    if any(path.startswith(prefix) for prefix in _SENSITIVE_NO_STORE_PREFIXES):
+    if any(path.startswith(prefix) for prefix in _SENSITIVE_NO_STORE_PREFIXES) or (
+        path.startswith("/api/doctors/") and path.endswith("/current")
+    ):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
         response.headers["Pragma"] = "no-cache"
-
     return response
+
+
+@app.middleware("http")
+async def security_and_size_middleware(request: Request, call_next):
+    path = request.url.path or ""
+    # Enforce request body limit cleanly for both strict Content-Length and chunked transfers
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        cl_stripped = content_length.strip()
+        if not cl_stripped.isascii() or not cl_stripped.isdigit():
+            return _apply_security_headers(
+                JSONResponse(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    content={"detail": "Invalid Content-Length header."},
+                ),
+                path,
+            )
+        if int(cl_stripped) > app_config.MAX_REQUEST_BODY_BYTES:
+            return _apply_security_headers(
+                JSONResponse(
+                    status_code=413,
+                    content={"detail": "Request payload exceeds maximum allowed size."},
+                ),
+                path,
+            )
+    elif request.method in {"POST", "PUT", "PATCH"}:
+        orig_receive = request._receive
+        total_bytes = 0
+        body_chunks = []
+        more_body = True
+        disconnected = False
+        while more_body:
+            message = await orig_receive()
+            if message.get("type") == "http.request":
+                chunk = message.get("body", b"")
+                total_bytes += len(chunk)
+                if total_bytes > app_config.MAX_REQUEST_BODY_BYTES:
+                    return _apply_security_headers(
+                        JSONResponse(
+                            status_code=413,
+                            content={"detail": "Request payload exceeds maximum allowed size."},
+                        ),
+                        path,
+                    )
+                body_chunks.append(chunk)
+                more_body = bool(message.get("more_body", False))
+            else:
+                disconnected = True
+                break
+        if disconnected:
+            return _apply_security_headers(
+                JSONResponse(
+                    status_code=499,
+                    content={"detail": "Client disconnected before request body completed."},
+                ),
+                path,
+            )
+        cached_body = b"".join(body_chunks)
+        replayed = False
+
+        async def _replay_receive():
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": cached_body, "more_body": False}
+            return await orig_receive()
+
+        request._receive = _replay_receive
+
+    response = await call_next(request)
+    return _apply_security_headers(response, path)
+
+
+# Starlette middleware runs LIFO: register CORSMiddleware then TrustedHostMiddleware last
+# so TrustedHostMiddleware is outermost (first) and CORS wraps body-limit responses cleanly.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=app_config.CORS_ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With", "X-Hardware-Key"],
+)
+
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=app_config.TRUSTED_HOSTS,
+)
 
 
 @app.exception_handler(RequestValidationError)

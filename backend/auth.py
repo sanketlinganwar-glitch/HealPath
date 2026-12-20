@@ -18,15 +18,25 @@ ACCESS_TOKEN_EXPIRE_HOURS = app_config.ACCESS_TOKEN_EXPIRE_HOURS
 
 security = HTTPBearer(auto_error=False)
 
+PBKDF2_ITERATIONS = 600_000
+
+
 def hash_password(password: str) -> str:
-    """Generate PBKDF2 HMAC SHA-256 hash with random salt."""
+    """Generate OWASP-compliant PBKDF2 HMAC SHA-256 hash (600,000 iterations)."""
     salt = os.urandom(16)
-    pwd_hash = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100000)
-    return f"{salt.hex()}:{pwd_hash.hex()}"
+    pwd_hash = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ITERATIONS)
+    return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt.hex()}${pwd_hash.hex()}"
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify PBKDF2 HMAC SHA-256 password hash in constant time."""
+    """Verify PBKDF2 HMAC SHA-256 hashes (supports upgraded 600k and legacy 100k format)."""
     try:
+        if hashed_password.startswith("pbkdf2_sha256$"):
+            _, iter_str, salt_hex, hash_hex = hashed_password.split("$", 3)
+            iterations = int(iter_str)
+            salt = bytes.fromhex(salt_hex)
+            expected_hash = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), salt, iterations)
+            return hmac.compare_digest(expected_hash.hex(), hash_hex)
         salt_hex, hash_hex = hashed_password.split(":")
         salt = bytes.fromhex(salt_hex)
         expected_hash = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), salt, 100000)
@@ -36,7 +46,10 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 def _decode_jwt(token: str) -> dict:
-    """Decode and strictly verify signature, expiration, issuer, and audience."""
+    """Decode and strictly verify algorithm, signature, expiration, issuer, and audience."""
+    header = jwt.get_unverified_header(token)
+    if header.get("alg") != app_config.JWT_ALGORITHM or app_config.JWT_ALGORITHM not in {"HS256", "HS384", "HS512"}:
+        raise jwt.InvalidAlgorithmError("Disallowed JWT signing algorithm")
     return jwt.decode(
         token,
         app_config.JWT_SECRET,
@@ -91,9 +104,9 @@ def revoke_token_jti(
     """Persist token JTI in the revocation table and prune expired revocations."""
     if not jti:
         return
-    now = datetime.now()
-    # Clean up expired revocation records safely
-    db.query(RevokedToken).filter(RevokedToken.expires_at < now).delete(synchronize_session=False)
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    # Clean up expired revocation records using UTC consistently with JWT exp
+    db.query(RevokedToken).filter(RevokedToken.expires_at < now_utc).delete(synchronize_session=False)
 
     if is_jti_revoked(db, jti):
         db.commit()
@@ -109,7 +122,7 @@ def revoke_token_jti(
             actor_type=actor_type,
             actor_id=actor_id,
             expires_at=expires_at,
-            revoked_at=now,
+            revoked_at=now_utc,
             reason=reason[:80],
         )
     )
@@ -126,6 +139,12 @@ def _validate_session_claims(db: Session, payload: dict, actor) -> None:
         )
 
     jti = payload.get("jti")
+    if "jti" in payload and (not isinstance(jti, str) or not jti.strip()):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token identifier",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     if jti and is_jti_revoked(db, jti):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -136,7 +155,17 @@ def _validate_session_claims(db: Session, payload: dict, actor) -> None:
     actor_sv = int(getattr(actor, "session_version", 1) or 1)
     token_sv = payload.get("sv")
     if token_sv is not None:
-        if int(token_sv) != actor_sv:
+        try:
+            if isinstance(token_sv, bool):
+                raise ValueError("bool invalid")
+            parsed_sv = int(token_sv)
+        except (TypeError, ValueError):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid session version claim",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        if parsed_sv != actor_sv:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Session has been invalidated; please sign in again",
@@ -250,6 +279,11 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     _validate_session_claims(db, payload, user)
+    if user.role not in ("admin", "receptionist", "doctor"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: invalid staff role",
+        )
     return user
 
 
@@ -269,6 +303,26 @@ def require_admin(current_user: User = Depends(get_current_user)) -> User:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access forbidden: admin role required",
+        )
+    return current_user
+
+
+def require_doctor(current_user: User = Depends(get_current_user)) -> User:
+    """Require licensed doctor role."""
+    if current_user.role != "doctor":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: licensed doctor role required",
+        )
+    return current_user
+
+
+def require_clinical_staff(current_user: User = Depends(get_current_user)) -> User:
+    """Require clinical/medical role (doctor or admin), blocking receptionist access."""
+    if current_user.role not in ["doctor", "admin"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: clinical staff role required",
         )
     return current_user
 
@@ -428,5 +482,33 @@ def get_current_actor_optional(
         return get_current_actor(credentials=credentials, db=db)
     except HTTPException:
         return None
+
+
+def sign_qr_value(value: str) -> str:
+    """Compute keyed HMAC-SHA256 signature for self-check-in QR identifiers using QR_SECRET."""
+    cleaned = (value or "").strip()
+    return hmac.new(
+        app_config.QR_SECRET.encode("utf-8"),
+        cleaned.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def verify_qr_signature(value: str, sig: str) -> bool:
+    """Constant-time verification of a QR HMAC-SHA256 signature."""
+    if not value or not sig:
+        return False
+    expected = sign_qr_value(value)
+    return hmac.compare_digest(expected, sig.strip())
+
+
+def build_signed_uhid_checkin_path(uhid: Optional[str]) -> Optional[str]:
+    """Return signed relative check-in path (?uhid=...&sig=...) for Patient Health Card QR codes."""
+    if not uhid or not str(uhid).strip():
+        return None
+    from urllib.parse import urlencode
+    cleaned = str(uhid).strip()
+    sig = sign_qr_value(cleaned)
+    return f"/checkin?{urlencode({'uhid': cleaned, 'sig': sig})}"
 
 

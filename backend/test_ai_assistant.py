@@ -312,17 +312,31 @@ class TestAIHealthAssistant(unittest.TestCase):
             "source": "online"
         })
         self.assertEqual(r_token.status_code, 201)
-        token_id = r_token.json()["id"]
+        tok_json = r_token.json()
+        token_id = tok_json["id"]
+        sec_hash = tok_json["secure_hash"]
+        tok_num = tok_json["token_number"]
 
-        # Ask about queue wait passing the token_id
+        # Unauthenticated token_id without secure_hash must not expose token_number
+        r_unauth = client.post("/api/chat", json={
+            "message": "What is my wait time?",
+            "token_id": token_id,
+            "language": "en"
+        })
+        self.assertEqual(r_unauth.status_code, 200)
+        self.assertNotIn(tok_num, r_unauth.json()["reply"])
+
+        # Ask about queue wait passing both token_id and capability secure_hash
         r_chat = client.post("/api/chat", json={
             "message": "What is my wait time?",
             "token_id": token_id,
+            "secure_hash": sec_hash,
             "language": "en"
         })
         self.assertEqual(r_chat.status_code, 200)
         data = r_chat.json()
         self.assertEqual(data["intent"], "queue_status")
+        self.assertIn(tok_num, data["reply"])
 
 
 if __name__ == "__main__":

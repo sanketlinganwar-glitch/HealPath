@@ -1,12 +1,15 @@
 import json
+import hmac
+import re
 import secrets
 import hashlib
-from datetime import datetime
-from typing import Optional, List
+from datetime import date, datetime
+from typing import Any, Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Response, Request
 from sqlalchemy.orm import Session
 
 import backend.config as app_config
+from backend.config import get_hospital_now
 from backend.db import get_db
 from backend.models import Prescription, Doctor, Patient, Token, Appointment, User, PrescriptionVerificationLog
 from backend.schemas import (
@@ -16,14 +19,77 @@ from backend.schemas import (
 )
 from backend.auth import require_staff, get_current_actor, log_security_audit
 from backend.rate_limit import rate_limit, get_client_ip
-from backend.services.otp_service import OTPError, normalize_phone
+from backend.services.otp_service import OTPError, normalize_patient_phone_or_key
 from backend.services.prescription_pdf import generate_prescription_pdf
 
 router = APIRouter(prefix="/api/prescriptions", tags=["prescriptions"])
 
 
+def _normalize_medicines_canonical(medicines: Any) -> str:
+    """Serialize prescription medicines deterministically for HMAC signing & verification."""
+    if medicines is None:
+        items = []
+    elif isinstance(medicines, str):
+        try:
+            items = json.loads(medicines) if medicines.strip() else []
+        except Exception:
+            return medicines.strip()
+    else:
+        items = medicines
+    if not isinstance(items, list):
+        items = []
+    return json.dumps(items, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def compute_prescription_signature_hash(
+    rx_number: str,
+    doctor_name: str,
+    doc_reg: str,
+    patient_id: int,
+    signed_at: datetime,
+    verification_token: str,
+    *,
+    doctor_id: Optional[int] = None,
+    diagnosis: Optional[str] = "",
+    medicines: Any = None,
+    clinical_notes: Optional[str] = "",
+    tests_recommended: Optional[str] = "",
+    follow_up_date: Optional[Any] = None,
+) -> str:
+    """Compute server-keyed HMAC-SHA256 verification digest covering all immutable prescription fields."""
+    if isinstance(follow_up_date, date) and not isinstance(follow_up_date, datetime):
+        follow_up_str = follow_up_date.isoformat()
+    elif isinstance(follow_up_date, datetime):
+        follow_up_str = follow_up_date.date().isoformat()
+    else:
+        follow_up_str = (str(follow_up_date).strip() if follow_up_date else "")
+
+    canonical_payload = json.dumps(
+        {
+            "v": 2,
+            "rx_number": rx_number or "",
+            "verification_token": verification_token or "",
+            "doctor_id": int(doctor_id) if doctor_id is not None else 0,
+            "doctor_name": doctor_name or "",
+            "doc_reg": doc_reg or "",
+            "patient_id": int(patient_id),
+            "diagnosis": (diagnosis or "").strip(),
+            "medicines": _normalize_medicines_canonical(medicines),
+            "clinical_notes": (clinical_notes or "").strip(),
+            "tests_recommended": (tests_recommended or "").strip(),
+            "follow_up_date": follow_up_str,
+            "signed_at": signed_at.replace(microsecond=0).isoformat() if signed_at else "",
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+    )
+    key = (app_config.QR_SECRET or app_config.JWT_SECRET).encode("utf-8")
+    return hmac.new(key, canonical_payload.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
 def generate_prescription_number(db: Session) -> str:
-    year = datetime.now().year
+    year = get_hospital_now().year
     count = db.query(Prescription).count() + 1
     rand_suffix = secrets.token_hex(2).upper()
     return f"RX-{year}-{count:04d}-{rand_suffix}"
@@ -103,7 +169,12 @@ def _audit_actor(db: Session, actor: dict, action: str, resource_type: str, reso
     )
 
 
-@router.post("", response_model=PrescriptionResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=PrescriptionResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(scope="prescription_create", max_requests=30, window_seconds=60))],
+)
 def create_digital_prescription(
     payload: PrescriptionCreate,
     request: Request,
@@ -129,7 +200,7 @@ def create_digital_prescription(
             detail="Access forbidden: only doctors or admins can issue prescriptions.",
         )
 
-    if current_user.role == "doctor" and current_user.doctor_id and current_user.doctor_id != payload.doctor_id:
+    if current_user.role == "doctor" and (not current_user.doctor_id or current_user.doctor_id != payload.doctor_id):
         log_security_audit(
             db,
             actor_type="doctor",
@@ -165,13 +236,25 @@ def create_digital_prescription(
         except ValueError:
             pass
 
-    now = datetime.now()
+    now = get_hospital_now().replace(microsecond=0)
     rx_num = generate_prescription_number(db)
     v_token = secrets.token_hex(16)
 
     doc_reg = doctor.registration_number or "MMC 74218"
-    raw_sig = f"{rx_num}:{doctor.name}:{doc_reg}:{patient.id}:{now.isoformat()}:{v_token}"
-    sig_hash = hashlib.sha256(raw_sig.encode()).hexdigest()
+    sig_hash = compute_prescription_signature_hash(
+        rx_number=rx_num,
+        doctor_name=doctor.name,
+        doc_reg=doc_reg,
+        patient_id=patient.id,
+        signed_at=now,
+        verification_token=v_token,
+        doctor_id=doctor.id,
+        diagnosis=payload.diagnosis,
+        medicines=meds_data,
+        clinical_notes=payload.clinical_notes,
+        tests_recommended=payload.tests_recommended,
+        follow_up_date=follow_up,
+    )
 
     rx = Prescription(
         prescription_number=rx_num,
@@ -226,7 +309,7 @@ def get_my_prescriptions(
         patient: Patient = actor["patient"]
         if phone and phone.strip():
             try:
-                clean_phone = normalize_phone(phone)
+                clean_phone = normalize_patient_phone_or_key(phone)
             except OTPError:
                 raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
             if clean_phone != patient.phone:
@@ -269,7 +352,7 @@ def get_my_prescriptions(
         )
 
     try:
-        clean_phone = normalize_phone(phone)
+        clean_phone = normalize_patient_phone_or_key(phone)
     except OTPError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
@@ -311,10 +394,18 @@ def get_prescription_for_token(
     )
     if not rx:
         token = db.query(Token).filter(Token.id == token_id).first()
-        if token and actor["type"] == "patient" and token.patient_id != actor["patient"].id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
-        if actor["type"] == "staff" and actor["role"] not in ["admin", "doctor"]:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
+        if actor["type"] == "patient":
+            if token and token.patient_id != actor["patient"].id:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
+        elif actor["type"] == "staff":
+            if actor["role"] not in ["admin", "doctor"]:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
+            if (
+                actor["role"] == "doctor"
+                and token
+                and not _doctor_is_authorized_for_patient(db, actor["user"].doctor_id, token.patient_id)
+            ):
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
         return None
 
     _authorize_prescription_read(db, actor, rx)
@@ -332,29 +423,72 @@ def verify_prescription_qr(
     Public QR Verification Endpoint:
     Validates cryptographic authenticity of an issued prescription without exposing patient PII or medicines.
     """
-    rx = db.query(Prescription).filter(Prescription.verification_token == verification_token).first()
+    clean_token = (verification_token or "").strip()
+    if not clean_token or len(clean_token) > 64 or not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", clean_token):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Prescription not found or verification token is invalid.",
+        )
+
+    rx = db.query(Prescription).filter(Prescription.verification_token == clean_token).first()
     if not rx:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Prescription not found or verification token is invalid.",
         )
 
+    # Strictly require signed active status and constant-time HMAC-SHA256 match over all clinical fields
+    integrity_ok = False
+    if (
+        rx.signature_hash
+        and rx.status == "active"
+        and rx.is_signed is True
+        and rx.doctor
+        and rx.prescription_number
+        and rx.verification_token
+        and rx.signed_at
+    ):
+        doc_reg = rx.doctor.registration_number or "MMC 74218"
+        expected_sig = compute_prescription_signature_hash(
+            rx_number=rx.prescription_number,
+            doctor_name=rx.doctor.name,
+            doc_reg=doc_reg,
+            patient_id=rx.patient_id,
+            signed_at=rx.signed_at,
+            verification_token=rx.verification_token,
+            doctor_id=rx.doctor_id,
+            diagnosis=rx.diagnosis,
+            medicines=rx.medicines,
+            clinical_notes=rx.clinical_notes,
+            tests_recommended=rx.tests_recommended,
+            follow_up_date=rx.follow_up_date,
+        )
+        integrity_ok = hmac.compare_digest(str(rx.signature_hash).strip(), expected_sig)
+
     client_ip = get_client_ip(request)
     user_agent = request.headers.get("user-agent", "unknown")[:200]
     log_entry = PrescriptionVerificationLog(
         prescription_id=rx.id,
-        verification_token=verification_token,
+        verification_token=clean_token,
         ip_address=client_ip,
         user_agent=user_agent,
-        status="valid",
-        verified_at=datetime.now(),
+        status="valid" if integrity_ok else "invalid_or_revoked",
+        verified_at=get_hospital_now(),
     )
     db.add(log_entry)
     db.commit()
 
+    displayed_sig = "UNVERIFIED"
+    if integrity_ok and rx.signature_hash:
+        displayed_sig = (
+            rx.signature_hash
+            if rx.signature_hash.startswith("HMAC-SHA256:")
+            else f"HMAC-SHA256:{rx.signature_hash}"
+        )
+
     return {
-        "valid": True,
-        "status": "verified" if rx.status == "active" else rx.status,
+        "valid": integrity_ok,
+        "status": "verified" if integrity_ok else ("revoked" if rx.status != "active" else "tampered"),
         "prescription_number": rx.prescription_number or f"RX-2026-{rx.id:04d}",
         "hospital_name": "Sanjeevan Multispecialty Hospital & Research Institute",
         "hospital_address": "Mahadev Mandir Road, Ratanlal Plots, Yavatmal, Maharashtra 445001",
@@ -363,10 +497,10 @@ def verify_prescription_qr(
         "doctor_registration": rx.doctor.registration_number if rx.doctor else "MMC 74218",
         "department_name": rx.doctor.department.name if rx.doctor and rx.doctor.department else "Outpatient Care",
         "issued_date": rx.created_at.strftime("%d-%b-%Y") if rx.created_at else "",
-        "is_signed": rx.is_signed if rx.is_signed is not None else True,
+        "is_signed": bool(rx.is_signed),
         "signed_at": rx.signed_at.isoformat() if rx.signed_at else (rx.created_at.isoformat() if rx.created_at else None),
-        "signature_hash": f"SHA256:{rx.signature_hash}" if rx.signature_hash and not rx.signature_hash.startswith("SHA256:") else (rx.signature_hash or "SHA256:VERIFIED-OFFICIAL-CLINICAL-RECORD"),
-        "integrity_status": "Clinically verified & cryptographically authentic",
+        "signature_hash": displayed_sig,
+        "integrity_status": "Clinically verified & cryptographically authentic" if integrity_ok else "Signature mismatch or revoked prescription",
     }
 
 

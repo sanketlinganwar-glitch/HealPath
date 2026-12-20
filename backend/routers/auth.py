@@ -13,9 +13,12 @@ from backend.auth import (
     revoke_token_jti,
     verify_password,
 )
-from backend.rate_limit import rate_limit, get_client_ip
+from backend.rate_limit import rate_limit, rate_limiter, get_client_ip
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+_DUMMY_PASSWORD_HASH = hash_password("healpath_constant_time_dummy_secret")
 
 
 @router.post(
@@ -26,8 +29,12 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
     """Authenticate active staff/doctor/admin user and issue versioned JWT bearer token."""
     client_ip = get_client_ip(request)
+    normalized_user = (payload.username or "").strip().lower()
+    if normalized_user:
+        rate_limiter.check(f"staff_login_acct:{client_ip}:{normalized_user}", max_requests=15, window_seconds=60)
     user = db.query(User).filter(User.username == payload.username).first()
-    if not user or not verify_password(payload.password, user.password_hash):
+    password_valid = verify_password(payload.password, user.password_hash if user else _DUMMY_PASSWORD_HASH)
+    if not user or not password_valid:
         log_security_audit(
             db,
             actor_type="staff",
@@ -86,6 +93,7 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     return {
         "access_token": access_token,
         "token_type": "bearer",
+        "user_id": user.id,
         "role": user.role,
         "name": user.name,
         "doctor_id": user.doctor_id,
@@ -127,7 +135,10 @@ def staff_logout(
     return {"status": "success", "message": "Session revoked cleanly."}
 
 
-@router.post("/change-password")
+@router.post(
+    "/change-password",
+    dependencies=[Depends(rate_limit(scope="staff_change_pw", max_requests=10, window_seconds=60))],
+)
 def change_staff_password(
     payload: ChangePasswordRequest,
     request: Request,

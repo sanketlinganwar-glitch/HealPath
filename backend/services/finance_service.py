@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
+from backend.config import get_hospital_now, get_hospital_today
 from backend.models import BillingInvoice, HospitalExpense
 
 DEPARTMENT_DEFAULT_OPD_FEES: Dict[str, float] = {
@@ -42,19 +43,20 @@ EXPENSE_CATEGORY_LABELS: Dict[str, str] = {
 def sanitize_csv_cell(value: Any) -> str:
     """Neutralize spreadsheet formula injection characters before CSV output."""
     text = str(value if value is not None else "")
-    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+    stripped = text.lstrip(" \n\r\t")
+    if (text and text[0] in ("=", "+", "-", "@", "\t", "\r")) or (stripped and stripped[0] in ("=", "+", "-", "@")):
         return "'" + text
     return text
 
 
 def generate_invoice_number(now: Optional[datetime] = None) -> str:
-    dt = now or datetime.now()
-    return f"INV-{dt.year}-{dt.strftime('%m%d')}-{secrets.token_hex(2).upper()}"
+    dt = now or get_hospital_now()
+    return f"INV-{dt.year}-{dt.strftime('%m%d')}-{secrets.token_hex(3).upper()}"
 
 
 def generate_expense_number(incurred: Optional[date] = None) -> str:
-    d = incurred or date.today()
-    return f"EXP-{d.year}-{d.strftime('%m%d')}-{secrets.token_hex(2).upper()}"
+    d = incurred or get_hospital_today()
+    return f"EXP-{d.year}-{d.strftime('%m%d')}-{secrets.token_hex(3).upper()}"
 
 
 def compute_invoice_totals(
@@ -158,7 +160,7 @@ def serialize_expense(exp: HospitalExpense) -> Dict[str, Any]:
 
 def _resolve_date_bounds(time_range: str) -> Tuple[Optional[date], date, int]:
     """Return inclusive (start_date, end_date, chart_days) for finance queries."""
-    today = date.today()
+    today = get_hospital_today()
     if time_range == "today":
         return today, today, 1
     if time_range == "7d":
@@ -226,7 +228,8 @@ def compute_finance_analytics(
         collected_revenue += paid
 
         if inv.payment_status == "waived":
-            waived_amount += total
+            # Only waive uncollected portion so partially paid + waived invoices never inflate collection rate > 100%
+            waived_amount += round(max(0.0, total - paid), 2)
         else:
             due = round(max(0.0, total - paid), 2)
             pending_receivables += due
@@ -256,9 +259,13 @@ def compute_finance_analytics(
             daily_buckets[inv_date_iso]["collected"] = round(daily_buckets[inv_date_iso]["collected"] + paid, 2)
 
     total_expenses = 0.0
+    pending_expenses = 0.0
     exp_by_cat: Dict[str, float] = {}
     for exp in expenses:
         amt = round(exp.amount or 0.0, 2)
+        if exp.status == "pending":
+            pending_expenses += amt
+            continue
         total_expenses += amt
         cat_label = EXPENSE_CATEGORY_LABELS.get(exp.category, exp.category)
         exp_by_cat[cat_label] = round(exp_by_cat.get(cat_label, 0.0) + amt, 2)
@@ -275,10 +282,11 @@ def compute_finance_analytics(
     pending_receivables = round(pending_receivables, 2)
     waived_amount = round(waived_amount, 2)
     total_expenses = round(total_expenses, 2)
+    pending_expenses = round(pending_expenses, 2)
     net_balance = round(collected_revenue - total_expenses, 2)
 
     billable_base = max(0.0, gross_billed - waived_amount)
-    collection_rate_pct = round((collected_revenue / billable_base) * 100.0, 1) if billable_base > 0 else 100.0
+    collection_rate_pct = min(100.0, round((collected_revenue / billable_base) * 100.0, 1)) if billable_base > 0 else 100.0
 
     return {
         "time_range": time_range,
@@ -287,6 +295,7 @@ def compute_finance_analytics(
         "pending_receivables": pending_receivables,
         "waived_amount": waived_amount,
         "total_expenses": total_expenses,
+        "pending_expenses": pending_expenses,
         "net_balance": net_balance,
         "collection_rate_pct": collection_rate_pct,
         "invoice_count": len(invoices),
@@ -331,7 +340,7 @@ def build_finance_csv(db: Session, *, time_range: str = "30d", department_id: Op
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(["HEALPATH HOSPITAL - REVENUE & EXPENSES FINANCIAL REPORT"])
-    writer.writerow(["Time Range", sanitize_csv_cell(time_range), "Generated Date", date.today().isoformat()])
+    writer.writerow(["Time Range", sanitize_csv_cell(time_range), "Generated Date", get_hospital_today().isoformat()])
     writer.writerow([])
     writer.writerow(["KPI", "INR Amount"])
     writer.writerow(["Gross Billed", summary["gross_billed"]])

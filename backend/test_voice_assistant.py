@@ -109,10 +109,11 @@ class TestVoiceAssistant(unittest.TestCase):
         tok_num = tok_data["token_number"]
         tok_id = tok_data["id"]
 
-        # Query in Marathi mentioning token number
+        # Query in Marathi passing authorized capability secure_hash
         r_voice = client.post("/api/chat", json={
             "message": f"माझा टोकन नंबर {tok_num} आहे, माझा नंबर कधी येईल?",
             "token_id": tok_id,
+            "secure_hash": tok_data["secure_hash"],
             "language": "mr"
         })
         self.assertEqual(r_voice.status_code, 200)

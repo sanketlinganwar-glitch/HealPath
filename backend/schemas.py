@@ -19,9 +19,11 @@ class PatientBase(BaseModel):
 class PatientResponse(PatientBase):
     id: int
     uhid: Optional[str] = None
+    uhid_checkin_url: Optional[str] = None
     blood_group: Optional[str] = None
     allergies: Optional[str] = None
     medical_history: Optional[str] = None
+    whatsapp_consent: Optional[bool] = True
 
     @field_validator("phone")
     @classmethod
@@ -38,6 +40,8 @@ class PatientResponse(PatientBase):
 
 # --- Token Schemas ---
 class TokenCreate(PatientBase):
+    model_config = ConfigDict(extra="forbid")
+
     department_id: int
     priority: Optional[Literal["normal", "senior", "emergency"]] = "normal"
     symptoms: Optional[str] = Field(None, max_length=300)
@@ -78,17 +82,25 @@ class TokenDetailResponse(TokenResponse):
     qr_tracking_url: Optional[str] = None
 
 class TokenPriorityUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     priority: Literal["normal", "senior", "emergency"]
     reason: Optional[str] = Field(None, max_length=300)
 
 class TokenRescheduleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     delay_minutes: Literal[15, 30, 60]
 
 # --- Emergency Priority Workflow Schemas ---
 class EmergencyFlagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     reason: str = Field(..., min_length=3, max_length=300)
 
 class EmergencyVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     action: Literal["verify_emergency", "downgrade_senior", "downgrade_normal"]
     clinical_notes: str = Field(..., min_length=3, max_length=300)
 
@@ -133,9 +145,13 @@ class DoctorResponse(BaseModel):
     image_url: Optional[str] = None
 
 class DoctorStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     status: Literal["available", "off"]
 
 class DoctorRosterUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     duty_status: Literal["available", "busy", "on_break", "off_duty"]
     shift_start: Optional[str] = Field(None, pattern=r"^\d{2}:\d{2}$")
     shift_end: Optional[str] = Field(None, pattern=r"^\d{2}:\d{2}$")
@@ -262,12 +278,15 @@ class StatsResponse(BaseModel):
 
 # --- Auth Schemas ---
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(..., min_length=1, max_length=64)
+    password: str = Field(..., min_length=1, max_length=128)
 
 class LoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    user_id: Optional[int] = None
     role: str
     name: str
     doctor_id: Optional[int] = None
@@ -287,8 +306,10 @@ class ChangePasswordRequest(BaseModel):
 
 # --- Message Schemas ---
 class MessageCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     token_id: int
-    text: str
+    text: str = Field(..., min_length=1, max_length=1000)
 
 class MessageResponse(BaseModel):
     id: int
@@ -299,7 +320,9 @@ class MessageResponse(BaseModel):
 
 # --- AI & Chat Schemas ---
 class AISuggestRequest(BaseModel):
-    symptoms: str
+    model_config = ConfigDict(extra="forbid")
+
+    symptoms: str = Field(..., min_length=2, max_length=600)
 
 class AISuggestResponse(BaseModel):
     department_id: int
@@ -313,12 +336,14 @@ class SuggestedAction(BaseModel):
     action: str
 
 class AITriageRequest(BaseModel):
-    main_symptom: str = Field(..., min_length=2, description="Primary patient symptom or chief complaint")
-    duration: Optional[str] = Field(None, description="Symptom duration e.g. '2 days', '1 week'")
+    model_config = ConfigDict(extra="forbid")
+
+    main_symptom: str = Field(..., min_length=2, max_length=500, description="Primary patient symptom or chief complaint")
+    duration: Optional[str] = Field(None, max_length=80, description="Symptom duration e.g. '2 days', '1 week'")
     severity: Optional[Literal["mild", "moderate", "severe"]] = "moderate"
     age_group: Optional[Literal["infant", "child", "adult", "senior"]] = "adult"
-    associated_symptoms: Optional[List[str]] = Field(default_factory=list)
-    preexisting_conditions: Optional[List[str]] = Field(default_factory=list)
+    associated_symptoms: Optional[List[str]] = Field(default_factory=list, max_length=12)
+    preexisting_conditions: Optional[List[str]] = Field(default_factory=list, max_length=12)
     language: Optional[Literal["en", "hi", "mr"]] = "en"
 
 class AITriageResponse(BaseModel):
@@ -334,7 +359,9 @@ class AITriageResponse(BaseModel):
     is_offline_fallback: bool = False
 
 class ConversationResetRequest(BaseModel):
-    conversation_id: str
+    model_config = ConfigDict(extra="forbid")
+
+    conversation_id: str = Field(..., min_length=4, max_length=120)
 
 class ConversationResetResponse(BaseModel):
     success: bool
@@ -342,10 +369,13 @@ class ConversationResetResponse(BaseModel):
     conversation_id: str
 
 class ChatRequest(BaseModel):
-    message: str
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(..., min_length=1, max_length=1000)
     language: Optional[Literal["en", "hi", "mr"]] = "en"
     token_id: Optional[int] = None
-    conversation_id: Optional[str] = None
+    secure_hash: Optional[str] = Field(None, max_length=128)
+    conversation_id: Optional[str] = Field(None, max_length=120)
     voice_mode: Optional[bool] = False
 
 class ChatResponse(BaseModel):
@@ -360,7 +390,9 @@ class ChatResponse(BaseModel):
 
 # --- Demo Schemas ---
 class DemoSimulateRequest(BaseModel):
-    count: Optional[int] = 5
+    model_config = ConfigDict(extra="forbid")
+
+    count: Optional[int] = Field(5, ge=1, le=50)
 
 # --- Appointments Schemas ---
 class AppointmentSlot(BaseModel):
@@ -372,11 +404,13 @@ class AppointmentSlot(BaseModel):
     doctor_name: str
 
 class AppointmentBookRequest(PatientBase):
+    model_config = ConfigDict(extra="forbid")
+
     department_id: int
     doctor_id: int
     slot_time: str  # ISO datetime string e.g. "2026-10-30T10:30:00"
     notes: Optional[str] = Field(None, max_length=300)
-    source: Optional[str] = "online"
+    source: Optional[Literal["online", "walk_in", "appointment", "voice"]] = "online"
     idempotency_key: Optional[str] = Field(None, max_length=64)
 
 class AppointmentResponse(BaseModel):
@@ -396,10 +430,14 @@ class AppointmentResponse(BaseModel):
     qr_tracking_url: Optional[str] = None
 
 class AppointmentRescheduleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     new_slot_time: str
-    reason: Optional[str] = None
+    reason: Optional[str] = Field(None, max_length=200)
 
 class AppointmentCancelRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     reason: str = Field(..., min_length=2, max_length=200)
 
 class OTScheduleResponse(BaseModel):
@@ -413,22 +451,26 @@ class OTScheduleResponse(BaseModel):
 
 # --- Prescription Schemas ---
 class MedicineItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str = Field(..., min_length=1, max_length=100)
     dosage: str = Field(..., min_length=1, max_length=50)  # e.g. "500mg"
     frequency: str = Field(..., min_length=1, max_length=50)  # e.g. "1-0-1" or "Twice daily"
     duration: str = Field(..., min_length=1, max_length=50)  # e.g. "5 days"
-    instructions: Optional[str] = "After food"
+    instructions: Optional[str] = Field("After food", max_length=200)
 
 class PrescriptionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     token_id: Optional[int] = None
     appointment_id: Optional[int] = None
     patient_id: int
     doctor_id: int
-    diagnosis: str = Field(..., min_length=2)
+    diagnosis: str = Field(..., min_length=2, max_length=2000)
     medicines: List[MedicineItem]
-    clinical_notes: Optional[str] = None
-    tests_recommended: Optional[str] = None
-    follow_up_date: Optional[str] = None
+    clinical_notes: Optional[str] = Field(None, max_length=3000)
+    tests_recommended: Optional[str] = Field(None, max_length=1000)
+    follow_up_date: Optional[str] = Field(None, max_length=30)
 
 class PrescriptionResponse(BaseModel):
     id: int
@@ -456,16 +498,19 @@ class PrescriptionResponse(BaseModel):
 
 # --- Feedback Schemas ---
 class FeedbackCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     token_id: int
     rating: int = Field(..., ge=1, le=5)
     wait_time_rating: Optional[int] = Field(None, ge=1, le=5)
     staff_rating: Optional[int] = Field(None, ge=1, le=5)
     comments: Optional[str] = Field(None, max_length=500)
     is_anonymous: Optional[bool] = False
+    secure_hash: Optional[str] = Field(None, max_length=128)
 
 class FeedbackResponse(BaseModel):
     id: int
-    token_id: int
+    token_id: Optional[int] = None
     patient_name: str
     department_name: str
     doctor_name: Optional[str] = None
@@ -565,13 +610,14 @@ class PatientLoginResponse(BaseModel):
     name: str
     phone: str
     uhid: str
+    uhid_checkin_url: Optional[str] = None
 
 class PatientProfileUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Optional[str] = Field(default=None, min_length=2, max_length=100)
     blood_group: Optional[Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]] = None
-    allergies: Optional[str] = Field(default=None, max_length=500)
+    allergies: Optional[str] = Field(default=None, max_length=200)
 
 class PrescriptionVerificationResponse(BaseModel):
     valid: bool

@@ -3,8 +3,10 @@ from datetime import datetime, date, time, timedelta
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from backend.config import get_app_timezone, get_hospital_now, get_hospital_today
 from backend.db import get_db
 from backend.models import Department, Doctor, Patient, Appointment, Token, Message, User
 from backend.schemas import (
@@ -16,17 +18,31 @@ from backend.schemas import (
     TokenResponse,
 )
 from backend.services.queue import (
-    get_next_token_sequence,
-    format_token_number,
+    allocate_token_with_retry,
     serialize_token,
     trigger_near_turn_notifications,
 )
 from backend.services.notification import notification_service
-from backend.auth import require_staff, get_current_actor, log_security_audit
+from backend.auth import require_staff, get_current_actor, get_current_actor_optional, log_security_audit
 from backend.rate_limit import rate_limit, get_client_ip
-from backend.services.otp_service import OTPError, normalize_phone
+from backend.services.otp_service import OTPError, mask_phone, normalize_phone
 
 router = APIRouter(prefix="/api/appointments", tags=["appointments"])
+
+
+def _escape_ilike(val: str) -> str:
+    return val.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _parse_slot_naive(slot_str: str) -> datetime:
+    """Parse ISO string safely and normalize TZ-aware timestamps to naive local time."""
+    cleaned = slot_str.strip()
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1] + "+00:00"
+    dt = datetime.fromisoformat(cleaned)
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(get_app_timezone()).replace(tzinfo=None)
+    return dt
 
 
 def _authorize_appointment_actor(
@@ -60,7 +76,7 @@ def _authorize_appointment_actor(
     if role in ["admin", "receptionist"]:
         return
     if role == "doctor":
-        if not user.doctor_id or appt.doctor_id == user.doctor_id:
+        if user.doctor_id is not None and appt.doctor_id == user.doctor_id:
             return
         log_security_audit(
             db,
@@ -79,7 +95,11 @@ def _authorize_appointment_actor(
 
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
 
-@router.get("/slots", response_model=List[AppointmentSlot])
+@router.get(
+    "/slots",
+    response_model=List[AppointmentSlot],
+    dependencies=[Depends(rate_limit(scope="appointment_slots", max_requests=90, window_seconds=60))],
+)
 def get_available_slots(
     doctor_id: int = Query(..., description="Doctor ID to check availability for"),
     date_str: str = Query(..., description="Date in YYYY-MM-DD format"),
@@ -98,7 +118,7 @@ def get_available_slots(
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid date format. Expected YYYY-MM-DD.")
 
-    if target_date < date.today():
+    if target_date < get_hospital_today():
         return []  # No past date slots
 
     # Parse doctor shift hours
@@ -126,7 +146,7 @@ def get_available_slots(
     break_start_dt = datetime(target_date.year, target_date.month, target_date.day, break_start_h, break_start_m)
     break_end_dt = datetime(target_date.year, target_date.month, target_date.day, break_end_h, break_end_m)
 
-    now = datetime.now()
+    now = get_hospital_now()
 
     while curr_dt < shift_end_dt:
         time_label = curr_dt.strftime("%H:%M")
@@ -136,7 +156,7 @@ def get_available_slots(
         # Check if already booked
         is_booked = time_label in booked_slot_times
         # Check if past current time if target is today
-        is_past = (target_date == date.today() and curr_dt <= now)
+        is_past = (target_date == get_hospital_today() and curr_dt <= now)
 
         unavailable_reason = None
         if is_booked:
@@ -166,11 +186,18 @@ def get_available_slots(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(rate_limit(scope="appointment_book", max_requests=25, window_seconds=60))],
 )
-def book_appointment(payload: AppointmentBookRequest, db: Session = Depends(get_db)):
+def book_appointment(
+    payload: AppointmentBookRequest,
+    request: Request,
+    actor: Optional[dict] = Depends(get_current_actor_optional),
+    db: Session = Depends(get_db),
+):
     """
     Atomic patient appointment booking with server-side slot availability validation,
     idempotency protection, conflict checks, and automated notification confirmation.
     """
+    is_staff = bool(actor and actor["type"] == "staff")
+
     # 1. Department and Doctor existence
     dept = db.query(Department).filter(Department.id == payload.department_id).first()
     if not dept:
@@ -181,18 +208,32 @@ def book_appointment(payload: AppointmentBookRequest, db: Session = Depends(get_
         raise HTTPException(status_code=404, detail="Doctor does not exist in selected department")
 
     try:
-        slot_dt = datetime.fromisoformat(payload.slot_time)
+        slot_dt = _parse_slot_naive(payload.slot_time)
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid slot_time ISO string")
 
-    if slot_dt < datetime.now():
+    if slot_dt < get_hospital_now():
         raise HTTPException(status_code=400, detail="Cannot book appointment in the past")
 
-    # Idempotency check if key provided
+    # Scoped idempotency check (must match the same phone; mask PII on unauth replay)
     if payload.idempotency_key:
         existing_key = db.query(Appointment).filter(Appointment.idempotency_key == payload.idempotency_key).first()
         if existing_key:
-            return format_appointment_response(existing_key)
+            if not existing_key.patient or existing_key.patient.phone != payload.phone:
+                raise HTTPException(status_code=409, detail="Idempotency key conflict.")
+            resp = format_appointment_response(existing_key)
+            can_view_existing = bool(
+                is_staff or (actor and actor["type"] == "patient" and actor["patient"].id == existing_key.patient_id)
+            )
+            if not can_view_existing and isinstance(resp.get("patient"), dict):
+                resp["patient"] = {
+                    "id": 0,
+                    "name": "Registered Patient",
+                    "phone": mask_phone(existing_key.patient.phone),
+                    "age": 0,
+                    "gender": "other",
+                }
+            return resp
 
     # 2. Prevent double booking on exact doctor and slot_time
     slot_conflict = db.query(Appointment).filter(
@@ -207,7 +248,7 @@ def book_appointment(payload: AppointmentBookRequest, db: Session = Depends(get_
             detail=f"This time slot ({slot_dt.strftime('%d %b %I:%M %p')}) is already booked. Please select another slot."
         )
 
-    # 3. Prevent duplicate active booking by same patient on same doctor & date
+    # 3. Prevent duplicate active booking by same patient on same doctor & date (mask details unless authorized)
     start_of_day = datetime(slot_dt.year, slot_dt.month, slot_dt.day, 0, 0, 0)
     end_of_day = datetime(slot_dt.year, slot_dt.month, slot_dt.day, 23, 59, 59)
     patient_conflict = db.query(Appointment).join(Patient).filter(
@@ -219,30 +260,36 @@ def book_appointment(payload: AppointmentBookRequest, db: Session = Depends(get_
     ).first()
 
     if patient_conflict:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Patient already has an active appointment ({patient_conflict.appointment_code}) with {doctor.name} on this date."
+        conflict_detail = (
+            f"Patient already has an active appointment ({patient_conflict.appointment_code}) with {doctor.name} on this date."
+            if is_staff or (actor and actor["type"] == "patient" and actor["patient"].id == patient_conflict.patient_id)
+            else "An active appointment already exists for this mobile number and doctor on this date."
         )
+        raise HTTPException(status_code=409, detail=conflict_detail)
 
-    # 4. Find or create patient
+    # 4. Find or create patient (never overwrite existing demographics unauthenticated)
     patient = db.query(Patient).filter(Patient.phone == payload.phone).first()
+    matched_existing_patient = bool(patient)
+    can_update_patient = bool(
+        is_staff or (actor and actor["type"] == "patient" and patient and actor["patient"].id == patient.id)
+    )
     if not patient:
         patient = Patient(
             name=payload.name,
             phone=payload.phone,
             age=payload.age,
             gender=payload.gender,
-            created_at=datetime.now()
+            created_at=get_hospital_now()
         )
         db.add(patient)
         db.flush()
-    else:
+    elif can_update_patient:
         patient.name = payload.name
         patient.age = payload.age
         patient.gender = payload.gender
 
-    # 5. Generate secure unique appointment code
-    appt_code = f"APT-{dept.code}-{secrets.token_hex(3).upper()}"
+    # 5. Generate stronger unpredictable appointment code
+    appt_code = f"APT-{dept.code}-{secrets.token_hex(6).upper()}"
 
     appointment = Appointment(
         patient_id=patient.id,
@@ -255,10 +302,17 @@ def book_appointment(payload: AppointmentBookRequest, db: Session = Depends(get_
         source=payload.source or "online",
         payment_status="free",
         idempotency_key=payload.idempotency_key,
-        created_at=datetime.now()
+        created_at=get_hospital_now()
     )
     db.add(appointment)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Selected consultation slot was just booked. Please pick another available slot.",
+        )
     db.refresh(appointment)
 
     # 6. Dispatch Notification Confirmation
@@ -267,7 +321,16 @@ def book_appointment(payload: AppointmentBookRequest, db: Session = Depends(get_
     except Exception:
         pass
 
-    return format_appointment_response(appointment)
+    resp = format_appointment_response(appointment)
+    if matched_existing_patient and not can_update_patient and isinstance(resp.get("patient"), dict):
+        resp["patient"] = {
+            "id": 0,
+            "name": "Registered Patient",
+            "phone": mask_phone(patient.phone),
+            "age": 0,
+            "gender": "other",
+        }
+    return resp
 
 @router.get("/my", response_model=List[AppointmentResponse])
 def get_my_appointments(
@@ -284,10 +347,14 @@ def get_my_appointments(
     if actor["type"] == "patient":
         patient: Patient = actor["patient"]
         if phone and phone.strip():
-            try:
-                clean_phone = normalize_phone(phone)
-            except OTPError:
-                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
+            raw_p = phone.strip()
+            if raw_p.isdigit() and raw_p.startswith("00") and len(raw_p) == 12:
+                clean_phone = raw_p
+            else:
+                try:
+                    clean_phone = normalize_phone(raw_p)
+                except OTPError:
+                    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access forbidden")
             if clean_phone != patient.phone:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -312,11 +379,14 @@ def get_my_appointments(
         return [format_appointment_response(a) for a in appts]
 
     user: User = actor["user"]
-    if not phone or not phone.strip():
-        q_appts = db.query(Appointment)
-        if user.role == "doctor" and user.doctor_id:
-            q_appts = q_appts.filter(Appointment.doctor_id == user.doctor_id)
-        appts = q_appts.order_by(Appointment.slot_time.desc()).limit(50).all()
+    if user.role == "doctor":
+        if user.doctor_id is None:
+            raise HTTPException(status_code=403, detail="Doctor profile not linked")
+        if not phone or not phone.strip():
+            appts = db.query(Appointment).filter(Appointment.doctor_id == user.doctor_id).order_by(Appointment.slot_time.desc()).limit(50).all()
+            return [format_appointment_response(a) for a in appts]
+    elif not phone or not phone.strip():
+        appts = db.query(Appointment).order_by(Appointment.slot_time.desc()).limit(50).all()
         return [format_appointment_response(a) for a in appts]
 
     try:
@@ -325,7 +395,7 @@ def get_my_appointments(
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
     q_appts = db.query(Appointment).join(Patient).filter(Patient.phone == clean_phone)
-    if user.role == "doctor" and user.doctor_id:
+    if user.role == "doctor":
         q_appts = q_appts.filter(Appointment.doctor_id == user.doctor_id)
     appts = q_appts.order_by(Appointment.slot_time.desc()).all()
     log_security_audit(
@@ -348,17 +418,19 @@ def search_appointments(
     db: Session = Depends(get_db),
 ):
     """Staff-only endpoint to search patient appointments by code, name, or phone."""
-    query = q.strip()
-    clean_phone = "".join(filter(str.isdigit, query))
+    query = _escape_ilike(q.strip())
+    clean_phone = "".join(filter(str.isdigit, q.strip()))
     filters = [
-        Appointment.appointment_code.ilike(f"%{query}%"),
-        Patient.name.ilike(f"%{query}%"),
+        Appointment.appointment_code.ilike(f"%{query}%", escape="\\"),
+        Patient.name.ilike(f"%{query}%", escape="\\"),
     ]
     if len(clean_phone) >= 4:
         filters.append(Patient.phone.contains(clean_phone))
 
     appt_q = db.query(Appointment).join(Patient).filter(or_(*filters))
-    if current_user.role == "doctor" and current_user.doctor_id:
+    if current_user.role == "doctor":
+        if current_user.doctor_id is None:
+            raise HTTPException(status_code=403, detail="Doctor profile not linked")
         appt_q = appt_q.filter(Appointment.doctor_id == current_user.doctor_id)
 
     appts = appt_q.order_by(Appointment.slot_time.desc()).limit(25).all()
@@ -390,7 +462,11 @@ def get_appointment_details(
     return format_appointment_response(appt)
 
 
-@router.post("/{id}/reschedule", response_model=AppointmentResponse)
+@router.post(
+    "/{id}/reschedule",
+    response_model=AppointmentResponse,
+    dependencies=[Depends(rate_limit(scope="appointment_reschedule", max_requests=20, window_seconds=60))],
+)
 def reschedule_appointment(
     id: int,
     payload: AppointmentRescheduleRequest,
@@ -410,11 +486,11 @@ def reschedule_appointment(
         raise HTTPException(status_code=409, detail=f"Cannot reschedule appointment with status '{appt.status}'")
 
     try:
-        new_dt = datetime.fromisoformat(payload.new_slot_time)
+        new_dt = _parse_slot_naive(payload.new_slot_time)
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid new_slot_time")
 
-    if new_dt < datetime.now():
+    if new_dt < get_hospital_now():
         raise HTTPException(status_code=400, detail="Cannot reschedule to past time")
 
     conflict = db.query(Appointment).filter(
@@ -429,7 +505,11 @@ def reschedule_appointment(
 
     old_time = appt.slot_time
     appt.slot_time = new_dt
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Selected new slot is already booked")
     db.refresh(appt)
 
     actor_id = actor["patient"].id if actor["type"] == "patient" else actor["user"].id
@@ -453,7 +533,11 @@ def reschedule_appointment(
     return format_appointment_response(appt)
 
 
-@router.post("/{id}/cancel", response_model=AppointmentResponse)
+@router.post(
+    "/{id}/cancel",
+    response_model=AppointmentResponse,
+    dependencies=[Depends(rate_limit(scope="appointment_cancel", max_requests=20, window_seconds=60))],
+)
 def cancel_appointment(
     id: int,
     payload: AppointmentCancelRequest,
@@ -509,30 +593,32 @@ def convert_appointment_to_token(db: Session, appt: Appointment, notify_checkin:
             db.commit()
         return existing_token
 
-    today = date.today()
-    seq = get_next_token_sequence(db, appt.department_id, today)
-    token_num = format_token_number(appt.department.code, seq)
-
-    now = datetime.now()
-    token = Token(
-        department_id=appt.department_id,
-        doctor_id=appt.doctor_id,
-        patient_id=appt.patient_id,
-        token_date=today,
-        seq=seq,
-        token_number=token_num,
-        priority="normal",
-        status="waiting",
-        source="appointment",
-        symptoms=appt.notes or "Scheduled Appointment",
-        sort_time=now,
-        created_at=now,
-        appointment_id=appt.id,
-        secure_hash=secrets.token_hex(16),
-        near_notified=False
+    today = get_hospital_today()
+    now = get_hospital_now()
+    token = allocate_token_with_retry(
+        db,
+        appt.department_id,
+        appt.department.code,
+        today,
+        lambda seq, token_num: Token(
+            department_id=appt.department_id,
+            doctor_id=appt.doctor_id,
+            patient_id=appt.patient_id,
+            token_date=today,
+            seq=seq,
+            token_number=token_num,
+            priority="normal",
+            status="waiting",
+            source="appointment",
+            symptoms=appt.notes or "Scheduled Appointment",
+            sort_time=now,
+            created_at=now,
+            appointment_id=appt.id,
+            secure_hash=secrets.token_hex(16),
+            near_notified=False,
+        ),
     )
-    db.add(token)
-    db.flush()
+    token_num = token.token_number
 
     appt.status = "checked_in"
 
@@ -559,7 +645,11 @@ def convert_appointment_to_token(db: Session, appt: Appointment, notify_checkin:
     return token
 
 
-@router.post("/{id}/check-in", response_model=TokenResponse)
+@router.post(
+    "/{id}/check-in",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit(scope="appointment_checkin", max_requests=30, window_seconds=60))],
+)
 def check_in_appointment(
     id: int,
     request: Request,
@@ -574,7 +664,7 @@ def check_in_appointment(
     if not appt:
         raise HTTPException(status_code=404, detail="Appointment not found")
 
-    if current_user.role == "doctor" and current_user.doctor_id and appt.doctor_id != current_user.doctor_id:
+    if current_user.role == "doctor" and (not current_user.doctor_id or appt.doctor_id != current_user.doctor_id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access forbidden: doctor cannot check in another doctor's appointment.",

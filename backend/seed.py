@@ -1,16 +1,22 @@
+import logging
+import os
 import secrets
 import json
 import hashlib
 from datetime import datetime, date, timedelta
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger("healpath.seed")
 
 import backend.config as app_config
 from backend.models import (
     Department, Doctor, User, Patient, Token, Appointment, OTSchedule, Message,
-    EmergencyAuditLog, NotificationLog, Prescription, Feedback, LabReport,
+    EmergencyAuditLog, NotificationLog, Prescription, PrescriptionVerificationLog, Feedback, LabReport,
     BillingInvoice, HospitalExpense, HardwareDevice, CommandAlertState
 )
 from backend.auth import hash_password
+from backend.routers.prescriptions import compute_prescription_signature_hash
 from backend.services.finance_service import compute_invoice_totals, resolve_payment_state
 from backend.services.report_analyzer import analyze_medical_report
 
@@ -62,7 +68,33 @@ DOCTORS_DATA = [
     {"name": "Dr. Ankush M. Sune", "dept_code": "E", "specialization": "Dental & Maxillofacial Specialist", "room": "Room 503 (Dental Suite)", "status": "off", "duty_status": "off_duty", "shift_start": "13:00", "shift_end": "20:00", "registration_number": "MDS 9045", "qualification": "B.D.S., M.D.S.", "image_url": "/images/doctors/dr_ankush_sune.jpg"},
 ]
 
+def _resolve_seed_user_auth(env_var: str, role_label: str, dev_default: str) -> tuple[str, bool]:
+    """Return (password_hash, is_active) while refusing predictable demo passwords in production."""
+    configured = (os.getenv(env_var) or "").strip()
+    if app_config.is_production():
+        if len(configured) >= 12:
+            return hash_password(configured), True
+        logger.critical(
+            "[SECURITY] %s missing or <12 chars in ENV=production; seeded %s account locked (is_active=False).",
+            env_var,
+            role_label,
+        )
+        return hash_password(secrets.token_urlsafe(32)), False
+    return hash_password(configured or dev_default), True
+
+
 def seed_database(db: Session, force_reset: bool = False):
+    """Idempotent initial database seed guarded against multi-worker concurrent races."""
+    try:
+        _seed_database_impl(db, force_reset=force_reset)
+    except IntegrityError:
+        db.rollback()
+        if force_reset:
+            raise
+        logger.info("Database already seeded by concurrent worker; skipping duplicate seed.")
+
+
+def _seed_database_impl(db: Session, force_reset: bool = False):
     """Seed initial data if empty or on force_reset (explicitly blocked in production)."""
     if force_reset:
         if app_config.is_production():
@@ -74,6 +106,7 @@ def seed_database(db: Session, force_reset: bool = False):
         db.query(BillingInvoice).delete()
         db.query(HospitalExpense).delete()
         db.query(LabReport).delete()
+        db.query(PrescriptionVerificationLog).delete()
         db.query(Prescription).delete()
         db.query(Feedback).delete()
         db.query(Message).delete()
@@ -121,19 +154,25 @@ def seed_database(db: Session, force_reset: bool = False):
         doc_objs.append(doctor)
 
     # 3. Users (admin, receptionist, doctors)
+    admin_pwd_hash, admin_active = _resolve_seed_user_auth("SEED_ADMIN_PASSWORD", "admin", "admin123")
+    reception_pwd_hash, reception_active = _resolve_seed_user_auth("SEED_RECEPTION_PASSWORD", "receptionist", "reception123")
+    doc_pwd_hash, doc_active = _resolve_seed_user_auth("SEED_DOCTOR_PASSWORD", "doctor", "doctor123")
+
     admin_user = User(
         username="admin",
-        password_hash=hash_password("admin123"),
+        password_hash=admin_pwd_hash,
         role="admin",
         name="Hospital Administrator",
-        doctor_id=None
+        doctor_id=None,
+        is_active=admin_active,
     )
     reception_user = User(
         username="reception",
-        password_hash=hash_password("reception123"),
+        password_hash=reception_pwd_hash,
         role="receptionist",
         name="Sneha Patil (Reception)",
-        doctor_id=None
+        doctor_id=None,
+        is_active=reception_active,
     )
     db.add(admin_user)
     db.add(reception_user)
@@ -141,17 +180,18 @@ def seed_database(db: Session, force_reset: bool = False):
     for idx, doc in enumerate(doc_objs, start=1):
         doc_user = User(
             username=f"doctor{idx}",
-            password_hash=hash_password("doctor123"),
+            password_hash=doc_pwd_hash,
             role="doctor",
             name=doc.name,
-            doctor_id=doc.id
+            doctor_id=doc.id,
+            is_active=doc_active,
         )
         db.add(doc_user)
     db.flush()
 
     # 4. Patients & Sample Tokens
-    today = date.today()
-    now = datetime.now()
+    today = app_config.get_hospital_today()
+    now = app_config.get_hospital_now()
 
     sample_patients_tokens = [
         # Completed tokens (General Medicine)
@@ -328,6 +368,8 @@ def seed_database(db: Session, force_reset: bool = False):
             ))
             # Seed sample prescription for completed consultation
             if doc_id:
+                assigned_rx_doc = next(d for d in doc_objs if d.id == doc_id)
+                doc_reg = assigned_rx_doc.registration_number or "MMC 74218"
                 sample_meds = [
                     {"name": "Paracetamol", "dosage": "650mg", "frequency": "1-0-1", "duration": "3 days", "instructions": "After meals"},
                     {"name": "Cetirizine", "dosage": "10mg", "frequency": "0-0-1", "duration": "5 days", "instructions": "Before sleep"}
@@ -335,7 +377,25 @@ def seed_database(db: Session, force_reset: bool = False):
                 rx_counter += 1
                 rx_num = f"RX-2026-{rx_counter:04d}"
                 v_tok = secrets.token_hex(16)
-                sig_h = hashlib.sha256(f"{rx_num}:{doc_id}:{patient.id}:{v_tok}".encode()).hexdigest()
+                signed_dt = (completed_dt or now).replace(microsecond=0)
+                diag_str = "Viral Upper Respiratory Infection"
+                notes_str = "Patient advised adequate rest and hydration. Monitor temperature."
+                tests_str = "CBC if fever persists beyond 3 days"
+                follow_up_dt = today + timedelta(days=5)
+                sig_h = compute_prescription_signature_hash(
+                    rx_number=rx_num,
+                    doctor_name=assigned_rx_doc.name,
+                    doc_reg=doc_reg,
+                    patient_id=patient.id,
+                    signed_at=signed_dt,
+                    verification_token=v_tok,
+                    doctor_id=doc_id,
+                    diagnosis=diag_str,
+                    medicines=sample_meds,
+                    clinical_notes=notes_str,
+                    tests_recommended=tests_str,
+                    follow_up_date=follow_up_dt,
+                )
                 db.add(Prescription(
                     prescription_number=rx_num,
                     verification_token=v_tok,
@@ -343,15 +403,15 @@ def seed_database(db: Session, force_reset: bool = False):
                     appointment_id=None,
                     doctor_id=doc_id,
                     patient_id=patient.id,
-                    diagnosis="Viral Upper Respiratory Infection",
+                    diagnosis=diag_str,
                     medicines=json.dumps(sample_meds),
-                    clinical_notes="Patient advised adequate rest and hydration. Monitor temperature.",
-                    tests_recommended="CBC if fever persists beyond 3 days",
-                    follow_up_date=today + timedelta(days=5),
+                    clinical_notes=notes_str,
+                    tests_recommended=tests_str,
+                    follow_up_date=follow_up_dt,
                     is_signed=True,
-                    signed_at=completed_dt or now,
+                    signed_at=signed_dt,
                     signature_hash=sig_h,
-                    created_at=completed_dt or now,
+                    created_at=signed_dt,
                     status="active"
                 ))
                 # Seed sample feedback

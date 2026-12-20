@@ -63,6 +63,20 @@ def normalize_phone(raw_phone: str) -> str:
     return digits
 
 
+def is_synthetic_google_phone(raw_phone: Optional[str]) -> bool:
+    """Return True when value matches the 12-digit `00...` synthetic Google patient identifier."""
+    digits = re.sub(r"\D+", "", raw_phone or "")
+    return len(digits) == 12 and digits.startswith("00")
+
+
+def normalize_patient_phone_or_key(raw_phone: str) -> str:
+    """Normalize either a canonical 10-digit phone or a 12-digit `00...` synthetic Google key."""
+    digits = re.sub(r"\D+", "", raw_phone or "")
+    if len(digits) == 12 and digits.startswith("00"):
+        return digits
+    return normalize_phone(raw_phone)
+
+
 def mask_phone(phone: str) -> str:
     """Return a privacy-safe masked phone string for audit records."""
     if not phone or len(phone) < 4:
@@ -365,7 +379,7 @@ def request_patient_otp(
         else phone
     )
 
-    now = datetime.now()
+    now = app_config.get_hospital_now()
     window_start = now - timedelta(seconds=OTP_WINDOW_SECONDS)
 
     recent_otps = (
@@ -474,7 +488,7 @@ def verify_patient_otp(
     if not cleaned_otp or not cleaned_otp.isdigit() or len(cleaned_otp) != OTP_LENGTH:
         raise OTPError("Invalid OTP format.", status_code=401)
 
-    now = datetime.now()
+    now = app_config.get_hospital_now()
     latest = (
         db.query(PatientOTP)
         .filter(PatientOTP.phone == phone, PatientOTP.purpose == purpose)
@@ -500,22 +514,33 @@ def verify_patient_otp(
 
     submitted_hash = _hash_otp(phone, cleaned_otp)
     if not hmac.compare_digest(latest.otp_hash, submitted_hash):
-        latest.attempts += 1
+        db.query(PatientOTP).filter(
+            PatientOTP.id == latest.id,
+            PatientOTP.is_used.is_(False),
+            PatientOTP.attempts < PatientOTP.max_attempts,
+        ).update({"attempts": PatientOTP.attempts + 1}, synchronize_session=False)
+        db.commit()
+        db.refresh(latest)
         if latest.attempts >= latest.max_attempts:
-            latest.is_used = True
+            db.query(PatientOTP).filter(PatientOTP.id == latest.id).update(
+                {"is_used": True}, synchronize_session=False
+            )
             db.commit()
             raise OTPError(
                 "Maximum OTP verification attempts exceeded. Please request a new code.",
                 status_code=429,
             )
-        remaining = latest.max_attempts - latest.attempts
-        db.commit()
+        remaining = max(0, latest.max_attempts - latest.attempts)
         raise OTPError(f"Invalid OTP code. {remaining} attempt(s) remaining.", status_code=401)
 
-    # Mark used atomically to eliminate replay / double-verify races.
+    # Mark used atomically (including attempts cap) to eliminate replay / 5th-attempt TOCTOU races.
     updated_rows = (
         db.query(PatientOTP)
-        .filter(PatientOTP.id == latest.id, PatientOTP.is_used.is_(False))
+        .filter(
+            PatientOTP.id == latest.id,
+            PatientOTP.is_used.is_(False),
+            PatientOTP.attempts < PatientOTP.max_attempts,
+        )
         .update({"is_used": True, "used_at": now}, synchronize_session=False)
     )
     db.commit()

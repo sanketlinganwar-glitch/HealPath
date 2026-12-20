@@ -413,6 +413,24 @@ def validate_report_upload(
     return ("image/jpeg" if mime == "image/jpg" else mime), safe_name
 
 
+MAX_PDF_DECOMPRESSED_BYTES_PER_STREAM = 512 * 1024  # 512 KB per stream
+MAX_PDF_DECOMPRESSED_BYTES_TOTAL = 2 * 1024 * 1024  # 2 MB aggregate limit
+MAX_PDF_STREAM_COUNT = 100
+
+
+def _bounded_zlib_decompress(stream_data: bytes, max_bytes: int = MAX_PDF_DECOMPRESSED_BYTES_PER_STREAM) -> bytes:
+    """Decompress PDF FlateDecode stream with strict output memory bounds to prevent zip bombs."""
+    decomp = zlib.decompressobj()
+    out = decomp.decompress(stream_data, max_bytes + 1)
+    if len(out) > max_bytes or decomp.unconsumed_tail:
+        raise ValueError("Compressed PDF stream exceeds safe memory ceiling.")
+    tail = decomp.flush(max(0, max_bytes + 1 - len(out)))
+    out += tail
+    if len(out) > max_bytes:
+        raise ValueError("Compressed PDF stream exceeds safe memory ceiling.")
+    return out
+
+
 def extract_text_from_pdf_bytes(raw_bytes: bytes) -> str:
     """Lightweight pure-Python text extractor for digital lab report PDFs."""
     chunks: List[str] = []
@@ -426,11 +444,25 @@ def extract_text_from_pdf_bytes(raw_bytes: bytes) -> str:
                 chunks.append(cleaned)
 
     _collect_pdf_text(raw_bytes)
-    for stream_match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", raw_bytes, flags=re.DOTALL):
+    total_decompressed = 0
+    for idx, stream_match in enumerate(re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", raw_bytes, flags=re.DOTALL)):
+        if idx >= MAX_PDF_STREAM_COUNT:
+            raise ValueError("PDF contains too many compressed streams to safely parse.")
         stream_data = stream_match.group(1)
+        if len(stream_data) > MAX_PDF_DECOMPRESSED_BYTES_PER_STREAM:
+            raise ValueError("Compressed PDF stream exceeds safe input size limit.")
+        remaining = MAX_PDF_DECOMPRESSED_BYTES_TOTAL - total_decompressed
+        if remaining <= 0:
+            raise ValueError("Total decompressed PDF content exceeds safe memory limit.")
         try:
-            decompressed = zlib.decompress(stream_data)
+            decompressed = _bounded_zlib_decompress(
+                stream_data,
+                max_bytes=min(MAX_PDF_DECOMPRESSED_BYTES_PER_STREAM, remaining),
+            )
+            total_decompressed += len(decompressed)
             _collect_pdf_text(decompressed)
+        except ValueError:
+            raise
         except Exception:
             continue
 

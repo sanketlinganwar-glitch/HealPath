@@ -194,25 +194,45 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
 
     def test_05_webhook_get_verification_challenge_success(self):
         """Tests Meta webhook GET verification handshake returns challenge integer with 200 OK."""
-        verify_token = os.getenv("WHATSAPP_WEBHOOK_VERIFY_TOKEN", "healpath_wa_verify_secret_2026")
-        params = {
-            "hub.mode": "subscribe",
-            "hub.verify_token": verify_token,
-            "hub.challenge": "11582014"
-        }
-        res = client.get("/api/webhook/whatsapp", params=params)
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.text, "11582014")
+        verify_token = "healpath_wa_verify_test_2026"
+        old_token = os.environ.get("WHATSAPP_WEBHOOK_VERIFY_TOKEN")
+        os.environ["WHATSAPP_WEBHOOK_VERIFY_TOKEN"] = verify_token
+        try:
+            params = {
+                "hub.mode": "subscribe",
+                "hub.verify_token": verify_token,
+                "hub.challenge": "11582014"
+            }
+            res = client.get("/api/webhook/whatsapp", params=params)
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.text, "11582014")
+        finally:
+            if old_token is not None:
+                os.environ["WHATSAPP_WEBHOOK_VERIFY_TOKEN"] = old_token
+            else:
+                os.environ.pop("WHATSAPP_WEBHOOK_VERIFY_TOKEN", None)
 
     def test_06_webhook_get_verification_token_mismatch(self):
-        """Tests Meta webhook GET verification with wrong token returns 403 Forbidden."""
-        params = {
-            "hub.mode": "subscribe",
-            "hub.verify_token": "wrong_token_here",
-            "hub.challenge": "11582014"
-        }
-        res = client.get("/api/webhook/whatsapp", params=params)
-        self.assertEqual(res.status_code, 403)
+        """Tests Meta webhook GET verification with wrong token returns 403 and unset returns 503."""
+        old_token = os.environ.get("WHATSAPP_WEBHOOK_VERIFY_TOKEN")
+        os.environ.pop("WHATSAPP_WEBHOOK_VERIFY_TOKEN", None)
+        try:
+            params = {
+                "hub.mode": "subscribe",
+                "hub.verify_token": "wrong_token_here",
+                "hub.challenge": "11582014"
+            }
+            res_unconfigured = client.get("/api/webhook/whatsapp", params=params)
+            self.assertEqual(res_unconfigured.status_code, 503)
+
+            os.environ["WHATSAPP_WEBHOOK_VERIFY_TOKEN"] = "healpath_wa_verify_test_2026"
+            res = client.get("/api/webhook/whatsapp", params=params)
+            self.assertEqual(res.status_code, 403)
+        finally:
+            if old_token is not None:
+                os.environ["WHATSAPP_WEBHOOK_VERIFY_TOKEN"] = old_token
+            else:
+                os.environ.pop("WHATSAPP_WEBHOOK_VERIFY_TOKEN", None)
 
     def test_07_webhook_post_hmac_signature_validation(self):
         """Tests Meta webhook POST with HMAC-SHA256 signature verification."""
@@ -334,7 +354,7 @@ class TestStage9AnalyticsAndWhatsApp(unittest.TestCase):
         if len(data["heatmap"]) > 0:
             dept_row = data["heatmap"][0]
             self.assertIn("hourly_cells", dept_row)
-            self.assertEqual(len(dept_row["hourly_cells"]), 10)  # Hours 09 to 18
+            self.assertEqual(len(dept_row["hourly_cells"]), 24)  # Full 24h cycle (00:00 to 23:00)
             self.assertIn("congestion_level", dept_row["hourly_cells"][0])
             self.assertIn(dept_row["hourly_cells"][0]["congestion_level"], ["Normal", "Moderate", "High", "Critical"])
 

@@ -3,6 +3,7 @@ from typing import Optional, List
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
+from backend.config import get_hospital_now, get_hospital_today
 from backend.db import get_db
 from backend.models import Patient, Token, Appointment, Prescription
 from backend.schemas import (
@@ -19,6 +20,7 @@ from backend.schemas import (
     AppointmentResponse,
 )
 from backend.auth import (
+    build_signed_uhid_checkin_path,
     create_access_token,
     get_current_patient,
     get_raw_token_payload,
@@ -35,6 +37,7 @@ from backend.services.google_auth import (
 from backend.services.otp_service import (
     OTPError,
     normalize_phone,
+    normalize_patient_phone_or_key,
     mask_phone,
     request_patient_otp,
     verify_patient_otp,
@@ -79,6 +82,7 @@ def _issue_patient_token(db: Session, patient: Patient) -> dict:
         "name": patient.name,
         "phone": patient.phone,
         "uhid": patient.uhid,
+        "uhid_checkin_url": build_signed_uhid_checkin_path(patient.uhid),
     }
 
 
@@ -87,7 +91,7 @@ def _assert_phone_matches_patient(phone_param: Optional[str], current_patient: P
     if phone_param is None or not phone_param.strip():
         return
     try:
-        clean_requested = normalize_phone(phone_param)
+        clean_requested = normalize_patient_phone_or_key(phone_param)
     except OTPError:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -115,7 +119,7 @@ def _find_or_create_verified_patient(
             email=email,
             age=35,
             gender="other",
-            created_at=datetime.now(),
+            created_at=get_hospital_now(),
         )
         db.add(patient)
         db.commit()
@@ -437,9 +441,11 @@ def get_patient_profile(
         "age": current_patient.age,
         "gender": current_patient.gender,
         "uhid": current_patient.uhid,
+        "uhid_checkin_url": build_signed_uhid_checkin_path(current_patient.uhid),
         "blood_group": current_patient.blood_group,
         "allergies": current_patient.allergies,
         "medical_history": current_patient.medical_history,
+        "whatsapp_consent": bool(getattr(current_patient, "whatsapp_consent", True)),
     }
 
 
@@ -483,9 +489,11 @@ def update_patient_profile(
         "age": current_patient.age,
         "gender": current_patient.gender,
         "uhid": current_patient.uhid,
+        "uhid_checkin_url": build_signed_uhid_checkin_path(current_patient.uhid),
         "blood_group": current_patient.blood_group,
         "allergies": current_patient.allergies,
         "medical_history": current_patient.medical_history,
+        "whatsapp_consent": bool(getattr(current_patient, "whatsapp_consent", True)),
     }
 
 
@@ -559,6 +567,7 @@ def get_patient_digital_wallet(
         db.query(Token)
         .filter(
             Token.patient_id == current_patient.id,
+            Token.token_date == get_hospital_today(),
             Token.status.in_(["waiting", "in_progress"]),
         )
         .order_by(Token.created_at.desc())
@@ -599,9 +608,11 @@ def get_patient_digital_wallet(
                 "doctor": rx.doctor.name if rx.doctor else "Hospital Doctor",
                 "department": rx.doctor.department.name if rx.doctor and rx.doctor.department else "Outpatient",
                 "diagnosis": rx.diagnosis,
+                "clinical_notes": rx.clinical_notes,
                 "prescription_number": rx.prescription_number or f"RX-{rx.id:04d}",
                 "tests_recommended": rx.tests_recommended,
                 "follow_up_date": rx.follow_up_date.strftime("%d-%b-%Y") if rx.follow_up_date else None,
+                "_sort_ts": rx.created_at.isoformat(),
             }
         )
 
@@ -615,10 +626,13 @@ def get_patient_digital_wallet(
                     "department": appt.department.name if appt.department else "OPD",
                     "status": appt.status,
                     "appointment_code": appt.appointment_code,
+                    "_sort_ts": appt.slot_time.isoformat(),
                 }
             )
 
-    medical_timeline = sorted(medical_timeline, key=lambda x: x.get("date", ""), reverse=True)
+    medical_timeline = sorted(medical_timeline, key=lambda x: x.get("_sort_ts", ""), reverse=True)
+    for item in medical_timeline:
+        item.pop("_sort_ts", None)
 
     log_security_audit(
         db,
@@ -639,9 +653,11 @@ def get_patient_digital_wallet(
             "age": current_patient.age,
             "gender": current_patient.gender,
             "uhid": current_patient.uhid,
+            "uhid_checkin_url": build_signed_uhid_checkin_path(current_patient.uhid),
             "blood_group": current_patient.blood_group,
             "allergies": current_patient.allergies,
             "medical_history": current_patient.medical_history,
+            "whatsapp_consent": bool(getattr(current_patient, "whatsapp_consent", True)),
         },
         "active_token": active_token_serialized,
         "total_visits": len(all_tokens),

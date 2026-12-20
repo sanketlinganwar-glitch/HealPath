@@ -1,25 +1,84 @@
+import hmac
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
+from backend.config import get_hospital_now
 from backend.db import get_db
 from backend.models import Feedback, Token, Patient, Department, Doctor, User
 from backend.schemas import FeedbackCreate, FeedbackResponse, FeedbackSummaryResponse
-from backend.auth import require_admin, get_current_user_optional
+from backend.auth import get_current_actor_optional, log_security_audit
+from backend.rate_limit import get_client_ip, rate_limit
 
 router = APIRouter(prefix="/api/feedback", tags=["feedback"])
 
-@router.post("", response_model=FeedbackResponse, status_code=status.HTTP_201_CREATED)
-def submit_patient_feedback(payload: FeedbackCreate, db: Session = Depends(get_db)):
+@router.post(
+    "",
+    response_model=FeedbackResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(scope="feedback_submit", max_requests=20, window_seconds=60))],
+)
+def submit_patient_feedback(
+    payload: FeedbackCreate,
+    request: Request,
+    actor: Optional[dict] = Depends(get_current_actor_optional),
+    db: Session = Depends(get_db),
+):
     """
     Patient submits feedback following a consultation.
-    Validates that the token exists, has been completed, and has not already been reviewed.
+    Requires authenticated owning Patient JWT, authorized Admin/Receptionist, or valid capability secure_hash.
     """
+    client_ip = get_client_ip(request)
     token = db.query(Token).filter(Token.id == payload.token_id).first()
     if not token:
         raise HTTPException(status_code=404, detail="Token not found")
+
+    # Enforce strict ownership or capability proof before status checks / submission
+    is_authorized = False
+    if actor:
+        if actor["type"] == "patient":
+            if token.patient_id == actor["patient"].id:
+                is_authorized = True
+            else:
+                log_security_audit(
+                    db,
+                    actor_type="patient",
+                    actor_id=actor["patient"].id,
+                    action="submit_feedback",
+                    resource_type="token",
+                    resource_id=str(token.id),
+                    outcome="denied",
+                    ip_address=client_ip,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access forbidden: you can only submit feedback for your own consultation.",
+                )
+        elif actor["role"] in ("admin", "receptionist"):
+            is_authorized = True
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access forbidden: clinicians cannot submit patient feedback.",
+            )
+    elif payload.secure_hash and token.secure_hash:
+        if hmac.compare_digest(token.secure_hash, payload.secure_hash.strip()):
+            is_authorized = True
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid QR secure hash for feedback submission.",
+            )
+
+    if not is_authorized:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication or valid QR secure hash required to submit feedback.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     if token.status != "completed":
         raise HTTPException(
@@ -46,23 +105,51 @@ def submit_patient_feedback(payload: FeedbackCreate, db: Session = Depends(get_d
         comments=payload.comments.strip() if payload.comments else None,
         is_anonymous=payload.is_anonymous or False,
         is_moderated=True,
-        created_at=datetime.now()
+        created_at=get_hospital_now()
     )
     db.add(feedback)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Feedback has already been submitted for this consultation turn.",
+        )
     db.refresh(feedback)
 
-    return format_feedback_response(feedback)
+    can_view_patient = bool(
+        actor
+        and (
+            actor.get("role") == "admin"
+            or (actor.get("type") == "patient" and actor.get("patient") and actor["patient"].id == token.patient_id)
+        )
+    )
+    hide_token_id = bool(actor and actor.get("type") == "staff" and actor.get("role") != "admin")
+    return format_feedback_response(
+        feedback,
+        mask_patient=not can_view_patient,
+        include_token_id=not hide_token_id,
+    )
 
-@router.get("/summary", response_model=FeedbackSummaryResponse)
+@router.get(
+    "/summary",
+    response_model=FeedbackSummaryResponse,
+    dependencies=[Depends(rate_limit(scope="feedback_summary", max_requests=60, window_seconds=60))],
+)
 def get_feedback_summary(
+    response: Response,
     department_id: Optional[int] = Query(None),
-    db: Session = Depends(get_db)
+    actor: Optional[dict] = Depends(get_current_actor_optional),
+    db: Session = Depends(get_db),
 ):
     """
-    Calculates aggregated patient ratings, department summaries, and recent reviews.
-    Anonymizes patient names for public or staff viewing.
+    Calculates aggregated patient ratings and department summaries.
+    Withholds patient-linked recent reviews/comments unless requested by authenticated staff.
     """
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+    response.headers["Vary"] = "Authorization"
+    is_staff_caller = bool(actor and actor.get("type") == "staff")
     query = db.query(Feedback).filter(Feedback.is_moderated == True)
     if department_id:
         query = query.filter(Feedback.department_id == department_id)
@@ -100,7 +187,25 @@ def get_feedback_summary(
                 "review_count": len(dept_fb)
             })
 
-    recent = [format_feedback_response(f) for f in feedbacks[:10]]
+    recent = []
+    if is_staff_caller:
+        staff_user = actor.get("user")
+        staff_role = staff_user.role if staff_user else actor.get("role")
+        recent_source = feedbacks
+        if staff_role == "doctor":
+            if staff_user and staff_user.doctor_id:
+                recent_source = [f for f in feedbacks if f.doctor_id == staff_user.doctor_id]
+            else:
+                recent_source = []
+        is_admin_caller = staff_role == "admin"
+        recent = [
+            format_feedback_response(
+                f,
+                mask_patient=not is_admin_caller,
+                include_token_id=is_admin_caller,
+            )
+            for f in recent_source[:10]
+        ]
 
     return {
         "average_rating": avg_rating,
@@ -111,9 +216,16 @@ def get_feedback_summary(
     }
 
 
-def format_feedback_response(fb: Feedback) -> dict:
+def format_feedback_response(
+    fb: Feedback,
+    *,
+    mask_patient: bool = False,
+    include_token_id: bool = True,
+) -> dict:
     if fb.is_anonymous or not fb.patient:
         pat_name = "Anonymous Patient"
+    elif mask_patient:
+        pat_name = "Verified Patient"
     else:
         # Privacy-conscious masking
         name_parts = fb.patient.name.split()
@@ -121,7 +233,7 @@ def format_feedback_response(fb: Feedback) -> dict:
 
     return {
         "id": fb.id,
-        "token_id": fb.token_id,
+        "token_id": fb.token_id if include_token_id else None,
         "patient_name": pat_name,
         "department_name": fb.department.name if fb.department else "General",
         "doctor_name": fb.doctor.name if fb.doctor else None,

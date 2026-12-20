@@ -91,7 +91,7 @@ def simulate_traffic(
     if not departments:
         return {"added": 0}
 
-    today = date.today()
+    today = app_config.get_hospital_today()
     added_count = 0
 
     for _ in range(count):
@@ -104,7 +104,7 @@ def simulate_traffic(
             phone=phone,
             age=age,
             gender=gender,
-            created_at=datetime.now(),
+            created_at=app_config.get_hospital_now(),
         )
         db.add(patient)
         db.flush()
@@ -113,7 +113,7 @@ def simulate_traffic(
         token_num = format_token_number(dept.code, seq)
         priority = random.choice(["normal", "normal", "senior", "emergency"]) if age >= 60 else random.choice(["normal", "normal", "emergency"])
 
-        now = datetime.now()
+        now = app_config.get_hospital_now()
         token = Token(
             department_id=dept.id,
             doctor_id=None,

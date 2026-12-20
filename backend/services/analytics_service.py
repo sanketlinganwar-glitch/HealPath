@@ -4,6 +4,7 @@ from typing import Optional, Dict, Any, List
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_
 
+from backend.config import get_hospital_today
 from backend.models import Token, Department, Doctor, Appointment
 
 logger = logging.getLogger(__name__)
@@ -48,7 +49,7 @@ class AnalyticsService:
         """
         Computes department bottleneck heatmap across hours of the day (09:00 to 18:00).
         """
-        today = date.today()
+        today = get_hospital_today()
         if time_range == "today":
             filter_start = today
             filter_end = today
@@ -88,8 +89,8 @@ class AnalyticsService:
         if department_id:
             departments = [d for d in departments if d.id == department_id]
 
-        # Operating hours: 9 AM to 6 PM (9 to 18)
-        hours = list(range(9, 19))
+        # Full 24-hour coverage (00:00 to 23:00) so off-hours emergencies & night clinics appear accurately
+        hours = list(range(24))
         heatmap_data = []
 
         dept_summary = {}
@@ -103,8 +104,8 @@ class AnalyticsService:
                 h_arrivals = [t for t in dept_tokens if t.created_at and t.created_at.hour == h]
                 # Tokens completed in hour h
                 h_completions = [t for t in dept_tokens if t.completed_at and t.completed_at.hour == h]
-                # Tokens in progress or waiting
-                h_waiting = [t for t in dept_tokens if t.status == "waiting" and t.created_at and t.created_at.hour <= h]
+                # Waiting tokens arriving during hour h (per-hour backlog pressure without cross-day accumulation)
+                h_waiting = [t for t in h_arrivals if t.status == "waiting"]
 
                 # Calculate avg wait for completed tokens in this hour
                 waits = []
@@ -191,7 +192,7 @@ class AnalyticsService:
         - Doctor-wise workload distribution
         - Walk-in vs. scheduled appointment ratio
         """
-        today = date.today()
+        today = get_hospital_today()
         if time_range == "today":
             filter_start = today
             filter_end = today
@@ -242,12 +243,12 @@ class AnalyticsService:
                 if w_min >= 0:
                     wait_durations.append(w_min)
 
-        avg_consult_duration = round(sum(consult_durations) / len(consult_durations), 1) if consult_durations else 8.5
-        avg_wait_duration = round(sum(wait_durations) / len(wait_durations), 1) if wait_durations else 12.0
+        avg_consult_duration = round(sum(consult_durations) / len(consult_durations), 1) if consult_durations else 0.0
+        avg_wait_duration = round(sum(wait_durations) / len(wait_durations), 1) if wait_durations else 0.0
 
-        # Hourly velocity across the operating day (9 to 18)
+        # Hourly velocity across full 24h cycle
         hourly_velocity = []
-        for h in range(9, 19):
+        for h in range(24):
             h_completed = [t for t in completed_tokens if t.completed_at and t.completed_at.hour == h]
             hourly_velocity.append({
                 "hour": h,
@@ -265,8 +266,13 @@ class AnalyticsService:
         appointment_count = len([t for t in tokens if t.source in ["appointment", "online"]])
         emergency_count = len([t for t in tokens if t.priority == "emergency"])
 
-        # Doctor workload distribution
-        doctors = db.query(Doctor).all()
+        # Doctor workload distribution scoped to requested filters
+        doc_q = db.query(Doctor)
+        if department_id:
+            doc_q = doc_q.filter(Doctor.department_id == department_id)
+        if doctor_id:
+            doc_q = doc_q.filter(Doctor.id == doctor_id)
+        doctors = doc_q.all()
         doctor_metrics = []
         for doc in doctors:
             doc_tokens = [t for t in tokens if t.doctor_id == doc.id]
@@ -286,7 +292,7 @@ class AnalyticsService:
                 "assigned_tokens": len(doc_tokens),
                 "completed_tokens": len(doc_completed),
                 "waiting_tokens": len([t for t in doc_tokens if t.status == "waiting"]),
-                "avg_consult_min": round(sum(doc_consult_times) / len(doc_consult_times), 1) if doc_consult_times else 8.0,
+                "avg_consult_min": round(sum(doc_consult_times) / len(doc_consult_times), 1) if doc_consult_times else 0.0,
                 "duty_status": getattr(doc, "duty_status", doc.status)
             })
 

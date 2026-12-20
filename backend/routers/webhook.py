@@ -3,21 +3,26 @@ import hmac
 import hashlib
 import json
 import logging
+import math
 import threading
 import time
 from typing import Optional
 from fastapi import APIRouter, Request, HTTPException, status, Depends, Query
 from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 import backend.config as app_config
-from backend.auth import get_current_actor, require_staff, log_security_audit
+from backend.auth import get_current_actor, require_admin, require_staff, log_security_audit
 from backend.db import get_db
 from backend.models import Patient, User
-from backend.rate_limit import rate_limit, get_client_ip
+from backend.rate_limit import rate_limit, rate_limiter, get_client_ip
 from backend.services.notification import notification_service
-from backend.services.otp_service import OTPError, mask_phone, normalize_phone
+from backend.services.otp_service import (
+    OTPError,
+    mask_phone,
+    normalize_patient_phone_or_key,
+)
 
 logger = logging.getLogger("healpath.webhook")
 
@@ -26,13 +31,27 @@ notifications_router = APIRouter(prefix="/api/notifications", tags=["Notificatio
 
 WEBHOOK_MAX_BODY_BYTES = min(app_config.MAX_REQUEST_BODY_BYTES, 256 * 1024)
 WEBHOOK_REPLAY_WINDOW_SECONDS = 300
+MAX_LOCAL_REPLAY_ENTRIES = 10_000
 
 _replay_lock = threading.Lock()
 _seen_webhook_digests: dict[str, float] = {}
 
 
 def _check_and_record_replay(digest: str) -> bool:
-    """Return True if digest was already seen inside the replay protection window."""
+    """Return True if digest was already seen inside the replay window (Redis-backed when available)."""
+    redis_client = rate_limiter.get_redis_client()
+    if redis_client is not None:
+        try:
+            inserted = redis_client.set(
+                f"healpath:wa_replay:{digest}",
+                "1",
+                nx=True,
+                ex=WEBHOOK_REPLAY_WINDOW_SECONDS,
+            )
+            return not bool(inserted)
+        except Exception as exc:
+            logger.warning("Redis webhook replay check failed (%s); falling back to bounded RAM cache.", type(exc).__name__)
+
     now = time.time()
     cutoff = now - WEBHOOK_REPLAY_WINDOW_SECONDS
     with _replay_lock:
@@ -41,6 +60,9 @@ def _check_and_record_replay(digest: str) -> bool:
             del _seen_webhook_digests[k]
         if digest in _seen_webhook_digests:
             return True
+        if len(_seen_webhook_digests) >= MAX_LOCAL_REPLAY_ENTRIES:
+            oldest_key = min(_seen_webhook_digests, key=_seen_webhook_digests.get)
+            del _seen_webhook_digests[oldest_key]
         _seen_webhook_digests[digest] = now
         return False
 
@@ -48,6 +70,14 @@ def _check_and_record_replay(digest: str) -> bool:
 def clear_webhook_replay_cache() -> None:
     with _replay_lock:
         _seen_webhook_digests.clear()
+    redis_client = rate_limiter.get_redis_client()
+    if redis_client is not None and hasattr(redis_client, "scan_iter"):
+        try:
+            keys = list(redis_client.scan_iter(match="healpath:wa_replay:*"))
+            if keys:
+                redis_client.delete(*keys)
+        except Exception:
+            pass
 
 
 @router.get("/whatsapp", dependencies=[Depends(rate_limit(scope="wa_webhook_get", max_requests=30, window_seconds=60))])
@@ -59,12 +89,10 @@ def verify_whatsapp_webhook(
     """Meta WhatsApp Cloud API Webhook Verification Endpoint with constant-time token check."""
     verify_token = (os.getenv("WHATSAPP_WEBHOOK_VERIFY_TOKEN") or "").strip()
     if not verify_token:
-        if app_config.is_production():
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="WhatsApp verify token is not configured for production.",
-            )
-        verify_token = "healpath_wa_verify_secret_2026"
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="WhatsApp webhook verify token is not configured.",
+        )
 
     if (
         hub_mode == "subscribe"
@@ -102,7 +130,7 @@ async def handle_whatsapp_webhook_event(
     body_bytes = await request.body()
     if len(body_bytes) > WEBHOOK_MAX_BODY_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=413,
             detail="Webhook payload exceeds maximum permitted size.",
         )
 
@@ -134,7 +162,7 @@ async def handle_whatsapp_webhook_event(
             ts_val = float(ts_header.strip())
         except ValueError:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid X-Webhook-Timestamp header")
-        if abs(time.time() - ts_val) > WEBHOOK_REPLAY_WINDOW_SECONDS:
+        if not math.isfinite(ts_val) or abs(time.time() - ts_val) > WEBHOOK_REPLAY_WINDOW_SECONDS:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Webhook timestamp outside acceptable window")
 
     replay_digest = hashlib.sha256(f"{received_sig}:{ts_header or ''}:".encode("utf-8") + body_bytes).hexdigest()
@@ -163,17 +191,46 @@ async def handle_whatsapp_webhook_event(
 
 
 class PhoneRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     phone: Optional[str] = Field(default=None, max_length=20)
     reason: Optional[str] = Field(default="User requested opt-out", max_length=200)
 
 
 @notifications_router.get("/status")
 def get_notifications_status(
-    current_user: User = Depends(require_staff),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Staff-only endpoint returning live notification dispatch stats and logs."""
+    """Admin-only endpoint returning sanitized notification dispatch stats and logs."""
+    _ = current_user
     return notification_service.get_notification_stats(db)
+
+
+def _resolve_consent_target(req: PhoneRequest, actor: dict) -> tuple[str, int]:
+    """Validate and resolve the target phone/identifier and actor ID for DPDP consent toggles."""
+    if actor["type"] == "patient":
+        patient: Patient = actor["patient"]
+        target_phone = patient.phone
+        if req.phone and req.phone.strip():
+            try:
+                requested_clean = normalize_patient_phone_or_key(req.phone)
+            except OTPError as exc:
+                raise HTTPException(status_code=exc.status_code, detail=exc.message)
+            if requested_clean != patient.phone:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access forbidden: patients may only modify their own notification preferences.",
+                )
+        return target_phone, patient.id
+
+    if not req.phone or not req.phone.strip():
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="phone is required for staff actions")
+    try:
+        target_phone = normalize_patient_phone_or_key(req.phone)
+    except OTPError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    return target_phone, actor["user"].id
 
 
 @notifications_router.post("/opt-out")
@@ -184,28 +241,7 @@ def opt_out_patient(
     db: Session = Depends(get_db),
 ):
     """Registers patient notification opt-out under DPDP Act (authenticated patient self or authorized staff)."""
-    if actor["type"] == "patient":
-        patient: Patient = actor["patient"]
-        target_phone = patient.phone
-        if req.phone and req.phone.strip():
-            try:
-                requested_clean = normalize_phone(req.phone)
-            except OTPError as exc:
-                raise HTTPException(status_code=exc.status_code, detail=exc.message)
-            if requested_clean != patient.phone:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Access forbidden: patients may only modify their own notification preferences.",
-                )
-        actor_id = patient.id
-    else:
-        if not req.phone or not req.phone.strip():
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="phone is required for staff actions")
-        try:
-            target_phone = normalize_phone(req.phone)
-        except OTPError as exc:
-            raise HTTPException(status_code=exc.status_code, detail=exc.message)
-        actor_id = actor["user"].id
+    target_phone, actor_id = _resolve_consent_target(req, actor)
 
     notification_service.opt_out_patient(db, target_phone, req.reason or "User requested opt-out")
     log_security_audit(
@@ -229,28 +265,7 @@ def opt_in_patient(
     db: Session = Depends(get_db),
 ):
     """Restores patient notification consent (authenticated patient self or authorized staff)."""
-    if actor["type"] == "patient":
-        patient: Patient = actor["patient"]
-        target_phone = patient.phone
-        if req.phone and req.phone.strip():
-            try:
-                requested_clean = normalize_phone(req.phone)
-            except OTPError as exc:
-                raise HTTPException(status_code=exc.status_code, detail=exc.message)
-            if requested_clean != patient.phone:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Access forbidden: patients may only modify their own notification preferences.",
-                )
-        actor_id = patient.id
-    else:
-        if not req.phone or not req.phone.strip():
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="phone is required for staff actions")
-        try:
-            target_phone = normalize_phone(req.phone)
-        except OTPError as exc:
-            raise HTTPException(status_code=exc.status_code, detail=exc.message)
-        actor_id = actor["user"].id
+    target_phone, actor_id = _resolve_consent_target(req, actor)
 
     notification_service.opt_in_patient(db, target_phone)
     log_security_audit(

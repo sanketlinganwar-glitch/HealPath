@@ -2,15 +2,17 @@ import hmac
 import os
 from typing import Optional
 from fastapi import APIRouter, Depends, Header, Query, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from backend.auth import (
+    _decode_jwt,
     get_current_user_optional,
     require_admin,
     require_staff,
     log_security_audit,
 )
+import backend.config as app_config
 from backend.db import get_db
 from backend.models import User
 from backend.rate_limit import rate_limit, get_client_ip
@@ -35,10 +37,25 @@ def require_staff_or_hardware_device(
     if current_user is not None:
         return f"staff:{current_user.role}:{current_user.id}"
 
-    # Check if a non-staff valid token (like patient token) was supplied to return 403 properly
+    # Distinguish valid non-staff token (patient -> 403) vs expired/invalid staff Bearer JWT (-> 401)
     auth_header = request.headers.get("authorization", "") if request else ""
     if auth_header.lower().startswith("bearer "):
-        # Distinguish authenticated non-staff token (patient) -> 403 via standard staff check
+        raw_tok = auth_header.split(" ", 1)[1].strip()
+        try:
+            claims = _decode_jwt(raw_tok)
+            if claims.get("token_type") == "patient":
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access forbidden: staff authentication or valid hardware device key required.",
+                )
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired hardware gateway token.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access forbidden: staff authentication or valid hardware device key required.",
@@ -52,30 +69,38 @@ def require_staff_or_hardware_device(
 
 
 class AckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     event_id: str = Field(..., min_length=1, max_length=120)
-    device_id: str = Field(..., min_length=1, max_length=120)
+    device_id: str = Field(..., min_length=1, max_length=50)
 
 
 class HeartbeatRequest(BaseModel):
-    device_id: str = Field(..., min_length=1, max_length=120)
-    cabin_id: Optional[str] = Field(default=None, max_length=50)
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: str = Field(..., min_length=1, max_length=50)
+    cabin_id: Optional[str] = Field(default=None, max_length=30)
     department_id: Optional[int] = None
-    ip_address: Optional[str] = Field(default=None, max_length=64)
+    ip_address: Optional[str] = Field(default=None, max_length=50)
     rssi: Optional[int] = -65
-    firmware_version: Optional[str] = Field(default="v1.1.0", max_length=40)
+    firmware_version: Optional[str] = Field(default="v1.1.0", max_length=20)
 
 
 class RegisterDeviceRequest(BaseModel):
-    device_id: str = Field(..., min_length=1, max_length=120)
-    cabin_id: str = Field(..., min_length=1, max_length=50)
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: str = Field(..., min_length=1, max_length=50)
+    cabin_id: str = Field(..., min_length=1, max_length=30)
     department_id: Optional[int] = None
-    ip_address: Optional[str] = Field(default=None, max_length=64)
-    firmware_version: Optional[str] = Field(default="v1.1.0", max_length=40)
+    ip_address: Optional[str] = Field(default=None, max_length=50)
+    firmware_version: Optional[str] = Field(default="v1.1.0", max_length=20)
 
 
 class SimulateCallRequest(BaseModel):
-    token_number: str = Field(..., min_length=1, max_length=32)
-    cabin_id: str = Field(..., min_length=1, max_length=50)
+    model_config = ConfigDict(extra="forbid")
+
+    token_number: str = Field(..., min_length=1, max_length=20)
+    cabin_id: str = Field(..., min_length=1, max_length=30)
     event_type: Optional[str] = Field(default="CALL_NEXT", max_length=40)
     department_id: Optional[int] = None
 
@@ -130,10 +155,10 @@ def device_heartbeat(
 
 @router.get("/devices")
 def list_hardware_devices(
-    current_user: User = Depends(require_staff),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """List registered LED calling display units (staff/admin only)."""
+    """List registered LED calling display units (admin only; matches AdminDashboard workflow)."""
     devices = hardware_gateway.get_registered_devices(db)
     return {
         "status": "success",
@@ -172,8 +197,8 @@ def register_hardware_device(
 
 
 @router.get("/events/history")
-def get_hardware_event_history(current_user: User = Depends(require_staff)):
-    """Return the last 50 calling events dispatched to physical displays (staff/admin only)."""
+def get_hardware_event_history(current_user: User = Depends(require_admin)):
+    """Return the last 50 calling events dispatched to physical displays (admin only)."""
     return {
         "status": "success",
         "history": hardware_gateway.get_event_history(),
@@ -187,7 +212,12 @@ def simulate_hardware_call(
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Dispatch a simulated hardware display call event (admin only)."""
+    """Dispatch a simulated hardware display call event (admin only; disabled in production)."""
+    if app_config.is_production():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Hardware simulation endpoint is disabled in production.",
+        )
     event = hardware_gateway.dispatch_display_event(
         event_type=req.event_type or "CALL_NEXT",
         token_number=req.token_number,

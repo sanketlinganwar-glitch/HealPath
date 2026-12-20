@@ -27,6 +27,7 @@ class TestQueuePrediction(unittest.TestCase):
         rate_limiter.clear()
         r_admin = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"})
         headers = {"Authorization": f"Bearer {r_admin.json()['access_token']}"}
+        self.staff_headers = headers
         client.post("/api/demo/reset", headers=headers)
 
     # 1. Empty Queue Verification
@@ -65,8 +66,9 @@ class TestQueuePrediction(unittest.TestCase):
         })
         self.assertEqual(r_create.status_code, 201)
         token_id = r_create.json()["id"]
+        sec_hash = r_create.json()["secure_hash"]
 
-        r_pred = client.get(f"/api/queue/prediction/{token_id}")
+        r_pred = client.get(f"/api/queue/prediction/{token_id}?secure_hash={sec_hash}")
         self.assertEqual(r_pred.status_code, 200)
         data = r_pred.json()
 
@@ -95,11 +97,11 @@ class TestQueuePrediction(unittest.TestCase):
                 "source": "online"
             })
             self.assertEqual(r.status_code, 201)
-            tokens.append(r.json()["id"])
+            tokens.append((r.json()["id"], r.json()["secure_hash"]))
 
-        p1 = client.get(f"/api/queue/prediction/{tokens[0]}").json()
-        p2 = client.get(f"/api/queue/prediction/{tokens[1]}").json()
-        p3 = client.get(f"/api/queue/prediction/{tokens[2]}").json()
+        p1 = client.get(f"/api/queue/prediction/{tokens[0][0]}?secure_hash={tokens[0][1]}").json()
+        p2 = client.get(f"/api/queue/prediction/{tokens[1][0]}?secure_hash={tokens[1][1]}").json()
+        p3 = client.get(f"/api/queue/prediction/{tokens[2][0]}?secure_hash={tokens[2][1]}").json()
 
         # Each subsequent patient should have equal or greater wait time
         self.assertLessEqual(p1["people_ahead"], p2["people_ahead"])
@@ -142,8 +144,9 @@ class TestQueuePrediction(unittest.TestCase):
                 "source": "online"
             })
             token_id = r.json()["id"]
+            sec_hash = r.json()["secure_hash"]
 
-            pred = client.get(f"/api/queue/prediction/{token_id}").json()
+            pred = client.get(f"/api/queue/prediction/{token_id}?secure_hash={sec_hash}").json()
             # Because 7 minutes have already elapsed of the consultation,
             # remaining time should be significantly lower than full consultation duration
             self.assertLess(pred["estimated_wait_min"], 10)
@@ -166,13 +169,13 @@ class TestQueuePrediction(unittest.TestCase):
                 "source": "online"
             })
             self.assertEqual(r.status_code, 201)
-            norm_tokens.append(r.json()["id"])
+            norm_tokens.append((r.json()["id"], r.json()["secure_hash"]))
 
-        target_id = norm_tokens[-1]
-        pred_before = client.get(f"/api/queue/prediction/{target_id}").json()
+        target_id, target_hash = norm_tokens[-1]
+        pred_before = client.get(f"/api/queue/prediction/{target_id}?secure_hash={target_hash}").json()
 
-        # Insert Emergency Patient
-        r_emerg = client.post("/api/tokens", json={
+        # Unauthenticated emergency creation must be rejected (403)
+        emerg_payload = {
             "name": "Acute Emergency Patient",
             "phone": "9899887766",
             "age": 55,
@@ -182,10 +185,15 @@ class TestQueuePrediction(unittest.TestCase):
             "emergency_reason": "Acute cardiac arrest symptoms",
             "symptoms": "Severe chest pain",
             "source": "online"
-        })
+        }
+        r_unauth_emerg = client.post("/api/tokens", json=emerg_payload)
+        self.assertEqual(r_unauth_emerg.status_code, 403)
+
+        # Authenticated triage staff can insert Emergency Patient
+        r_emerg = client.post("/api/tokens", json=emerg_payload, headers=self.staff_headers)
         self.assertEqual(r_emerg.status_code, 201)
 
-        pred_after = client.get(f"/api/queue/prediction/{target_id}").json()
+        pred_after = client.get(f"/api/queue/prediction/{target_id}?secure_hash={target_hash}").json()
 
         # Target patient's people_ahead must increase, emergency_ahead >= 1, and wait time range must expand
         self.assertGreater(pred_after["people_ahead"], pred_before["people_ahead"])
@@ -215,8 +223,9 @@ class TestQueuePrediction(unittest.TestCase):
                 "source": "online"
             })
             token_id = r.json()["id"]
+            sec_hash = r.json()["secure_hash"]
 
-            pred = client.get(f"/api/queue/prediction/{token_id}").json()
+            pred = client.get(f"/api/queue/prediction/{token_id}?secure_hash={sec_hash}").json()
             self.assertEqual(pred["active_doctors_count"], 0)
             self.assertEqual(pred["confidence"], "LOW")
             self.assertTrue(pred["is_approximate"])
@@ -258,20 +267,22 @@ class TestQueuePrediction(unittest.TestCase):
         token_id = r.json()["id"]
         sec_hash = r.json()["secure_hash"]
 
-        # Valid phone should succeed (200)
-        r_valid = client.get(f"/api/queue/prediction/{token_id}?phone=9800112233")
-        self.assertEqual(r_valid.status_code, 200)
+        # Bare unauthenticated request or phone-only parameter must be rejected (401)
+        r_bare = client.get(f"/api/queue/prediction/{token_id}")
+        self.assertEqual(r_bare.status_code, 401)
 
-        # Valid hash should succeed (200)
+        r_phone_only = client.get(f"/api/queue/prediction/{token_id}?phone=9800112233")
+        self.assertEqual(r_phone_only.status_code, 401)
+
+        # Valid capability secure_hash should succeed (200)
         r_hash_valid = client.get(f"/api/queue/prediction/{token_id}?secure_hash={sec_hash}")
         self.assertEqual(r_hash_valid.status_code, 200)
 
-        # Mismatched phone should fail (403 Forbidden)
-        r_invalid_phone = client.get(f"/api/queue/prediction/{token_id}?phone=9999999999")
-        self.assertEqual(r_invalid_phone.status_code, 403)
-        self.assertIn("Unauthorized", r_invalid_phone.json()["detail"])
+        # Staff JWT should succeed (200)
+        r_staff_valid = client.get(f"/api/queue/prediction/{token_id}", headers=self.staff_headers)
+        self.assertEqual(r_staff_valid.status_code, 200)
 
-        # Mismatched hash should fail (403 Forbidden)
+        # Mismatched hash with invalid proof should fail (403 Forbidden)
         r_invalid_hash = client.get(f"/api/queue/prediction/{token_id}?secure_hash=bad_hash_123")
         self.assertEqual(r_invalid_hash.status_code, 403)
         self.assertIn("Unauthorized", r_invalid_hash.json()["detail"])
@@ -320,8 +331,9 @@ class TestQueuePrediction(unittest.TestCase):
             "source": "online"
         })
         token_id = r.json()["id"]
+        sec_hash = r.json()["secure_hash"]
 
-        pred = client.get(f"/api/queue/prediction/{token_id}").json()
+        pred = client.get(f"/api/queue/prediction/{token_id}?secure_hash={sec_hash}").json()
         est = pred["estimated_wait_min"]
         r_min, r_max = pred["wait_time_range_min"]
 

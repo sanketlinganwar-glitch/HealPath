@@ -1,8 +1,10 @@
 from datetime import datetime, date
-from typing import Optional, List, Tuple
+from typing import Optional, List, Tuple, Callable
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func
 
+from backend.config import get_hospital_now, get_hospital_today
 from backend.models import Department, Doctor, Patient, Token, Message
 from backend.services.notification import notification_service
 
@@ -26,6 +28,34 @@ def get_next_token_sequence(db: Session, department_id: int, target_date: date) 
 def format_token_number(dept_code: str, seq: int) -> str:
     """Format token string e.g. C-012."""
     return f"{dept_code}-{seq:03d}"
+
+
+def allocate_token_with_retry(
+    db: Session,
+    department_id: int,
+    dept_code: str,
+    target_date: date,
+    build_token_fn: Callable[[int, str], Token],
+    max_attempts: int = 5,
+) -> Token:
+    """Allocate daily dept sequence and flush Token inside a savepoint retrying uq_dept_date_seq collisions."""
+    last_exc: Optional[Exception] = None
+    for _ in range(max_attempts):
+        seq = get_next_token_sequence(db, department_id, target_date)
+        token_number = format_token_number(dept_code, seq)
+        token = build_token_fn(seq, token_number)
+        try:
+            with db.begin_nested():
+                db.add(token)
+                db.flush()
+            return token
+        except IntegrityError as exc:
+            last_exc = exc
+            if token in db:
+                db.expunge(token)
+    if last_exc:
+        raise last_exc
+    raise RuntimeError("Failed to allocate unique token sequence")
 
 def get_active_doctors_count(db: Session, department_id: int) -> int:
     """Counts doctors in department whose status in DB is not 'off' and not 'off_duty'."""
@@ -64,27 +94,46 @@ def get_avg_consult_minutes(db: Session, department_id: int) -> int:
     avg_val = sum(durations) / len(durations)
     return max(1, round(avg_val))
 
-def get_waiting_queue_tokens(db: Session, department_id: int) -> List[Token]:
+def get_waiting_queue_tokens(
+    db: Session,
+    department_id: int,
+    target_date: Optional[date] = None,
+) -> List[Token]:
     """
-    Returns sorted list of waiting tokens for department:
-    Order: Priority rank (emergency 0, senior 1, normal 2), then sort_time asc.
+    Returns sorted list of today's waiting tokens for department:
+    Order: Priority rank (verified emergency ahead of unverified triage flag, then senior, normal), then sort_time asc.
     """
+    queue_date = target_date or get_hospital_today()
     tokens = db.query(Token).filter(
         Token.department_id == department_id,
+        Token.token_date == queue_date,
         Token.status == "waiting"
     ).all()
 
-    # Sort in Python to handle priority mapping reliably
-    tokens.sort(key=lambda t: (get_priority_rank(t.priority), t.sort_time or t.created_at or datetime.min))
+    # Verified emergencies precede unverified triage flags; never promote unverified flag over physician-verified cases
+    tokens.sort(
+        key=lambda t: (
+            get_priority_rank(t.priority),
+            0 if (str(t.priority or "").lower() != "emergency" or bool(t.emergency_verified_by)) else 1,
+            t.sort_time or t.created_at or datetime.min,
+        )
+    )
     return tokens
 
-def trigger_near_turn_notifications(db: Session, department_id: int):
+def trigger_near_turn_notifications(
+    db: Session,
+    department_id: int,
+    defer_dispatch: bool = False,
+) -> List[Tuple[Token, Patient, int]]:
     """
-    Checks waiting queue. When a waiting token reaches people_ahead <= 2,
-    creates a system message (once), sets near_notified = True,
-    and dispatches turn approaching notification.
+    Checks today's waiting queue. When a waiting token reaches people_ahead <= 2,
+    creates a system message (once), sets near_notified = True, and either defers
+    external dispatch for post-commit execution or writes the log inside a savepoint
+    without prematurely committing the caller's transaction.
     """
+    now = get_hospital_now()
     waiting = get_waiting_queue_tokens(db, department_id)
+    deferred: List[Tuple[Token, Patient, int]] = []
     for idx, token in enumerate(waiting):
         people_ahead = idx
         if people_ahead <= 2 and not token.near_notified:
@@ -92,27 +141,53 @@ def trigger_near_turn_notifications(db: Session, department_id: int):
                 token_id=token.id,
                 text=f"Your turn is near ({people_ahead} patients ahead). Please be ready near the consultation room.",
                 kind="system",
-                created_at=datetime.now()
+                created_at=now
             )
             db.add(msg)
             token.near_notified = True
-            
-            # Dispatch notification
+
             if token.patient:
-                try:
-                    notification_service.notify_turn_approaching(db, token, token.patient, people_ahead)
-                except Exception:
-                    pass
+                if defer_dispatch:
+                    deferred.append((token, token.patient, people_ahead))
+                else:
+                    try:
+                        with db.begin_nested():
+                            notification_service.notify_turn_approaching(
+                                db,
+                                token,
+                                token.patient,
+                                people_ahead,
+                                auto_commit=False,
+                            )
+                    except Exception:
+                        pass
+    return deferred
+
+
+def dispatch_deferred_notifications(
+    db: Session,
+    deferred: List[Tuple[Token, Patient, int]],
+) -> None:
+    """Dispatch near-turn alerts strictly after the outer DB transaction has committed."""
+    for token, patient, people_ahead in deferred or []:
+        try:
+            notification_service.notify_turn_approaching(db, token, patient, people_ahead)
+        except Exception:
+            try:
+                db.rollback()
+            except Exception:
+                pass
 
 def get_token_position_and_wait(db: Session, token: Token) -> Tuple[Optional[int], Optional[int], Optional[int]]:
     """
-    Returns (position, people_ahead, est_wait_min) for waiting token,
-    or (None, None, None) if not waiting.
+    Returns (position, people_ahead, est_wait_min) for today's waiting token,
+    or (None, None, None) if not waiting or from a prior day.
     """
-    if token.status != "waiting":
+    today = get_hospital_today()
+    if token.status != "waiting" or token.token_date != today:
         return None, None, None
 
-    waiting_list = get_waiting_queue_tokens(db, token.department_id)
+    waiting_list = get_waiting_queue_tokens(db, token.department_id, target_date=today)
     for idx, t in enumerate(waiting_list):
         if t.id == token.id:
             position = idx + 1
@@ -129,7 +204,7 @@ def get_doctor_runtime_status(db: Session, doctor: Doctor) -> str:
     Doctor status:
     - 'off' if doctor.status == 'off' or doctor.duty_status == 'off_duty'
     - 'on_break' if doctor.duty_status == 'on_break'
-    - 'busy' if doctor currently has an in_progress token or duty_status == 'busy'
+    - 'busy' if doctor currently has an in_progress token today or duty_status == 'busy'
     - 'available' otherwise
     """
     if doctor.status == "off" or getattr(doctor, "duty_status", None) == "off_duty":
@@ -140,6 +215,7 @@ def get_doctor_runtime_status(db: Session, doctor: Doctor) -> str:
 
     in_progress = db.query(Token).filter(
         Token.doctor_id == doctor.id,
+        Token.token_date == get_hospital_today(),
         Token.status == "in_progress"
     ).first()
     if in_progress or getattr(doctor, "duty_status", None) == "busy":

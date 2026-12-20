@@ -123,12 +123,28 @@ def run_qr_checkin_tests():
     r_plog = client.post("/api/patient/auth/otp/verify", json={"phone": "9812349999", "otp": otp_code})
     assert r_plog.status_code == 200, f"OTP verify failed: {r_plog.text}"
     uhid = r_plog.json()["uhid"]
+    signed_uhid_path = r_plog.json().get("uhid_checkin_url")
+    assert signed_uhid_path and "sig=" in signed_uhid_path, "Expected HMAC-signed UHID check-in URL"
 
-    uhid_url = f"https://sanketlinganwar-glitch.github.io/HealPath/#/checkin?uhid={uhid}"
+    # Unauthenticated bare phone and unsigned predictable UHID MUST be rejected (P0-A)
+    assert client.post("/api/checkin/verify", json={"phone": "9812349999"}).status_code == 401
+    assert client.post("/api/checkin/verify", json={"code": uhid}).status_code == 401
+
+    # Patient A cannot check in Patient B's appointment using Patient B's code
+    r_p_a_otp = client.post("/api/patient/auth/otp/request", json={"phone": "9812345678"})
+    assert r_p_a_otp.status_code == 200
+    p_a_otp = get_dev_otp_for_testing("9812345678")
+    p_a_log = client.post("/api/patient/auth/otp/verify", json={"phone": "9812345678", "otp": p_a_otp})
+    p_a_headers = {"Authorization": f"Bearer {p_a_log.json()['access_token']}"}
+    r_cross = client.post("/api/checkin/verify", json={"code": uhid, "sig": signed_uhid_path.split("sig=")[-1]}, headers=p_a_headers)
+    assert r_cross.status_code == 403
+
+    uhid_url = f"https://sanketlinganwar-glitch.github.io/HealPath/#{signed_uhid_path}"
     r_uhid = client.post("/api/checkin/verify", json={"code": uhid_url})
     assert r_uhid.status_code == 200, f"UHID QR check-in failed: {r_uhid.text}"
     assert r_uhid.json()["status"] == "checked_in"
-    print(f"  [OK] UHID QR check-in succeeded: {uhid} -> {r_uhid.json()['token_number']}")
+    assert r_uhid.json()["appointment"]["patient"]["age"] == 0
+    print(f"  [OK] Signed UHID QR check-in succeeded & bare/cross-patient UHID rejected: {uhid} -> {r_uhid.json()['token_number']}")
 
     # 9. Cancelled appointment scan returns 410
     r_book3 = client.post(

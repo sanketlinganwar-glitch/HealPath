@@ -1,11 +1,13 @@
 import os
 import json
 import logging
+import threading
 import time
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
 from sqlalchemy.orm import Session
 
+from backend.config import get_hospital_now
 from backend.models import HardwareDevice
 
 logger = logging.getLogger(__name__)
@@ -23,6 +25,8 @@ class HardwareGatewayService:
     PROTOCOL_VERSION = "v1.1"
 
     def __init__(self):
+        self._lock = threading.Lock()
+        self._event_seq = 0
         # In-memory pending event queue: { device_id/cabin_id: [event_payload, ...] }
         self._pending_events: Dict[str, List[Dict[str, Any]]] = {}
         # Recent broadcast event history (last 50 events)
@@ -41,70 +45,90 @@ class HardwareGatewayService:
         Guarantees zero PHI (only token_number and cabin_id are sent).
         """
         target_device = device_id or f"DISP-CABIN-{cabin_id}"
-        event_id = f"EVT-{int(time.time()*1000)}-{cabin_id}"
+        with self._lock:
+            self._event_seq += 1
+            event_id = f"EVT-{int(time.time()*1000)}-{self._event_seq}-{cabin_id}"
 
-        payload = {
-            "event_id": event_id,
-            "device_id": target_device,
-            "department_id": department_id,
-            "cabin_id": str(cabin_id),
-            "token_number": str(token_number),
-            "event_type": event_type,
-            "timestamp": datetime.now().isoformat(),
-            "protocol_version": self.PROTOCOL_VERSION,
-            "display_data": {
-                "token": str(token_number),
-                "cabin": str(cabin_id),
-                "mode": "BLINK_THEN_SOLID" if event_type in ["CALL_NEXT", "RECALL"] else "SOLID",
-                "chime_duration_ms": 1500 if event_type in ["CALL_NEXT", "RECALL"] else 500,
-                "display_duration_sec": 45
+            payload = {
+                "event_id": event_id,
+                "device_id": target_device,
+                "department_id": department_id,
+                "cabin_id": str(cabin_id),
+                "token_number": str(token_number),
+                "event_type": event_type,
+                "timestamp": get_hospital_now().isoformat(),
+                "protocol_version": self.PROTOCOL_VERSION,
+                "display_data": {
+                    "token": str(token_number),
+                    "cabin": str(cabin_id),
+                    "mode": "BLINK_THEN_SOLID" if event_type in ["CALL_NEXT", "RECALL"] else "SOLID",
+                    "chime_duration_ms": 1500 if event_type in ["CALL_NEXT", "RECALL"] else 500,
+                    "display_duration_sec": 45
+                }
             }
-        }
 
-        # Queue for cabin and target device
-        key = str(cabin_id)
-        if key not in self._pending_events:
-            self._pending_events[key] = []
-        self._pending_events[key].append(payload)
+            # Queue for cabin and target device
+            key = str(cabin_id)
+            if key not in self._pending_events:
+                self._pending_events[key] = []
+            self._pending_events[key].append(payload)
 
-        # Maintain max 10 pending events per cabin
-        if len(self._pending_events[key]) > 10:
-            self._pending_events[key].pop(0)
+            # Maintain max 10 pending events per cabin
+            if len(self._pending_events[key]) > 10:
+                self._pending_events[key].pop(0)
 
-        # Append to history
-        self._event_history.insert(0, payload)
-        if len(self._event_history) > 50:
-            self._event_history.pop()
+            # Append to history
+            self._event_history.insert(0, payload)
+            if len(self._event_history) > 50:
+                self._event_history.pop()
 
         logger.info(f"Hardware display event {event_type} queued for cabin {cabin_id}: Token {token_number}")
         return payload
 
     def poll_events(self, cabin_id: Optional[str] = None, device_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """
-        Returns pending events for a microcontroller polling by cabin_id or device_id.
+        Returns pending events strictly scoped to the requested cabin_id or device_id.
+        Never leaks events belonging to another cabin when a filter is supplied.
         """
-        key = str(cabin_id) if cabin_id else None
+        has_filter = bool(cabin_id or device_id)
+        key = str(cabin_id).strip() if cabin_id else None
         if not key and device_id and device_id.startswith("DISP-CABIN-"):
-            key = device_id.replace("DISP-CABIN-", "")
+            key = device_id.replace("DISP-CABIN-", "", 1).strip()
 
-        if key and key in self._pending_events:
-            return list(self._pending_events[key])
-        
-        # If no specific filter, return the latest unacknowledged event across all cabins
-        if self._event_history:
-            return [self._event_history[0]]
-        return []
+        with self._lock:
+            if has_filter:
+                if key and key in self._pending_events:
+                    events = list(self._pending_events[key])
+                    if device_id:
+                        matching = [e for e in events if not e.get("device_id") or e.get("device_id") == device_id]
+                        return matching
+                    return events
+                if device_id:
+                    matched = []
+                    for events in self._pending_events.values():
+                        matched.extend(e for e in events if e.get("device_id") == device_id)
+                    return matched
+                return []
+
+            # Unfiltered global monitor poll only
+            if self._event_history:
+                return [self._event_history[0]]
+            return []
 
     def acknowledge_event(self, event_id: str, device_id: str) -> bool:
         """
-        Removes an acknowledged event from the pending queue.
+        Removes an acknowledged event from the pending queue, verifying device ownership.
         """
-        for key, events in self._pending_events.items():
-            for i, evt in enumerate(events):
-                if evt.get("event_id") == event_id:
-                    events.pop(i)
-                    logger.info(f"Event {event_id} acknowledged by device {device_id}")
-                    return True
+        with self._lock:
+            for _key, events in self._pending_events.items():
+                for i, evt in enumerate(events):
+                    if evt.get("event_id") == event_id:
+                        evt_dev = evt.get("device_id")
+                        if device_id and evt_dev and evt_dev != device_id:
+                            return False
+                        events.pop(i)
+                        logger.info(f"Event {event_id} acknowledged by device {device_id}")
+                        return True
         return False
 
     def record_heartbeat(
@@ -118,10 +142,10 @@ class HardwareGatewayService:
         firmware_version: Optional[str] = "v1.1.0"
     ) -> Dict[str, Any]:
         """
-        Registers or updates physical hardware device heartbeat in SQLite.
+        Registers or updates physical hardware device heartbeat in SQLite or PostgreSQL.
         """
         device = db.query(HardwareDevice).filter(HardwareDevice.device_id == device_id).first()
-        now = datetime.now()
+        now = get_hospital_now()
 
         if not device:
             device = HardwareDevice(
@@ -161,31 +185,8 @@ class HardwareGatewayService:
         Returns all registered display devices with live online/offline status (offline if no heartbeat for > 60s).
         """
         devices = db.query(HardwareDevice).all()
-        now = datetime.now()
+        now = get_hospital_now()
         results = []
-
-        # If database has no devices yet, provide standard default cabin devices
-        if not devices:
-            defaults = [
-                {"device_id": "DISP-CABIN-101", "cabin_id": "101", "room": "Room 101 (General OPD)", "dept": "General Medicine"},
-                {"device_id": "DISP-CABIN-102", "cabin_id": "102", "room": "Room 102 (Pediatrics)", "dept": "Pediatrics"},
-                {"device_id": "DISP-CABIN-103", "cabin_id": "103", "room": "Room 103 (Orthopedics)", "dept": "Orthopedics"},
-                {"device_id": "DISP-CABIN-104", "cabin_id": "104", "room": "Room 104 (Gynecology)", "dept": "Gynecology"},
-                {"device_id": "DISP-CABIN-105", "cabin_id": "105", "room": "Room 105 (Cardiology)", "dept": "Cardiology"},
-            ]
-            for d in defaults:
-                dev = HardwareDevice(
-                    device_id=d["device_id"],
-                    cabin_id=d["cabin_id"],
-                    device_type="led_7segment",
-                    status="online",
-                    last_heartbeat=now,
-                    firmware_version="v1.1.0",
-                    ip_address="192.168.1.10" + d["cabin_id"][-1]
-                )
-                db.add(dev)
-            db.commit()
-            devices = db.query(HardwareDevice).all()
 
         for d in devices:
             is_recent = d.last_heartbeat and (now - d.last_heartbeat).total_seconds() < 90
@@ -205,6 +206,7 @@ class HardwareGatewayService:
 
     def get_event_history(self) -> List[Dict[str, Any]]:
         """Returns the last 50 hardware calling events."""
-        return list(self._event_history)
+        with self._lock:
+            return list(self._event_history)
 
 hardware_gateway = HardwareGatewayService()

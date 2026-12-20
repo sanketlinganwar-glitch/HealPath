@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from backend.config import get_hospital_now, get_hospital_today
 from backend.models import (
     BillingInvoice,
     CommandAlertState,
@@ -42,7 +43,7 @@ def _build_alert_item(
         "action_label": action_label,
         "target_tab": target_tab,
         "metadata": metadata or {},
-        "created_at": (created_at or datetime.now()).isoformat(),
+        "created_at": (created_at or get_hospital_now()).isoformat(),
         "state": "open",
         "note": None,
         "acted_by_username": None,
@@ -53,9 +54,14 @@ def _build_alert_item(
 
 def _collect_emergency_alerts(db: Session, now: datetime) -> List[Dict[str, Any]]:
     alerts: List[Dict[str, Any]] = []
+    today = get_hospital_today()
     emerg_tokens = (
         db.query(Token)
-        .filter(Token.status == "waiting", Token.priority == "emergency")
+        .filter(
+            Token.token_date == today,
+            Token.status == "waiting",
+            Token.priority == "emergency",
+        )
         .order_by(Token.sort_time.asc())
         .all()
     )
@@ -85,11 +91,16 @@ def _collect_emergency_alerts(db: Session, now: datetime) -> List[Dict[str, Any]
 
 def _collect_queue_and_doctor_alerts(db: Session, now: datetime) -> List[Dict[str, Any]]:
     alerts: List[Dict[str, Any]] = []
+    today = get_hospital_today()
     departments = db.query(Department).all()
     for dept in departments:
         waiting_tokens = (
             db.query(Token)
-            .filter(Token.department_id == dept.id, Token.status == "waiting")
+            .filter(
+                Token.department_id == dept.id,
+                Token.token_date == today,
+                Token.status == "waiting",
+            )
             .order_by(Token.sort_time.asc())
             .all()
         )
@@ -174,7 +185,11 @@ def _collect_hardware_alerts(db: Session, now: datetime) -> List[Dict[str, Any]]
                 ),
                 action_label="Open Hardware Monitor",
                 target_tab="hardware",
-                metadata={"device_id": dev["device_id"], "cabin_id": dev.get("cabin_id")},
+                metadata={
+                    "device_id": dev["device_id"],
+                    "cabin_id": dev.get("cabin_id"),
+                    "last_heartbeat": dev.get("last_heartbeat"),
+                },
                 created_at=now,
             ))
     return alerts
@@ -221,7 +236,7 @@ def _collect_communication_and_finance_alerts(db: Session, now: datetime) -> Lis
     if failed_msgs:
         latest = failed_msgs[0]
         alerts.append(_build_alert_item(
-            alert_key=f"comms_failed:{len(failed_msgs)}:{latest.id}",
+            alert_key=f"comms_failed:latest:{latest.id}",
             severity="high" if len(failed_msgs) >= 3 else "warning",
             category="communications",
             title=f"{len(failed_msgs)} Failed WhatsApp/SMS Alert Delivery(s)",
@@ -269,7 +284,7 @@ def collect_critical_alerts(
     Collect real-time alerts from all hospital subsystems, apply persistent
     acknowledgment/resolution states, and return unified Command Center summary.
     """
-    now = datetime.now()
+    now = get_hospital_now()
     raw_alerts: List[Dict[str, Any]] = []
     raw_alerts.extend(_collect_emergency_alerts(db, now))
     raw_alerts.extend(_collect_queue_and_doctor_alerts(db, now))
@@ -314,11 +329,27 @@ def collect_critical_alerts(
         st = state_by_key.get(item["alert_key"])
         if st:
             if st.state == "resolved":
-                continue
-            item["state"] = st.state
-            item["note"] = st.note
-            item["acted_by_username"] = st.acted_by_username
-            item["acted_at"] = st.acted_at.isoformat() if st.acted_at else None
+                reopen_recurring = False
+                if not st.is_custom and st.acted_at:
+                    if item["category"] == "hardware":
+                        last_hb_raw = (item.get("metadata") or {}).get("last_heartbeat")
+                        if last_hb_raw:
+                            try:
+                                if datetime.fromisoformat(last_hb_raw) > st.acted_at:
+                                    reopen_recurring = True
+                            except ValueError:
+                                pass
+                    if not reopen_recurring and (now - st.acted_at).total_seconds() >= 1800:
+                        if item["category"] in ("emergency", "queue", "hardware", "clinical_lab", "finance"):
+                            reopen_recurring = True
+                if not reopen_recurring:
+                    continue
+                # Present auto-reopened alert as open in GET output without mutating/committing DB during read
+            else:
+                item["state"] = st.state
+                item["note"] = st.note
+                item["acted_by_username"] = st.acted_by_username
+                item["acted_at"] = st.acted_at.isoformat() if st.acted_at else None
 
         if item["state"] == "acknowledged":
             acknowledged_count += 1
@@ -392,7 +423,7 @@ def upsert_alert_state(
 ) -> Dict[str, Any]:
     """Persist acknowledgment or resolution for an operational/auto-detected alert."""
     record = db.query(CommandAlertState).filter(CommandAlertState.alert_key == alert_key).first()
-    now = datetime.now()
+    now = get_hospital_now()
     if not record:
         record = CommandAlertState(
             alert_key=alert_key,
@@ -434,7 +465,7 @@ def create_custom_operational_alert(
 ) -> Dict[str, Any]:
     """Create a custom Command Center incident alert (e.g. oxygen supply, low pharmacy stock)."""
     key = f"custom:{secrets.token_hex(4)}"
-    now = datetime.now()
+    now = get_hospital_now()
     rec = CommandAlertState(
         alert_key=key,
         state="open",

@@ -7,6 +7,7 @@ and reachable, falling back cleanly to process-local sliding-window tracking oth
 from __future__ import annotations
 
 from collections import defaultdict, deque
+import ipaddress
 import logging
 import os
 import threading
@@ -26,6 +27,10 @@ if current == 1 then
     redis.call("PEXPIRE", KEYS[1], tonumber(ARGV[1]))
 end
 local ttl_ms = redis.call("PTTL", KEYS[1])
+if ttl_ms == -1 then
+    redis.call("PEXPIRE", KEYS[1], tonumber(ARGV[1]))
+    ttl_ms = tonumber(ARGV[1])
+end
 return {current, ttl_ms}
 """
 
@@ -55,7 +60,7 @@ class SlidingWindowRateLimiter:
             while dq and dq[0] <= cutoff:
                 dq.popleft()
             if len(dq) >= max_requests:
-                retry_after = max(1, int(window_seconds - (now - dq[0])) + 1)
+                retry_after = min(max(1, int(window_seconds)), max(1, int(window_seconds - (now - dq[0])) + 1))
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                     detail="Rate limit exceeded. Please wait before retrying.",
@@ -85,9 +90,15 @@ class HybridRateLimiter:
 
     def _is_fail_closed(self) -> bool:
         raw = os.getenv("RATE_LIMIT_FAIL_CLOSED")
-        if raw is not None:
+        if raw is not None and raw.strip() != "":
             return raw.strip().lower() == "true"
+        if app_config.is_production() and bool(self._get_redis_url()):
+            return True
         return app_config.RATE_LIMIT_FAIL_CLOSED
+
+    def get_redis_client(self) -> Any:
+        """Expose verified shared Redis client for multi-worker stores (None if unconfigured/unreachable)."""
+        return self._ensure_redis()
 
     def configure_redis_client_for_test(self, client: Any | None) -> None:
         """Inject a mock or disposable Redis client for deterministic unit testing."""
@@ -184,9 +195,25 @@ class HybridRateLimiter:
     def clear(self) -> None:
         self._memory.clear()
 
+    def mark_redis_unavailable(self) -> None:
+        """Mark the shared Redis client disconnected so health checks & reconnect backoff trigger safely."""
+        with self._lock:
+            self._redis_connected = False
+            self._redis_client = None
+            self._lua_script = None
+            self._last_connect_attempt = time.monotonic()
+
     def status(self) -> dict[str, Any]:
         redis_url = self._get_redis_url()
-        if redis_url:
+        with self._lock:
+            is_injected = self._configured_url == "redis://injected-client" and self._redis_client is not None
+            client = self._redis_client if (self._redis_connected or is_injected) else None
+        if client is not None and hasattr(client, "ping"):
+            try:
+                client.ping()
+            except Exception:
+                self.mark_redis_unavailable()
+        elif redis_url:
             self._ensure_redis()
         with self._lock:
             is_redis = bool(self._redis_connected and self._redis_client is not None)
@@ -202,14 +229,45 @@ class HybridRateLimiter:
 rate_limiter = HybridRateLimiter()
 
 
+def _is_trusted_proxy_ip(ip_str: Optional[str]) -> bool:
+    if not ip_str:
+        return False
+    try:
+        addr = ipaddress.ip_address(ip_str.strip())
+    except ValueError:
+        return False
+    for cidr in app_config.TRUSTED_PROXY_CIDRS:
+        try:
+            if addr in ipaddress.ip_network(cidr, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def get_client_ip(request: Request) -> str:
-    """Extract client IP safely (first hop from X-Forwarded-For or direct socket host)."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        first_ip = forwarded.split(",")[0].strip()
-        if first_ip:
-            return first_ip
-    return request.client.host if request.client else "unknown"
+    """Extract client IP safely without trusting client-spoofed X-Forwarded-For on untrusted peers."""
+    peer_host = request.client.host if request.client else ""
+    if _is_trusted_proxy_ip(peer_host):
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            # Walk right-to-left skipping known internal proxy hops to resist leftmost client spoofing
+            hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+            for hop in reversed(hops):
+                try:
+                    ipaddress.ip_address(hop)
+                except ValueError:
+                    continue
+                if not _is_trusted_proxy_ip(hop):
+                    return hop
+        cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
+        if cf_ip:
+            try:
+                ipaddress.ip_address(cf_ip)
+                return cf_ip
+            except ValueError:
+                pass
+    return peer_host or "unknown"
 
 
 def rate_limit(

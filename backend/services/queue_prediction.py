@@ -18,6 +18,7 @@ from typing import Dict, List, Optional, Tuple, Any
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
+from backend.config import get_hospital_now, get_hospital_today
 from backend.models import Department, Doctor, Patient, Token, EmergencyAuditLog
 
 
@@ -149,7 +150,7 @@ class QueuePredictionService:
         Accounts for clinical throughput velocity based on time of day.
         Morning peak hours experience slight slowdown due to initial workups and lab requests.
         """
-        dt = current_dt or datetime.now()
+        dt = current_dt or get_hospital_now()
         h = dt.hour + (dt.minute / 60.0)
 
         if 9.0 <= h < 11.5:
@@ -176,7 +177,8 @@ class QueuePredictionService:
         - Doctor historical consultation pace
         - Time-of-day pace coefficient
         """
-        now = current_time or datetime.now()
+        now = current_time or get_hospital_now()
+        today = now.date()
         mode = self.get_prediction_mode(db, token.department_id)
         dept = db.query(Department).filter(Department.id == token.department_id).first()
         dept_name = dept.name if dept else "General"
@@ -229,9 +231,31 @@ class QueuePredictionService:
                 "last_updated": now.isoformat()
             }
 
+        if token.status == "waiting" and token.token_date != today:
+            return {
+                "token_id": token.id,
+                "token_number": token.token_number,
+                "department_id": token.department_id,
+                "department_name": dept_name,
+                "doctor_id": token.doctor_id,
+                "doctor_name": token.doctor.name if token.doctor else None,
+                "status": token.status,
+                "position": None,
+                "people_ahead": 0,
+                "estimated_wait_min": 0,
+                "wait_time_range_min": [0, 0],
+                "prediction_mode": mode,
+                "confidence": "HIGH",
+                "active_doctors_count": 0,
+                "emergency_patients_ahead": 0,
+                "is_approximate": False,
+                "explanation": "Token belongs to a previous OPD date and is not in today's active waiting queue.",
+                "last_updated": now.isoformat(),
+            }
+
         # 2. Waiting State: Detailed Simulation
         from backend.services.queue import get_waiting_queue_tokens
-        waiting_tokens = get_waiting_queue_tokens(db, token.department_id)
+        waiting_tokens = get_waiting_queue_tokens(db, token.department_id, target_date=today)
 
         # Find target token position
         try:
@@ -294,6 +318,7 @@ class QueuePredictionService:
             # Check if doctor has an active in_progress consultation right now
             in_prog = db.query(Token).filter(
                 Token.doctor_id == doc.id,
+                Token.token_date == today,
                 Token.status == "in_progress"
             ).first()
 
@@ -383,7 +408,8 @@ class QueuePredictionService:
         Calculates doctor's individual workload, current consultation elapsed time,
         waiting patient count, and estimated queue clearance time.
         """
-        now = current_time or datetime.now()
+        now = current_time or get_hospital_now()
+        today = now.date()
         doctor = db.query(Doctor).filter(Doctor.id == doctor_id).first()
         if not doctor:
             raise ValueError(f"Doctor ID {doctor_id} not found")
@@ -393,9 +419,10 @@ class QueuePredictionService:
         mode = self.get_prediction_mode(db, doctor.department_id)
         pace, std_dev, sample_count = self.get_doctor_pace_and_variance(db, doctor.id, doctor.department_id)
 
-        # In-progress consultation
+        # In-progress consultation today
         in_prog = db.query(Token).filter(
             Token.doctor_id == doctor.id,
+            Token.token_date == today,
             Token.status == "in_progress"
         ).first()
 
@@ -407,9 +434,9 @@ class QueuePredictionService:
             elapsed_min = int((now - in_prog.called_at).total_seconds() / 60.0)
             remaining_curr = max(1.0, pace - elapsed_min)
 
-        # Waiting tokens assigned or in doctor's department
+        # Waiting tokens today in doctor's department
         from backend.services.queue import get_waiting_queue_tokens
-        dept_waiting = get_waiting_queue_tokens(db, doctor.department_id)
+        dept_waiting = get_waiting_queue_tokens(db, doctor.department_id, target_date=today)
         waiting_count = len(dept_waiting)
 
         # Clearance time estimate
@@ -452,7 +479,8 @@ class QueuePredictionService:
         Calculates department-wide queue velocity, workload per doctor,
         and estimated waiting time for a new walk-in / appointment registering now.
         """
-        now = current_time or datetime.now()
+        now = current_time or get_hospital_now()
+        today = now.date()
         dept = db.query(Department).filter(Department.id == department_id).first()
         if not dept:
             raise ValueError(f"Department ID {department_id} not found")
@@ -461,7 +489,7 @@ class QueuePredictionService:
         time_coef = self.get_time_of_day_coefficient(now)
 
         from backend.services.queue import get_waiting_queue_tokens, get_active_doctors_count
-        waiting_tokens = get_waiting_queue_tokens(db, department_id)
+        waiting_tokens = get_waiting_queue_tokens(db, department_id, target_date=today)
         total_waiting = len(waiting_tokens)
         emergency_count = sum(1 for t in waiting_tokens if t.priority == "emergency")
         active_docs = get_active_doctors_count(db, department_id)

@@ -1,11 +1,15 @@
 import io
 import csv
+import re
+import threading
 from datetime import datetime, date, timedelta
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, text
+from sqlalchemy.exc import OperationalError
 
+from backend.config import get_hospital_now, get_hospital_today
 from backend.db import get_db
 from backend.models import (
     Department, Doctor, Patient, Token, Message, Appointment, OTSchedule, User,
@@ -38,14 +42,47 @@ from backend.services.queue import (
     serialize_token,
     get_doctor_runtime_status,
     trigger_near_turn_notifications,
+    dispatch_deferred_notifications,
     get_avg_consult_minutes,
     get_active_doctors_count
 )
 from backend.services.notification import notification_service
-from backend.auth import require_staff, require_admin, log_security_audit
-from backend.rate_limit import get_client_ip
+from backend.services.finance_service import sanitize_csv_cell
+from backend.services.otp_service import mask_phone
+from backend.auth import (
+    require_staff,
+    require_admin,
+    require_doctor,
+    require_clinical_staff,
+    log_security_audit,
+)
+from backend.rate_limit import get_client_ip, rate_limit
 
 router = APIRouter(prefix="/api", tags=["staff"])
+
+_DOCTOR_CALL_LOCKS_GUARD = threading.Lock()
+_DOCTOR_CALL_LOCKS: dict[int, threading.Lock] = {}
+
+
+def _get_doctor_call_lock(doctor_id: int) -> threading.Lock:
+    with _DOCTOR_CALL_LOCKS_GUARD:
+        lock = _DOCTOR_CALL_LOCKS.get(doctor_id)
+        if lock is None:
+            lock = threading.Lock()
+            _DOCTOR_CALL_LOCKS[doctor_id] = lock
+        return lock
+
+
+def _enforce_doctor_department_scope(db: Session, current_user: User, token: Token) -> None:
+    """Restrict doctor-role token mutations strictly to their assigned department."""
+    if current_user.role != "doctor":
+        return
+    doc = db.query(Doctor).filter(Doctor.id == current_user.doctor_id).first() if current_user.doctor_id else None
+    if not doc or doc.department_id != token.department_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: doctor cannot modify tokens outside their assigned department.",
+        )
 
 @router.get("/queue", response_model=QueueResponse)
 def get_department_queue(
@@ -61,24 +98,29 @@ def get_department_queue(
             detail="Department not found"
         )
 
-    # In-progress tokens
+    today = get_hospital_today()
+
+    # In-progress tokens (today only)
     in_progress_tokens = db.query(Token).filter(
         Token.department_id == department_id,
+        Token.token_date == today,
         Token.status == "in_progress"
     ).all()
 
-    # Waiting tokens (properly sorted: emergency -> senior -> normal)
-    waiting_tokens = get_waiting_queue_tokens(db, department_id)
+    # Waiting tokens (today only, sorted: verified emergency -> flagged emergency -> senior -> normal)
+    waiting_tokens = get_waiting_queue_tokens(db, department_id, target_date=today)
 
-    # Skipped tokens
+    # Skipped tokens (today only)
     skipped_tokens = db.query(Token).filter(
         Token.department_id == department_id,
+        Token.token_date == today,
         Token.status == "skipped"
     ).order_by(Token.created_at.desc()).all()
 
-    # Completed count
+    # Completed count (today only)
     completed_count = db.query(Token).filter(
         Token.department_id == department_id,
+        Token.token_date == today,
         Token.status == "completed"
     ).count()
 
@@ -106,7 +148,7 @@ def get_stats(
     db: Session = Depends(get_db)
 ):
     """Hospital statistics and wait metrics for today."""
-    today = date.today()
+    today = get_hospital_today()
     base_query = db.query(Token).filter(Token.token_date == today)
     if department_id:
         base_query = base_query.filter(Token.department_id == department_id)
@@ -189,6 +231,11 @@ def get_doctor_current_console(
     db: Session = Depends(get_db)
 ):
     """Doctor console state: current patient, next 3 waiting patients, and queue count."""
+    if current_user.role == "doctor" and (not current_user.doctor_id or current_user.doctor_id != id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: doctors can only access their own consultation console.",
+        )
     doctor = db.query(Doctor).filter(Doctor.id == id).first()
     if not doctor:
         raise HTTPException(
@@ -196,12 +243,14 @@ def get_doctor_current_console(
             detail="Doctor not found"
         )
 
+    today = get_hospital_today()
     current_token = db.query(Token).filter(
         Token.doctor_id == doctor.id,
+        Token.token_date == today,
         Token.status == "in_progress"
     ).first()
 
-    waiting_tokens = get_waiting_queue_tokens(db, doctor.department_id)
+    waiting_tokens = get_waiting_queue_tokens(db, doctor.department_id, target_date=today)
     next_up = waiting_tokens[:3]
 
     doc_data = {
@@ -232,66 +281,138 @@ def get_doctor_current_console(
 @router.post("/doctors/{id}/call-next")
 def call_next_patient(
     id: int,
-    current_user: User = Depends(require_staff),
+    request: Request,
+    current_user: User = Depends(require_clinical_staff),
     db: Session = Depends(get_db)
 ):
     """
     Doctor calls the next patient in their department.
     Assigns doctor, marks in_progress, sets called_at, and dispatches real-time notification.
     """
-    doctor = db.query(Doctor).filter(Doctor.id == id).first()
-    if not doctor:
+    if current_user.role == "doctor" and (not current_user.doctor_id or current_user.doctor_id != id):
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Doctor not found"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: doctors can only call patients to their own cabin.",
         )
 
-    # Check if doctor is already seeing a patient
-    active_token = db.query(Token).filter(
-        Token.doctor_id == doctor.id,
-        Token.status == "in_progress"
-    ).first()
-    if active_token:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Doctor {doctor.name} already has an active patient ({active_token.token_number}). Please complete or skip it first."
-        )
+    is_sqlite = bool(db.bind and db.bind.dialect.name == "sqlite")
+    is_postgres = bool(db.bind and db.bind.dialect.name == "postgresql")
+    today = get_hospital_today()
+    now = get_hospital_now()
+    deferred_near_turn = []
 
-    # Get first waiting token (emergency will be first naturally)
-    waiting_tokens = get_waiting_queue_tokens(db, doctor.department_id)
-    if not waiting_tokens:
+    def _run_claim_locked():
+        nonlocal deferred_near_turn
+        if is_sqlite:
+            # Drop any pre-existing read snapshot before taking a write lock on the doctor row
+            db.rollback()
+            lock_res = db.execute(
+                text("UPDATE doctors SET name = name WHERE id = :doc_id"),
+                {"doc_id": id},
+            )
+            if lock_res.rowcount == 0:
+                db.rollback()
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")
+            doc_obj = db.query(Doctor).filter(Doctor.id == id).first()
+        elif is_postgres:
+            doc_obj = db.query(Doctor).filter(Doctor.id == id).with_for_update().first()
+            if not doc_obj:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")
+        else:
+            doc_obj = db.query(Doctor).filter(Doctor.id == id).first()
+            if not doc_obj:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")
+
+        active_token = db.query(Token).filter(
+            Token.doctor_id == doc_obj.id,
+            Token.token_date == today,
+            Token.status == "in_progress"
+        ).first()
+        if active_token:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Doctor {doc_obj.name} already has an active patient ({active_token.token_number}). Please complete or skip it first."
+            )
+
+        waiting_tokens = get_waiting_queue_tokens(db, doc_obj.department_id, target_date=today)
+        if not waiting_tokens:
+            db.rollback()
+            return doc_obj, None
+
+        claimed_tok = None
+        for cand in waiting_tokens:
+            claimed_rows = (
+                db.query(Token)
+                .filter(
+                    Token.id == cand.id,
+                    Token.token_date == today,
+                    Token.status == "waiting",
+                    Token.doctor_id.is_(None),
+                )
+                .update(
+                    {
+                        "doctor_id": doc_obj.id,
+                        "status": "in_progress",
+                        "called_at": now,
+                    },
+                    synchronize_session=False,
+                )
+            )
+            if claimed_rows == 1:
+                claimed_tok = db.query(Token).filter(Token.id == cand.id).first()
+                break
+
+        if not claimed_tok:
+            db.rollback()
+            return doc_obj, None
+
+        system_msg = Message(
+            token_id=claimed_tok.id,
+            text=f"Please go to {doc_obj.room}",
+            kind="system",
+            created_at=now
+        )
+        db.add(system_msg)
+        deferred_near_turn = trigger_near_turn_notifications(db, doc_obj.department_id, defer_dispatch=True)
+        db.commit()
+        db.refresh(claimed_tok)
+        return doc_obj, claimed_tok
+
+    if is_sqlite:
+        with _get_doctor_call_lock(id):
+            doctor = None
+            token = None
+            for attempt in range(3):
+                try:
+                    doctor, token = _run_claim_locked()
+                    break
+                except OperationalError:
+                    db.rollback()
+                    if attempt == 2:
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail="Queue is busy updating. Please retry calling the next patient.",
+                        )
+    else:
+        doctor, token = _run_claim_locked()
+
+    if not token:
         return {
             "token": None,
             "message": "No patients waiting"
         }
 
-    token = waiting_tokens[0]
-    now = datetime.now()
-    token.doctor_id = doctor.id
-    token.status = "in_progress"
-    token.called_at = now
-
-    # Auto system message for patient
-    system_msg = Message(
-        token_id=token.id,
-        text=f"Please go to {doctor.room}",
-        kind="system",
-        created_at=now
-    )
-    db.add(system_msg)
-
-    # Notify next patients in line
-    trigger_near_turn_notifications(db, doctor.department_id)
-
-    db.commit()
-    db.refresh(token)
-
-    # Dispatch notification to called patient
+    # Dispatch deferred near-turn and doctor-called alerts strictly post-commit
+    dispatch_deferred_notifications(db, deferred_near_turn)
     try:
         if token.patient:
             notification_service.notify_doctor_called(db, token, token.patient, doctor)
     except Exception:
-        pass
+        try:
+            db.rollback()
+        except Exception:
+            pass
 
     # Dispatch hardware display event for LED 7-segment cabin displays
     try:
@@ -314,15 +435,21 @@ def call_next_patient(
 @router.post("/tokens/{id}/complete", response_model=TokenResponse)
 def complete_consultation(
     id: int,
-    current_user: User = Depends(require_staff),
+    request: Request,
+    current_user: User = Depends(require_clinical_staff),
     db: Session = Depends(get_db)
 ):
-    """Complete an in-progress consultation."""
+    """Complete an in-progress consultation (attending doctor or admin only)."""
     token = db.query(Token).filter(Token.id == id).first()
     if not token:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Token not found"
+        )
+    if current_user.role == "doctor" and (not current_user.doctor_id or token.doctor_id != current_user.doctor_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: doctor can only complete consultations assigned to their cabin.",
         )
 
     if token.status != "in_progress":
@@ -331,7 +458,7 @@ def complete_consultation(
             detail=f"Cannot complete token with status '{token.status}'. Must be 'in_progress'."
         )
 
-    now = datetime.now()
+    now = get_hospital_now()
     token.status = "completed"
     token.completed_at = now
 
@@ -345,6 +472,16 @@ def complete_consultation(
     trigger_near_turn_notifications(db, token.department_id)
     db.commit()
     db.refresh(token)
+    log_security_audit(
+        db,
+        actor_type=current_user.role,
+        actor_id=current_user.id,
+        action="complete_consultation",
+        resource_type="token",
+        resource_id=str(token.id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
 
     # Dispatch consultation completed notification to patient
     try:
@@ -358,6 +495,7 @@ def complete_consultation(
 @router.post("/tokens/{id}/skip", response_model=TokenResponse)
 def skip_patient(
     id: int,
+    request: Request,
     current_user: User = Depends(require_staff),
     db: Session = Depends(get_db)
 ):
@@ -368,6 +506,12 @@ def skip_patient(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Token not found"
         )
+    if current_user.role == "doctor" and (not current_user.doctor_id or (token.doctor_id and token.doctor_id != current_user.doctor_id)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: doctor cannot skip another doctor's patient.",
+        )
+    _enforce_doctor_department_scope(db, current_user, token)
 
     if token.status not in ["waiting", "in_progress"]:
         raise HTTPException(
@@ -375,8 +519,9 @@ def skip_patient(
             detail=f"Cannot skip token with status '{token.status}'."
         )
 
-    now = datetime.now()
+    now = get_hospital_now()
     token.status = "skipped"
+    token.doctor_id = None
     token.near_notified = False
 
     db.add(Message(
@@ -389,12 +534,23 @@ def skip_patient(
     trigger_near_turn_notifications(db, token.department_id)
     db.commit()
     db.refresh(token)
+    log_security_audit(
+        db,
+        actor_type=current_user.role,
+        actor_id=current_user.id,
+        action="skip_token",
+        resource_type="token",
+        resource_id=str(token.id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
 
     return serialize_token(token, db)
 
 @router.post("/tokens/{id}/requeue", response_model=TokenResponse)
 def requeue_patient(
     id: int,
+    request: Request,
     current_user: User = Depends(require_staff),
     db: Session = Depends(get_db)
 ):
@@ -405,15 +561,22 @@ def requeue_patient(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Token not found"
         )
+    _enforce_doctor_department_scope(db, current_user, token)
 
     if token.status != "skipped":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Cannot requeue token with status '{token.status}'. Only skipped tokens can be requeued."
         )
+    if token.token_date != get_hospital_today():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot requeue a token from a previous day. Please issue a fresh OPD token.",
+        )
 
-    now = datetime.now()
+    now = get_hospital_now()
     token.status = "waiting"
+    token.doctor_id = None
     token.sort_time = now
     token.called_at = None
     token.near_notified = False
@@ -428,6 +591,16 @@ def requeue_patient(
     trigger_near_turn_notifications(db, token.department_id)
     db.commit()
     db.refresh(token)
+    log_security_audit(
+        db,
+        actor_type=current_user.role,
+        actor_id=current_user.id,
+        action="requeue_token",
+        resource_type="token",
+        resource_id=str(token.id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
 
     return serialize_token(token, db)
 
@@ -445,6 +618,13 @@ def update_token_priority(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Token not found"
         )
+    _enforce_doctor_department_scope(db, current_user, token)
+
+    if (payload.priority == "emergency" or token.priority == "emergency") and current_user.role not in ("doctor", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: receptionists cannot promote or clear emergency priority directly; clinical verification is required.",
+        )
 
     if token.status != "waiting":
         raise HTTPException(
@@ -452,14 +632,19 @@ def update_token_priority(
             detail=f"Cannot change priority for token with status '{token.status}'. Only waiting tokens allowed."
         )
 
+    now = get_hospital_now()
     old_priority = token.priority
     token.priority = payload.priority
+    if payload.priority == "emergency" and current_user.role == "doctor":
+        token.emergency_verified_by = current_user.name
+    elif old_priority == "emergency" and payload.priority != "emergency":
+        token.emergency_verified_by = None
 
     db.add(Message(
         token_id=token.id,
         text=f"Priority updated to '{payload.priority}'.",
         kind="staff",
-        created_at=datetime.now()
+        created_at=now
     ))
 
     db.add(EmergencyAuditLog(
@@ -470,7 +655,7 @@ def update_token_priority(
         staff_username=current_user.username,
         staff_role=current_user.role,
         reason=payload.reason or f"Priority manually set to {payload.priority} by staff",
-        created_at=datetime.now()
+        created_at=now
     ))
 
     trigger_near_turn_notifications(db, token.department_id)
@@ -495,19 +680,28 @@ def flag_emergency_patient(
     token = db.query(Token).filter(Token.id == id).first()
     if not token:
         raise HTTPException(status_code=404, detail="Token not found")
+    _enforce_doctor_department_scope(db, current_user, token)
+
+    if token.emergency_verified_by and current_user.role not in ("doctor", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: clinically verified emergency triage cannot be overwritten by non-clinical staff.",
+        )
 
     if token.status != "waiting":
         raise HTTPException(status_code=409, detail="Only waiting tokens can be flagged for emergency assessment")
 
     old_priority = token.priority
-    now = datetime.now()
+    now = get_hospital_now()
 
     token.priority = "emergency"
     token.emergency_reason = payload.reason
     token.emergency_flagged_by = current_user.username
     token.emergency_flagged_at = now
-    # Move token to the top of the queue immediately
-    token.sort_time = now - timedelta(days=1)
+    if current_user.role == "doctor":
+        token.emergency_verified_by = current_user.name
+        token.sort_time = now - timedelta(days=1)
+    # Non-doctor triage flags await clinical verification and do NOT preempt verified emergencies via sort_time manipulation
 
     db.add(EmergencyAuditLog(
         token_id=token.id,
@@ -537,32 +731,39 @@ def flag_emergency_patient(
 def verify_emergency_patient(
     id: int,
     payload: EmergencyVerifyRequest,
-    current_user: User = Depends(require_staff),
+    request: Request,
+    current_user: User = Depends(require_doctor),
     db: Session = Depends(get_db)
 ):
     """
-    Clinical staff (Doctor / Senior Triage) verifies, adjusts, or cancels an emergency flag.
+    Licensed Doctor verifies, adjusts, or cancels an emergency flag (receptionists and non-doctors blocked).
     Maintains complete audit logging and adjusts queue sorting.
     """
     token = db.query(Token).filter(Token.id == id).first()
     if not token:
         raise HTTPException(status_code=404, detail="Token not found")
+    _enforce_doctor_department_scope(db, current_user, token)
+    if token.status != "waiting":
+        raise HTTPException(status_code=409, detail="Only waiting tokens can be clinically verified for priority")
 
     old_priority = token.priority
-    now = datetime.now()
+    now = get_hospital_now()
 
     if payload.action == "verify_emergency":
         token.priority = "emergency"
         token.emergency_verified_by = current_user.name
+        token.sort_time = min(token.sort_time or now, now - timedelta(days=1))
         action_name = "verified"
         msg_text = f"Emergency verified by {current_user.name}: {payload.clinical_notes}"
     elif payload.action == "downgrade_senior":
         token.priority = "senior"
+        token.emergency_verified_by = None
         token.sort_time = now
         action_name = "downgraded_senior"
         msg_text = f"Triage adjusted to Senior Priority by {current_user.name}: {payload.clinical_notes}"
     else:
         token.priority = "normal"
+        token.emergency_verified_by = None
         token.sort_time = now
         action_name = "cancelled_emergency"
         msg_text = f"Emergency flag cleared by {current_user.name}: {payload.clinical_notes}"
@@ -597,7 +798,11 @@ def get_emergency_audit_logs(
     current_user: User = Depends(require_staff),
     db: Session = Depends(get_db)
 ):
-    """Fetches audit trail of emergency flags and clinical priority adjustments."""
+    """Fetches audit trail of emergency flags and clinical priority adjustments (department-scoped for clinicians)."""
+    token = db.query(Token).filter(Token.id == id).first()
+    if not token:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Token not found")
+    _enforce_doctor_department_scope(db, current_user, token)
     logs = db.query(EmergencyAuditLog).filter(EmergencyAuditLog.token_id == id).order_by(EmergencyAuditLog.created_at.desc()).all()
     return [
         {
@@ -620,13 +825,18 @@ def get_emergency_audit_logs(
 def update_doctor_duty_roster(
     id: int,
     payload: DoctorRosterUpdate,
-    current_user: User = Depends(require_staff),
+    request: Request,
+    current_user: User = Depends(require_clinical_staff),
     db: Session = Depends(get_db)
 ):
     """
-    Staff / Doctor updates duty roster: working hours, scheduled breaks, and current duty status
-    ('available', 'busy', 'on_break', 'off_duty').
+    Doctor (self) or Admin updates duty roster: working hours, scheduled breaks, and current duty status.
     """
+    if current_user.role == "doctor" and (not current_user.doctor_id or current_user.doctor_id != id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: doctors may only update their own duty roster.",
+        )
     doctor = db.query(Doctor).filter(Doctor.id == id).first()
     if not doctor:
         raise HTTPException(status_code=404, detail="Doctor not found")
@@ -665,17 +875,26 @@ def update_doctor_duty_roster(
     }
 
 
-@router.post("/doctors/{id}/reassign-queue")
+@router.post(
+    "/doctors/{id}/reassign-queue",
+    dependencies=[Depends(rate_limit(scope="staff_reassign_queue", max_requests=20, window_seconds=60))],
+)
 def reassign_doctor_queue(
     id: int,
+    request: Request,
     target_doctor_id: int = Query(..., description="Target doctor to reassign waiting queue to"),
     current_user: User = Depends(require_staff),
     db: Session = Depends(get_db)
 ):
     """
     Safely reassigns all active waiting tokens from an unavailable doctor to another available
-    doctor within the same department.
+    doctor within the same department (admins/receptionists, or source doctor self).
     """
+    if current_user.role == "doctor" and (not current_user.doctor_id or current_user.doctor_id != id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: doctors can only reassign their own assigned waiting queue.",
+        )
     source_doc = db.query(Doctor).filter(Doctor.id == id).first()
     target_doc = db.query(Doctor).filter(Doctor.id == target_doctor_id).first()
 
@@ -685,8 +904,10 @@ def reassign_doctor_queue(
     if source_doc.department_id != target_doc.department_id:
         raise HTTPException(status_code=400, detail="Can only reassign within the same medical department")
 
+    now = get_hospital_now()
     waiting_tokens = db.query(Token).filter(
         Token.doctor_id == source_doc.id,
+        Token.token_date == get_hospital_today(),
         Token.status == "waiting"
     ).all()
 
@@ -696,10 +917,21 @@ def reassign_doctor_queue(
             token_id=t.id,
             text=f"Queue update: Dr. {source_doc.name} is off duty. You have been reassigned to Dr. {target_doc.name} at {target_doc.room}.",
             kind="system",
-            created_at=datetime.now()
+            created_at=now
         ))
 
     db.commit()
+    log_security_audit(
+        db,
+        actor_type=current_user.role,
+        actor_id=current_user.id,
+        action="reassign_doctor_queue",
+        resource_type="doctor",
+        resource_id=str(source_doc.id),
+        outcome="success",
+        detail=f"target={target_doc.id} count={len(waiting_tokens)}",
+        ip_address=get_client_ip(request),
+    )
 
     return {
         "success": True,
@@ -720,7 +952,7 @@ def get_advanced_analytics(
     Advanced real-time analytics aggregating patient intake, consultation throughput,
     wait times, doctor workloads, and notification metrics over customizable date ranges.
     """
-    today = date.today()
+    today = get_hospital_today()
     if range == "weekly":
         start_date = today - timedelta(days=7)
     elif range == "monthly":
@@ -827,7 +1059,10 @@ def get_advanced_analytics(
         "hourly_trends": hourly,
     }
 
-@router.get("/admin/analytics/export")
+@router.get(
+    "/admin/analytics/export",
+    dependencies=[Depends(rate_limit(scope="admin_analytics_export", max_requests=20, window_seconds=60))],
+)
 def export_analytics_csv(
     range: str = Query("today", pattern="^(today|weekly|monthly)$"),
     current_user: User = Depends(require_admin),
@@ -860,36 +1095,43 @@ def export_analytics_csv(
     writer.writerow(["DEPARTMENT-WISE BREAKDOWN"])
     writer.writerow(["Department", "Waiting", "Completed", "Avg Wait (Min)"])
     for ds in analytics["department_stats"]:
-        writer.writerow([ds["department_name"], ds["waiting"], ds["completed"], ds["avg_wait_min"]])
+        writer.writerow([sanitize_csv_cell(ds["department_name"]), ds["waiting"], ds["completed"], ds["avg_wait_min"]])
     writer.writerow([])
 
     writer.writerow(["DOCTOR CONSULTATION STATS"])
     writer.writerow(["Doctor", "Department", "Completed Consultations", "Avg Consult (Min)", "Status"])
     for doc in analytics["doctor_stats"]:
-        writer.writerow([doc["doctor_name"], doc["department_name"], doc["consultations_completed"], doc["avg_consult_duration_min"], doc["status"]])
+        writer.writerow([
+            sanitize_csv_cell(doc["doctor_name"]),
+            sanitize_csv_cell(doc["department_name"]),
+            doc["consultations_completed"],
+            doc["avg_consult_duration_min"],
+            sanitize_csv_cell(doc["status"]),
+        ])
 
     csv_data = output.getvalue()
     return Response(
         content=csv_data,
         media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename=healpath_report_{range}_{date.today().isoformat()}.csv"}
+        headers={"Content-Disposition": f"attachment; filename=healpath_report_{range}_{get_hospital_today().isoformat()}.csv"}
     )
 
 @router.get("/admin/notifications", response_model=List[NotificationLogResponse])
 def get_notification_logs(
-    current_user: User = Depends(require_staff),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
-    """View recent notification delivery and simulation logs."""
+    """Admin-only endpoint returning sanitized notification delivery and simulation logs."""
+    _ = current_user
     logs = db.query(NotificationLog).order_by(NotificationLog.created_at.desc()).limit(50).all()
     return [
         {
             "id": n.id,
-            "recipient_phone": n.recipient_phone,
+            "recipient_phone": mask_phone(n.recipient_phone) if n.recipient_phone else "",
             "recipient_name": n.recipient_name,
             "channel": n.channel,
             "event_type": n.event_type,
-            "message_body": n.message_body,
+            "message_body": re.sub(r"(secure=)[A-Za-z0-9_-]+", r"\1[REDACTED]", n.message_body or ""),
             "status": n.status,
             "reference_type": n.reference_type,
             "reference_id": n.reference_id,
@@ -901,7 +1143,11 @@ def get_notification_logs(
 
 # --- Existing Staff Endpoints Preserved ---
 
-@router.post("/messages", response_model=MessageResponse)
+@router.post(
+    "/messages",
+    response_model=MessageResponse,
+    dependencies=[Depends(rate_limit(scope="staff_message_write", max_requests=60, window_seconds=60))],
+)
 def send_staff_message(
     payload: MessageCreate,
     current_user: User = Depends(require_staff),
@@ -914,8 +1160,14 @@ def send_staff_message(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Token not found"
         )
+    _enforce_doctor_department_scope(db, current_user, token)
+    if current_user.role == "doctor" and token.doctor_id is not None and token.doctor_id != current_user.doctor_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: doctor cannot message another doctor's assigned patient.",
+        )
 
-    now = datetime.now()
+    now = get_hospital_now()
     msg = Message(
         token_id=payload.token_id,
         text=payload.text,
@@ -937,14 +1189,19 @@ def send_staff_message(
 @router.get("/appointments", response_model=List[AppointmentResponse])
 def get_appointments(
     department_id: Optional[int] = Query(None),
+    limit: int = Query(200, ge=1, le=500),
     current_user: User = Depends(require_staff),
     db: Session = Depends(get_db)
 ):
-    """List scheduled hospital appointments with staff authorization."""
+    """List scheduled hospital appointments scoped strictly for clinical doctors."""
     query = db.query(Appointment)
+    if current_user.role == "doctor":
+        if not current_user.doctor_id:
+            raise HTTPException(status_code=403, detail="Doctor profile not linked")
+        query = query.filter(Appointment.doctor_id == current_user.doctor_id)
     if department_id:
         query = query.filter(Appointment.department_id == department_id)
-    appts = query.order_by(Appointment.slot_time.asc()).all()
+    appts = query.order_by(Appointment.slot_time.asc()).limit(limit).all()
 
     result = []
     for a in appts:
@@ -1053,7 +1310,10 @@ def list_staff_users(
     ]
 
 
-@router.post("/staff/users/{user_id}/deactivate")
+@router.post(
+    "/staff/users/{user_id}/deactivate",
+    dependencies=[Depends(rate_limit(scope="staff_user_mgmt", max_requests=30, window_seconds=60))],
+)
 def deactivate_staff_user(
     user_id: int,
     request_ip: str = Depends(get_client_ip),
@@ -1094,7 +1354,10 @@ def deactivate_staff_user(
     }
 
 
-@router.post("/staff/users/{user_id}/activate")
+@router.post(
+    "/staff/users/{user_id}/activate",
+    dependencies=[Depends(rate_limit(scope="staff_user_mgmt", max_requests=30, window_seconds=60))],
+)
 def activate_staff_user(
     user_id: int,
     request_ip: str = Depends(get_client_ip),
@@ -1121,7 +1384,10 @@ def activate_staff_user(
     return {"status": "active", "user_id": target.id, "is_active": True}
 
 
-@router.post("/staff/users/{user_id}/revoke-sessions")
+@router.post(
+    "/staff/users/{user_id}/revoke-sessions",
+    dependencies=[Depends(rate_limit(scope="staff_user_mgmt", max_requests=30, window_seconds=60))],
+)
 def revoke_staff_user_sessions(
     user_id: int,
     request_ip: str = Depends(get_client_ip),

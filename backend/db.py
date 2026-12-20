@@ -1,6 +1,6 @@
 import os
 import logging
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -29,10 +29,22 @@ def normalize_database_url(raw_url: str | None) -> str:
 def build_engine(database_url: str):
     """Build SQLAlchemy Engine tailored for SQLite dev or pooled Cloud PostgreSQL."""
     if database_url.startswith("sqlite"):
-        return create_engine(
+        eng = create_engine(
             database_url,
             connect_args={"check_same_thread": False},
         )
+
+        @event.listens_for(eng, "connect")
+        def _set_sqlite_pragmas(dbapi_connection, _connection_record):
+            cursor = dbapi_connection.cursor()
+            try:
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.execute("PRAGMA journal_mode=WAL")
+                cursor.execute("PRAGMA busy_timeout=5000")
+            finally:
+                cursor.close()
+
+        return eng
     return create_engine(
         database_url,
         pool_pre_ping=True,
@@ -134,6 +146,7 @@ def migrate_db(eng):
             _cols("patient_otps"),
             [
                 ("email", "email VARCHAR(120)", "IF NOT EXISTS email VARCHAR(120)"),
+                ("request_ip", "request_ip VARCHAR(64)", "IF NOT EXISTS request_ip VARCHAR(64)"),
             ],
         )
 
@@ -143,6 +156,7 @@ def migrate_db(eng):
             "tokens",
             _cols("tokens"),
             [
+                ("near_notified", "near_notified BOOLEAN DEFAULT 0 NOT NULL", "IF NOT EXISTS near_notified BOOLEAN DEFAULT FALSE NOT NULL"),
                 ("secure_hash", "secure_hash VARCHAR(64)", "IF NOT EXISTS secure_hash VARCHAR(64)"),
                 ("emergency_reason", "emergency_reason VARCHAR(300)", "IF NOT EXISTS emergency_reason VARCHAR(300)"),
                 ("emergency_flagged_by", "emergency_flagged_by VARCHAR(100)", "IF NOT EXISTS emergency_flagged_by VARCHAR(100)"),
@@ -173,6 +187,9 @@ def migrate_db(eng):
             "notification_logs",
             _cols("notification_logs"),
             [
+                ("reference_type", "reference_type VARCHAR(20)", "IF NOT EXISTS reference_type VARCHAR(20)"),
+                ("reference_id", "reference_id INTEGER", "IF NOT EXISTS reference_id INTEGER"),
+                ("error_detail", "error_detail TEXT", "IF NOT EXISTS error_detail TEXT"),
                 ("meta_message_id", "meta_message_id VARCHAR(100)", "IF NOT EXISTS meta_message_id VARCHAR(100)"),
                 ("delivery_status", "delivery_status VARCHAR(30) DEFAULT 'sent'", "IF NOT EXISTS delivery_status VARCHAR(30) DEFAULT 'sent'"),
                 ("delivered_at", "delivered_at DATETIME", "IF NOT EXISTS delivered_at TIMESTAMP"),
@@ -188,6 +205,10 @@ def migrate_db(eng):
             "prescriptions",
             _cols("prescriptions"),
             [
+                ("appointment_id", "appointment_id INTEGER", "IF NOT EXISTS appointment_id INTEGER"),
+                ("tests_recommended", "tests_recommended TEXT", "IF NOT EXISTS tests_recommended TEXT"),
+                ("follow_up_date", "follow_up_date DATE", "IF NOT EXISTS follow_up_date DATE"),
+                ("status", "status VARCHAR(20) DEFAULT 'active' NOT NULL", "IF NOT EXISTS status VARCHAR(20) DEFAULT 'active' NOT NULL"),
                 ("prescription_number", "prescription_number VARCHAR(30)", "IF NOT EXISTS prescription_number VARCHAR(30)"),
                 ("verification_token", "verification_token VARCHAR(64)", "IF NOT EXISTS verification_token VARCHAR(64)"),
                 ("is_signed", "is_signed BOOLEAN DEFAULT 1", "IF NOT EXISTS is_signed BOOLEAN DEFAULT TRUE"),
@@ -202,6 +223,7 @@ def migrate_db(eng):
             "lab_reports",
             _cols("lab_reports"),
             [
+                ("reviewed_by_doctor_id", "reviewed_by_doctor_id INTEGER", "IF NOT EXISTS reviewed_by_doctor_id INTEGER"),
                 ("doctor_notes", "doctor_notes TEXT", "IF NOT EXISTS doctor_notes TEXT"),
                 ("reviewed_by_doctor_name", "reviewed_by_doctor_name VARCHAR(100)", "IF NOT EXISTS reviewed_by_doctor_name VARCHAR(100)"),
                 ("reviewed_at", "reviewed_at DATETIME", "IF NOT EXISTS reviewed_at TIMESTAMP"),
@@ -237,12 +259,112 @@ def migrate_db(eng):
             "command_alert_states",
             _cols("command_alert_states"),
             [
+                ("is_custom", "is_custom BOOLEAN DEFAULT 0 NOT NULL", "IF NOT EXISTS is_custom BOOLEAN DEFAULT FALSE NOT NULL"),
+                ("severity", "severity VARCHAR(20) DEFAULT 'warning' NOT NULL", "IF NOT EXISTS severity VARCHAR(20) DEFAULT 'warning' NOT NULL"),
+                ("category", "category VARCHAR(40) DEFAULT 'emergency' NOT NULL", "IF NOT EXISTS category VARCHAR(40) DEFAULT 'emergency' NOT NULL"),
+                ("title", "title VARCHAR(180)", "IF NOT EXISTS title VARCHAR(180)"),
+                ("description", "description VARCHAR(350)", "IF NOT EXISTS description VARCHAR(350)"),
                 ("note", "note VARCHAR(300)", "IF NOT EXISTS note VARCHAR(300)"),
                 ("acted_by_username", "acted_by_username VARCHAR(60)", "IF NOT EXISTS acted_by_username VARCHAR(60)"),
+                ("acted_by_role", "acted_by_role VARCHAR(20)", "IF NOT EXISTS acted_by_role VARCHAR(20)"),
+                ("acted_at", "acted_at DATETIME", "IF NOT EXISTS acted_at TIMESTAMP"),
             ],
         )
 
+        # Refresh schema inspector after additive ALTER TABLEs before creating indexes
+        fresh_insp = inspect(conn)
+
+        def _fresh_cols(tbl: str) -> set[str]:
+            if not fresh_insp.has_table(tbl):
+                return set()
+            return {c["name"] for c in fresh_insp.get_columns(tbl)}
+
+        index_specs = [
+            ("patients", {"email"}, "CREATE INDEX IF NOT EXISTS ix_patients_email ON patients (email)"),
+            ("patient_otps", {"email"}, "CREATE INDEX IF NOT EXISTS ix_patient_otps_email ON patient_otps (email)"),
+            ("tokens", {"department_id", "token_date"}, "CREATE INDEX IF NOT EXISTS ix_tokens_dept_date ON tokens (department_id, token_date)"),
+            ("tokens", {"department_id", "status"}, "CREATE INDEX IF NOT EXISTS ix_tokens_dept_status ON tokens (department_id, status)"),
+            ("tokens", {"idempotency_key"}, "CREATE INDEX IF NOT EXISTS ix_tokens_idempotency_key ON tokens (idempotency_key)"),
+            ("appointments", {"doctor_id", "slot_time"}, "CREATE INDEX IF NOT EXISTS ix_appointments_doctor_slot ON appointments (doctor_id, slot_time)"),
+            ("appointments", {"idempotency_key"}, "CREATE INDEX IF NOT EXISTS ix_appointments_idempotency_key ON appointments (idempotency_key)"),
+            ("notification_logs", {"meta_message_id"}, "CREATE INDEX IF NOT EXISTS ix_notification_logs_meta_message_id ON notification_logs (meta_message_id)"),
+        ]
+        for tbl_name, req_cols, ddl in index_specs:
+            if req_cols <= _fresh_cols(tbl_name):
+                conn.execute(text(ddl))
         conn.commit()
+
+        unique_index_specs = [
+            (
+                "patients",
+                {"uhid"},
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_patients_uhid ON patients (uhid)",
+                "ix_patients_uhid",
+            ),
+            (
+                "tokens",
+                {"secure_hash"},
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_tokens_secure_hash ON tokens (secure_hash)",
+                "ix_tokens_secure_hash",
+            ),
+            (
+                "prescriptions",
+                {"prescription_number"},
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_prescriptions_prescription_number ON prescriptions (prescription_number)",
+                "ix_prescriptions_prescription_number",
+            ),
+            (
+                "prescriptions",
+                {"verification_token"},
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_prescriptions_verification_token ON prescriptions (verification_token)",
+                "ix_prescriptions_verification_token",
+            ),
+            (
+                "appointments",
+                {"appointment_code"},
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_appointments_appointment_code ON appointments (appointment_code)",
+                "ix_appointments_appointment_code",
+            ),
+            (
+                "appointments",
+                {"doctor_id", "slot_time", "status"},
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_active_doctor_slot "
+                "ON appointments (doctor_id, slot_time) "
+                "WHERE doctor_id IS NOT NULL AND status IN ('booked', 'checked_in')",
+                "uq_active_doctor_slot",
+            ),
+        ]
+        for tbl_name, req_cols, ddl, idx_name in unique_index_specs:
+            if req_cols <= _fresh_cols(tbl_name):
+                try:
+                    existing_indexes = fresh_insp.get_indexes(tbl_name) or []
+                    existing_idx = next(
+                        (idx for idx in existing_indexes if isinstance(idx, dict) and idx.get("name") == idx_name),
+                        None,
+                    )
+                    if existing_idx is not None and not existing_idx.get("unique"):
+                        # Verify zero duplicate values before replacing a legacy non-unique index
+                        cols_expr = ", ".join(sorted(req_cols))
+                        null_guard = " AND ".join(f"{c} IS NOT NULL" for c in sorted(req_cols))
+                        dup_row = conn.execute(
+                            text(
+                                f"SELECT 1 FROM {tbl_name} WHERE {null_guard} "
+                                f"GROUP BY {cols_expr} HAVING COUNT(*) > 1 LIMIT 1"
+                            )
+                        ).first()
+                        if dup_row is not None:
+                            logger.warning(
+                                "Could not upgrade non-unique %s to UNIQUE (duplicate rows present in %s).",
+                                idx_name,
+                                tbl_name,
+                            )
+                            continue
+                        conn.execute(text(f"DROP INDEX {idx_name}"))
+                    conn.execute(text(ddl))
+                    conn.commit()
+                except Exception as exc:
+                    conn.rollback()
+                    logger.warning("Could not enforce %s unique index (clean existing duplicates first): %s", idx_name, exc)
 
 
 def get_db():

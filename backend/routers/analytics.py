@@ -12,8 +12,13 @@ router = APIRouter(prefix="/api/analytics", tags=["Advanced Analytics"])
 
 
 def _scope_doctor_access(current_user: User, doctor_id: Optional[int]) -> Optional[int]:
-    """Ensure doctors only query their own individual workload analytics unless admin/receptionist."""
-    if current_user.role == "doctor" and current_user.doctor_id:
+    """Ensure doctors only query their own individual workload analytics (block unlinked doctors)."""
+    if current_user.role == "doctor":
+        if not current_user.doctor_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access forbidden: doctor profile not linked.",
+            )
         if doctor_id is not None and doctor_id != current_user.doctor_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -100,7 +105,7 @@ def get_analytics_summary(
     db: Session = Depends(get_db),
 ):
     """Combined analytics summary strictly restricted to authenticated hospital staff."""
-    scoped_doctor_id = current_user.doctor_id if current_user.role == "doctor" and current_user.doctor_id else None
+    scoped_doctor_id = _scope_doctor_access(current_user, None)
     heatmap = analytics_service.get_department_bottleneck_heatmap(
         db,
         time_range=range,
