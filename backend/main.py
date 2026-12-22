@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import threading
 import os
@@ -30,7 +31,10 @@ from backend.routers import (
     reports,
     finance,
     alerts,
+    payments,
+    scheduler,
 )
+from backend.services.scheduler import scheduler_loop
 
 logger = logging.getLogger("healpath.main")
 
@@ -93,7 +97,19 @@ async def lifespan(app: FastAPI):
     if app_config.is_production():
         app_config.assert_production_secrets()
     init_db()
-    yield
+    stop_event = asyncio.Event()
+    sched_task = None
+    if os.getenv("DISABLE_BACKGROUND_SCHEDULER") != "1":
+        sched_task = asyncio.create_task(scheduler_loop(stop_event))
+    try:
+        yield
+    finally:
+        if sched_task:
+            stop_event.set()
+            try:
+                await asyncio.wait_for(sched_task, timeout=5)
+            except Exception:
+                sched_task.cancel()
 
 
 app = FastAPI(
@@ -272,6 +288,8 @@ app.include_router(checkin.router)
 app.include_router(reports.router)
 app.include_router(finance.router)
 app.include_router(alerts.router)
+app.include_router(payments.router)
+app.include_router(scheduler.router)
 
 if __name__ == "__main__":
     import uvicorn

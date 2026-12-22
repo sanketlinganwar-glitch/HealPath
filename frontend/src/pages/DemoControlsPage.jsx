@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Sparkles, RotateCcw, Users, CheckCircle2, ArrowRight, ExternalLink } from 'lucide-react';
 import { demoReset, demoSimulate, showToast } from '../api/client';
+import { useLanguage } from '../context/LanguageContext';
 
 export function DemoControlsPage() {
+  const { t } = useLanguage();
   const [resetting, setResetting] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [simCount, setSimCount] = useState(5);
@@ -16,7 +18,7 @@ export function DemoControlsPage() {
           <span>Production Safeguard Active</span>
         </div>
         <h1 className="text-2xl font-extrabold text-slate-900">
-          Demo Reset Controls Disabled in Production
+          {t('demoProdDisabledTitle')}
         </h1>
         <p className="text-sm text-slate-600">
           Live database reset and synthetic simulation utilities are disabled in production environments to protect clinical records.
@@ -60,13 +62,13 @@ export function DemoControlsPage() {
       <div className="text-center space-y-2">
         <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Hackathon Demo Controls</span>
+          <span>{t('demoBadge')}</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-          Live Prototype Simulation & Data Reset
+          {t('demoTitle')}
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-          Test real-time queue reactivity, auto-refresh polling, and role workflows during your demonstration.
+          {t('demoSubtitle')}
         </p>
       </div>
 
@@ -85,7 +87,7 @@ export function DemoControlsPage() {
             <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
               <RotateCcw className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-bold text-slate-900">Reset Sample Database</h3>
+            <h3 className="text-base font-bold text-slate-900">{t('demoResetTitle')}</h3>
             <p className="text-xs text-slate-500 leading-relaxed">
               Clears all live modifications and re-populates 5 departments, 10 doctors, 15 realistic tokens with valid consult times, 4 OT slots, and default users.
             </p>

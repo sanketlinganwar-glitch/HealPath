@@ -399,7 +399,7 @@ class AppointmentSlot(BaseModel):
     time: str  # "09:30"
     slot_datetime: str  # ISO string
     is_available: bool
-    unavailable_reason: Optional[Literal["booked", "past", "off_duty"]] = None
+    unavailable_reason: Optional[Literal["booked", "held", "past", "off_duty"]] = None
     doctor_id: int
     doctor_name: str
 
@@ -412,6 +412,42 @@ class AppointmentBookRequest(PatientBase):
     notes: Optional[str] = Field(None, max_length=300)
     source: Optional[Literal["online", "walk_in", "appointment", "voice"]] = "online"
     idempotency_key: Optional[str] = Field(None, max_length=64)
+    hold_token: Optional[str] = Field(None, max_length=64)
+
+
+class SlotHoldRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    department_id: int
+    doctor_id: int
+    slot_time: str
+
+
+class SlotHoldReleaseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    hold_token: str = Field(..., min_length=16, max_length=64)
+
+
+class PaymentCreateOrderRequest(PatientBase):
+    model_config = ConfigDict(extra="forbid")
+
+    department_id: int
+    doctor_id: int
+    slot_time: str
+    notes: Optional[str] = Field(None, max_length=300)
+    hold_token: Optional[str] = Field(None, max_length=64)
+
+
+class PaymentVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    appointment_code: str = Field(..., min_length=4, max_length=30)
+    hold_token: str = Field(..., min_length=16, max_length=64)
+    razorpay_order_id: str = Field(..., min_length=4, max_length=80)
+    razorpay_payment_id: str = Field(..., min_length=4, max_length=80)
+    razorpay_signature: str = Field(..., min_length=16, max_length=128)
+
 
 class AppointmentResponse(BaseModel):
     id: int
@@ -426,6 +462,10 @@ class AppointmentResponse(BaseModel):
     status: str
     notes: Optional[str] = None
     source: str
+    payment_status: Optional[str] = "free"
+    payment_amount: Optional[float] = None
+    razorpay_order_id: Optional[str] = None
+    razorpay_payment_id: Optional[str] = None
     created_at: str
     qr_tracking_url: Optional[str] = None
 

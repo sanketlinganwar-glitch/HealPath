@@ -1194,7 +1194,10 @@ def get_appointments(
     db: Session = Depends(get_db)
 ):
     """List scheduled hospital appointments scoped strictly for clinical doctors."""
-    query = db.query(Appointment)
+    query = db.query(Appointment).filter(
+        Appointment.patient_id.isnot(None),
+        Appointment.status.notin_(["held", "released"]),
+    )
     if current_user.role == "doctor":
         if not current_user.doctor_id:
             raise HTTPException(status_code=403, detail="Doctor profile not linked")
@@ -1224,6 +1227,10 @@ def get_appointments(
             "status": a.status,
             "notes": a.notes,
             "source": a.source or "online",
+            "payment_status": a.payment_status or "free",
+            "payment_amount": a.payment_amount,
+            "razorpay_order_id": a.razorpay_order_id,
+            "razorpay_payment_id": a.razorpay_payment_id,
             "created_at": a.created_at.isoformat() if a.created_at else "",
             "qr_tracking_url": f"#/patient/track/{a.id}?type=appointment"
         })

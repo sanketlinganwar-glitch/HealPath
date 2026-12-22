@@ -31,6 +31,10 @@ const PrescriptionVerificationPage = lazyPage(
   'PrescriptionVerificationPage'
 );
 const QRCheckInPage = lazyPage(() => import('./pages/QRCheckInPage'), 'QRCheckInPage');
+const AboutHospitalPage = lazyPage(() => import('./pages/AboutHospitalPage'), 'AboutHospitalPage');
+const ServicesInfoPage = lazyPage(() => import('./pages/ServicesInfoPage'), 'ServicesInfoPage');
+const ContactPage = lazyPage(() => import('./pages/ContactPage'), 'ContactPage');
+const LegalInfoPage = lazyPage(() => import('./pages/LegalInfoPage'), 'LegalInfoPage');
 
 function RouteFallback() {
   return (
@@ -158,6 +162,11 @@ function AppLayout() {
           <Route path="/patient/lookup" element={<PatientLookupPage />} />
           <Route path="/display" element={<DisplayBoard />} />
           <Route path="/doctors-info" element={<DoctorsInfoPage />} />
+          <Route path="/about" element={<AboutHospitalPage />} />
+          <Route path="/services" element={<ServicesInfoPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/privacy" element={<LegalInfoPage mode="privacy" />} />
+          <Route path="/terms" element={<LegalInfoPage mode="terms" />} />
           <Route
             path="/demo"
             element={

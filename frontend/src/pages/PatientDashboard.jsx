@@ -102,12 +102,12 @@ export function PatientDashboard() {
           });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     getMyBillingInvoices()
       .then((invList) => {
         if (Array.isArray(invList)) setMyInvoices(invList);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [isAuthenticated, user?.role]);
   const [walletData, setWalletData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -427,8 +427,8 @@ export function PatientDashboard() {
                 </span>
               </div>
               <p className="text-xs text-slate-600 mt-1">
-                Department: <span className="font-semibold text-slate-900">{active_token.department_name}</span> • 
-                Patients ahead: <span className="font-bold text-amber-700">{active_token.people_ahead || 0}</span> • 
+                Department: <span className="font-semibold text-slate-900">{active_token.department_name}</span> •
+                Patients ahead: <span className="font-bold text-amber-700">{active_token.people_ahead || 0}</span> •
                 Est. wait: <span className="font-bold text-slate-900">~{active_token.est_wait_min || 0} mins</span>
               </p>
             </div>
@@ -447,11 +447,10 @@ export function PatientDashboard() {
       <div className="flex items-center space-x-2 border-b border-slate-200 overflow-x-auto pb-1 text-sm font-bold scrollbar-none">
         <button
           onClick={() => switchTab('overview')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${
-            activeTab === 'overview'
-              ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
+          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'overview'
+            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
         >
           <Activity className="w-4 h-4 text-teal-600" />
           <span>Wallet Overview</span>
@@ -459,11 +458,10 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('prescriptions')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${
-            activeTab === 'prescriptions'
-              ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
+          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'prescriptions'
+            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
         >
           <FileText className="w-4 h-4 text-emerald-600" />
           <span>Prescriptions ({prescriptions?.length || 0})</span>
@@ -471,11 +469,10 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('history')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${
-            activeTab === 'history'
-              ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
+          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'history'
+            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
         >
           <Clock className="w-4 h-4 text-cyan-600" />
           <span>Medical Timeline ({total_visits || 0})</span>
@@ -483,11 +480,10 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('appointments')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${
-            activeTab === 'appointments'
-              ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
+          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'appointments'
+            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
         >
           <Calendar className="w-4 h-4 text-teal-600" />
           <span>Appointments ({appointments?.length || 0})</span>
@@ -495,11 +491,10 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('reports')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${
-            activeTab === 'reports'
-              ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
+          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reports'
+            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
         >
           <FileText className="w-4 h-4 text-cyan-600" />
           <span>{t('labReportsTab')} ({labStats.total})</span>
@@ -512,11 +507,10 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('card')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${
-            activeTab === 'card'
-              ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
+          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'card'
+            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
         >
           <QrCode className="w-4 h-4 text-purple-600" />
           <span>Digital Health ID Card</span>
@@ -599,8 +593,8 @@ export function PatientDashboard() {
                       {patient.phone?.startsWith('00') && patient.phone?.length === 12
                         ? 'Google-linked profile (SMS reminders disabled until mobile is linked)'
                         : notifOptedOut
-                        ? 'Queue SMS/WhatsApp reminders paused'
-                        : 'Queue SMS/WhatsApp reminders active'}
+                          ? 'Queue SMS/WhatsApp reminders paused'
+                          : 'Queue SMS/WhatsApp reminders active'}
                     </p>
                   </div>
                 </div>
@@ -609,11 +603,10 @@ export function PatientDashboard() {
                     type="button"
                     disabled={updatingNotifPref}
                     onClick={handleToggleNotifConsent}
-                    className={`px-3 py-1.5 rounded-xl font-bold text-[11px] border shrink-0 transition disabled:opacity-50 ${
-                      notifOptedOut
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
+                    className={`px-3 py-1.5 rounded-xl font-bold text-[11px] border shrink-0 transition disabled:opacity-50 ${notifOptedOut
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
                   >
                     {updatingNotifPref ? 'Updating...' : notifOptedOut ? 'Enable Reminders' : 'Pause SMS/WhatsApp'}
                   </button>
@@ -680,13 +673,12 @@ export function PatientDashboard() {
                         Paid ₹{Number(inv.paid_amount || 0).toLocaleString('en-IN')} of ₹{Number(inv.total_amount || 0).toLocaleString('en-IN')}
                       </p>
                     </div>
-                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
-                      inv.payment_status === 'paid'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : inv.payment_status === 'partial'
+                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${inv.payment_status === 'paid'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : inv.payment_status === 'partial'
                         ? 'bg-sky-100 text-sky-800'
                         : 'bg-amber-100 text-amber-800'
-                    }`}>
+                      }`}>
                       {inv.payment_status}
                     </span>
                   </div>
@@ -793,7 +785,7 @@ export function PatientDashboard() {
                     <span className="font-bold text-slate-800">{prescriptions[0].doctor_name}</span> ({prescriptions[0].doctor_specialization})
                   </p>
                   <p className="text-xs text-slate-500 font-medium">
-                    Diagnosis: <span className="text-slate-800 font-semibold">{prescriptions[0].diagnosis}</span> • 
+                    Diagnosis: <span className="text-slate-800 font-semibold">{prescriptions[0].diagnosis}</span> •
                     Medicines: <span className="font-semibold">{prescriptions[0].medicines?.length || 0} prescribed</span>
                   </p>
                 </div>
@@ -984,13 +976,12 @@ export function PatientDashboard() {
                     <span className="text-xs font-mono font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-lg">
                       {appt.appointment_code}
                     </span>
-                    <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
-                      appt.status === 'booked' || appt.status === 'confirmed'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : appt.status === 'checked_in'
+                    <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${appt.status === 'booked' || appt.status === 'confirmed'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : appt.status === 'checked_in'
                         ? 'bg-blue-100 text-blue-800'
                         : 'bg-slate-100 text-slate-600'
-                    }`}>
+                      }`}>
                       {appt.status}
                     </span>
                   </div>
@@ -1261,11 +1252,10 @@ export function PatientDashboard() {
                           key={slot.slot_datetime}
                           type="button"
                           onClick={() => setSelectedNewSlot(slot.slot_datetime)}
-                          className={`py-2 px-2 rounded-xl font-bold border text-center transition ${
-                            selectedNewSlot === slot.slot_datetime
-                              ? 'bg-teal-600 text-white border-teal-600'
-                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-400'
-                          }`}
+                          className={`py-2 px-2 rounded-xl font-bold border text-center transition ${selectedNewSlot === slot.slot_datetime
+                            ? 'bg-teal-600 text-white border-teal-600'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-400'
+                            }`}
                         >
                           {slot.time}
                         </button>

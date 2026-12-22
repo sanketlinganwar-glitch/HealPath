@@ -32,6 +32,44 @@ class HardwareGatewayService:
         # Recent broadcast event history (last 50 events)
         self._event_history: List[Dict[str, Any]] = []
 
+    def build_mqtt_topic(self, cabin_id: str) -> str:
+        """Build canonical zero-PHI MQTT display topic for a cabin unit."""
+        clean_cabin = str(cabin_id).strip().replace("/", "_").replace("+", "_").replace("#", "_")
+        return f"hospital/sanjeevan/cabin/{clean_cabin}/display"
+
+    def publish_mqtt_event(self, topic: str, payload: Dict[str, Any]) -> bool:
+        """Publish a standardized JSON display event when MQTT broker + paho-mqtt are configured."""
+        status = self.get_mqtt_status()
+        if not status["mqtt_configured"]:
+            return False
+        broker_url = (os.getenv("MQTT_BROKER_URL") or "").strip()
+        try:
+            from urllib.parse import urlparse
+            import paho.mqtt.publish as mqtt_publish
+
+            parsed = urlparse(broker_url if "://" in broker_url else f"mqtt://{broker_url}")
+            host = parsed.hostname
+            if not host:
+                return False
+            port = parsed.port or (8883 if parsed.scheme in ("mqtts", "ssl") else 1883)
+            auth = (
+                {"username": parsed.username, "password": parsed.password or ""}
+                if parsed.username
+                else None
+            )
+            mqtt_publish.single(
+                topic=topic,
+                payload=json.dumps(payload),
+                hostname=host,
+                port=port,
+                auth=auth,
+                qos=1,
+            )
+            return True
+        except Exception as exc:
+            logger.warning("MQTT publish skipped/failed (%s); HTTP poll queue preserved.", type(exc).__name__)
+            return False
+
     def dispatch_display_event(
         self,
         event_type: str,  # "CALL_NEXT" | "NOW_SERVING" | "RECALL" | "CANCEL"
@@ -43,8 +81,10 @@ class HardwareGatewayService:
         """
         Creates and queues a standardized hardware display event.
         Guarantees zero PHI (only token_number and cabin_id are sent).
+        Publishes via MQTT only when broker URL + paho-mqtt are available.
         """
         target_device = device_id or f"DISP-CABIN-{cabin_id}"
+        mqtt_topic = self.build_mqtt_topic(cabin_id)
         with self._lock:
             self._event_seq += 1
             event_id = f"EVT-{int(time.time()*1000)}-{self._event_seq}-{cabin_id}"
@@ -56,6 +96,7 @@ class HardwareGatewayService:
                 "cabin_id": str(cabin_id),
                 "token_number": str(token_number),
                 "event_type": event_type,
+                "mqtt_topic": mqtt_topic,
                 "timestamp": get_hospital_now().isoformat(),
                 "protocol_version": self.PROTOCOL_VERSION,
                 "display_data": {
@@ -82,6 +123,7 @@ class HardwareGatewayService:
             if len(self._event_history) > 50:
                 self._event_history.pop()
 
+        payload["mqtt_published"] = self.publish_mqtt_event(mqtt_topic, payload)
         logger.info(f"Hardware display event {event_type} queued for cabin {cabin_id}: Token {token_number}")
         return payload
 
@@ -203,6 +245,21 @@ class HardwareGatewayService:
                 "ip_address": d.ip_address
             })
         return results
+
+    def get_mqtt_status(self) -> Dict[str, Any]:
+        """Report real MQTT broker integration readiness without fabricating connections."""
+        broker_url = (os.getenv("MQTT_BROKER_URL") or "").strip()
+        try:
+            import importlib.util
+            paho_installed = bool(importlib.util.find_spec("paho.mqtt"))
+        except Exception:
+            paho_installed = False
+        return {
+            "mqtt_configured": bool(broker_url and paho_installed),
+            "broker_set": bool(broker_url),
+            "client_library_installed": paho_installed,
+            "mode": "mqtt+http" if (broker_url and paho_installed) else "http_polling_only",
+        }
 
     def get_event_history(self) -> List[Dict[str, Any]]:
         """Returns the last 50 hardware calling events."""

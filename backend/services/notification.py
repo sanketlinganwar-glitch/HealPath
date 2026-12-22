@@ -42,10 +42,11 @@ class NotificationService:
         self.wa_verify_token = os.getenv("WHATSAPP_WEBHOOK_VERIFY_TOKEN", "healpath_wa_verify_secret_2026")
         self.wa_graph_version = os.getenv("WHATSAPP_GRAPH_API_VERSION", "v19.0")
         
-        # SMS Provider (e.g. Twilio / Fast2SMS) credentials
+        # SMS Provider (Twilio / Fast2SMS) credentials
         self.sms_account_sid = os.getenv("TWILIO_ACCOUNT_SID")
         self.sms_auth_token = os.getenv("TWILIO_AUTH_TOKEN")
         self.sms_from_number = os.getenv("TWILIO_FROM_NUMBER")
+        self.fast2sms_api_key = os.getenv("FAST2SMS_API_KEY")
 
         # Live production mode flag (true only if valid WhatsApp Cloud API token & phone ID exist)
         self.is_production = bool(self.wa_token and self.wa_phone_id)
@@ -53,6 +54,10 @@ class NotificationService:
     def is_live_whatsapp(self) -> bool:
         """Returns True if WhatsApp is configured for live Meta Cloud API, False for simulation mode."""
         return bool(self.wa_token and self.wa_phone_id)
+
+    def is_live_sms(self) -> bool:
+        """Returns True if either Twilio or Fast2SMS credentials are configured."""
+        return bool((self.sms_account_sid and self.sms_auth_token) or self.fast2sms_api_key)
 
     def is_patient_opted_out(self, db: Session, phone: str) -> bool:
         """Checks if the patient has opted out of WhatsApp notifications."""
@@ -285,6 +290,44 @@ class NotificationService:
                         error_detail = f"HTTP {resp.status_code}: {resp.text[:300]}"
                 except Exception as e:
                     logger.error("SMS dispatch error: %s", type(e).__name__)
+                    status = "failed"
+                    delivery_status = "failed"
+                    error_detail = type(e).__name__
+            elif self.fast2sms_api_key:
+                try:
+                    import httpx
+                    local_digits = clean_number[-10:] if len(clean_number) >= 10 else clean_number
+                    with httpx.Client(timeout=10.0) as client:
+                        resp = client.post(
+                            "https://www.fast2sms.com/dev/bulkV2",
+                            headers={
+                                "authorization": self.fast2sms_api_key,
+                                "Content-Type": "application/json",
+                            },
+                            json={
+                                "route": "q",
+                                "message": message_body[:160],
+                                "language": "english",
+                                "flash": 0,
+                                "numbers": local_digits,
+                            },
+                        )
+                    if resp.status_code < 400:
+                        data = resp.json() if resp.content else {}
+                        if data.get("return") is True:
+                            status = "sent"
+                            delivery_status = "sent"
+                            meta_message_id = str(data.get("request_id") or "") or None
+                        else:
+                            status = "failed"
+                            delivery_status = "failed"
+                            error_detail = f"Fast2SMS rejected: {str(data.get('message', ''))[:200]}"
+                    else:
+                        status = "failed"
+                        delivery_status = "failed"
+                        error_detail = f"HTTP {resp.status_code}: {resp.text[:300]}"
+                except Exception as e:
+                    logger.error("Fast2SMS dispatch error: %s", type(e).__name__)
                     status = "failed"
                     delivery_status = "failed"
                     error_detail = type(e).__name__

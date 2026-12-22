@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import { BillingInvoiceModal } from '../components/BillingInvoiceModal';
+import { useLanguage } from '../context/LanguageContext';
 import {
   getDepartments,
   getQueue,
@@ -45,6 +46,7 @@ import { usePolling } from '../hooks/usePolling';
 import { useAuth } from '../context/AuthContext';
 
 export function ReceptionDashboard() {
+  const { t } = useLanguage();
   const { user } = useAuth();
   const [departments, setDepartments] = useState([]);
   const [selectedDeptId, setSelectedDeptId] = useState(null);
@@ -343,11 +345,11 @@ export function ReceptionDashboard() {
               <Users className="w-5 h-5" />
             </div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              Reception Queue Control
+              {t('receptionTitle')}
             </h1>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Real-time OPD triage, token queue reassignments, and emergency priority
+            {t('receptionSubtitle')}
           </p>
         </div>
 
@@ -358,7 +360,7 @@ export function ReceptionDashboard() {
             title="Open QR Self Check-In Scanner Kiosk"
           >
             <QrCode className="w-3.5 h-3.5 text-purple-600" />
-            <span>QR Kiosk</span>
+            <span>{t('receptionQrKiosk')}</span>
           </Link>
 
           <button
@@ -368,7 +370,7 @@ export function ReceptionDashboard() {
             title="Reassign waiting queue between doctors"
           >
             <ArrowRightLeft className="w-3.5 h-3.5 text-slate-600" />
-            <span>Reassign Queue</span>
+            <span>{t('receptionReassignQueue')}</span>
           </button>
 
           <button
@@ -378,7 +380,7 @@ export function ReceptionDashboard() {
             title="Change staff account password"
           >
             <KeyRound className="w-3.5 h-3.5 text-slate-600" />
-            <span>Change Password</span>
+            <span>{t('staffChangePassword')}</span>
           </button>
 
           <button

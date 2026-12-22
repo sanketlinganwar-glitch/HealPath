@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AlertCircle, CheckCircle, Info, X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 
 export function ToastContainer() {
+  const { t } = useLanguage();
   const [toasts, setToasts] = useState([]);
   const timersRef = useRef(new Map());
 
@@ -70,7 +72,7 @@ export function ToastContainer() {
           <div className="flex-1 font-medium">{toast.message}</div>
           <button
             type="button"
-            aria-label="Dismiss notification"
+            aria-label={t('toastDismissLabel')}
             onClick={() => removeToast(toast.id)}
             className="ml-2 text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 rounded"
           >

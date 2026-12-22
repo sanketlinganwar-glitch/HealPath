@@ -65,7 +65,7 @@ export function PrescriptionVerificationPage() {
           <div className="py-12 flex flex-col items-center justify-center space-y-3">
             <div className="w-10 h-10 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin" />
             <p className="text-xs font-semibold text-slate-600">
-              Validating cryptographic signature in hospital registry...
+              {t('rxValidating')}
             </p>
           </div>
         ) : errorMsg || !data ? (
@@ -74,15 +74,15 @@ export function PrescriptionVerificationPage() {
               <AlertTriangle className="w-10 h-10" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-lg font-bold text-rose-700">Invalid or Revoked Prescription</h3>
+              <h3 className="text-lg font-bold text-rose-700">{t('rxInvalidTitle')}</h3>
               <p className="text-xs text-slate-600 max-w-md mx-auto">
-                {errorMsg || 'The cryptographic token scanned does not correspond to an active clinical record.'}
+                {errorMsg || t('rxInvalidFallback')}
               </p>
             </div>
 
             <div className="p-4 bg-rose-50 rounded-2xl border border-rose-200 text-xs text-slate-700 space-y-1">
-              <p className="font-bold text-rose-800">Security Guidance</p>
-              <p>Please present the physical prescription to the dispensary or contact hospital administration:</p>
+              <p className="font-bold text-rose-800">{t('rxSecurityGuidanceTitle')}</p>
+              <p>{t('rxSecurityGuidanceBody')}</p>
               <p className="font-mono font-bold text-rose-900 pt-1">Casualty Helpline: +91 95526 25262</p>
             </div>
 
@@ -111,7 +111,7 @@ export function PrescriptionVerificationPage() {
                   </span>
                 </div>
                 <p className="text-xs text-emerald-800 font-semibold mt-1">
-                  Issued by authorized medical officer at Sanjeevan Hospital.
+                  {t('rxIssuedByLabel')}
                 </p>
               </div>
             </div>

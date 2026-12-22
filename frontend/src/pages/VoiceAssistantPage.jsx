@@ -80,6 +80,20 @@ export function VoiceAssistantPage() {
   }, [conversationId]);
 
   useEffect(() => {
+    stopSpeech();
+    recognizerRef.current?.abort();
+    setIsListening(false);
+    setIsSpeaking(false);
+    setInterimText('');
+    const welcomeText = lang === 'mr'
+      ? 'नमस्कार! मी संजीवन रुग्णालयाचा आवाज सहाय्यक आहे. आपण मराठी, हिंदी किंवा इंग्रजीत बोलू शकता. खालील माईक बटण दाबून बोला.'
+      : lang === 'hi'
+      ? 'नमस्ते! मैं संजीवन अस्पताल का आवाज़ सहायक हूँ। आप हिंदी, मराठी या अंग्रेजी में बोल सकते हैं। नीचे दिया गया माइक बटन दबाकर बोलें।'
+      : 'Welcome! I am the Sanjeevan Hospital Voice Assistant. You can speak or type in Marathi, Hindi, or English. Tap the microphone below to speak.';
+    setMessages((prev) => prev.map((m) => (m.id === 'welcome' ? { ...m, text: welcomeText } : m)));
+  }, [lang]);
+
+  useEffect(() => {
     return () => {
       stopSpeech();
       recognizerRef.current?.abort();

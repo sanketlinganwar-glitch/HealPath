@@ -204,7 +204,16 @@ export const getTokenMessages = (id, secureHash = null) =>
 
 // --- Feature 1: Online Appointment Booking APIs ---
 export const getAppointmentSlots = (doctorId, dateStr) => api.get('/api/appointments/slots', { params: { doctor_id: doctorId, date_str: dateStr } }).then(r => r.data);
+export const holdAppointmentSlot = (data) => api.post('/api/appointments/slots/hold', data).then(r => r.data);
+export const releaseAppointmentSlotHold = (holdToken) => api.post('/api/appointments/slots/release-hold', { hold_token: holdToken }, { skipToast: true }).then(r => r.data);
 export const bookAppointment = (data) => api.post('/api/appointments/book', data).then(r => r.data);
+
+// --- #28 Razorpay Online Payment Gateway & #16 Scheduler APIs ---
+export const getPaymentConfig = () => api.get('/api/payments/config', { skipToast: true }).then(r => r.data);
+export const createPaymentOrder = (data) => api.post('/api/payments/create-order', data).then(r => r.data);
+export const verifyPayment = (data) => api.post('/api/payments/verify', data).then(r => r.data);
+export const getSchedulerStatus = () => api.get('/api/admin/scheduler/status').then(r => r.data);
+export const runSchedulerNow = () => api.post('/api/admin/scheduler/run').then(r => r.data);
 export const getMyAppointments = (phone = null) => api.get('/api/appointments/my', { params: phone ? { phone } : {} }).then(r => r.data);
 export const getAppointmentDetails = (id) => api.get(`/api/appointments/${id}`).then(r => r.data);
 export const rescheduleAppointment = (id, newSlotTime, reason) => api.post(`/api/appointments/${id}/reschedule`, { new_slot_time: newSlotTime, reason }).then(r => r.data);

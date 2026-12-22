@@ -228,9 +228,16 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Bottom copyright & helpline */}
+        {/* Bottom copyright, public info links & helpline */}
         <div className="pt-5 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-3">
-          <p>© 2026 HealPath &bull; Sanjeevan Multispecialty Hospital &amp; Research Institute, Yavatmal. All rights reserved.</p>
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1">
+            <p>© 2026 HealPath &bull; Sanjeevan Multispecialty Hospital &amp; Research Institute, Yavatmal.</p>
+            <Link to="/about" className="hover:text-[#7AC3D9] transition">{t('aboutLinkLabel')}</Link>
+            <Link to="/services" className="hover:text-[#7AC3D9] transition">{t('servicesLinkLabel')}</Link>
+            <Link to="/contact" className="hover:text-[#7AC3D9] transition">{t('contactLinkLabel')}</Link>
+            <Link to="/privacy" className="hover:text-[#7AC3D9] transition">{t('privacyLinkLabel')}</Link>
+            <Link to="/terms" className="hover:text-[#7AC3D9] transition">{t('termsLinkLabel')}</Link>
+          </div>
           <div className="flex items-center space-x-2 text-slate-300">
             <span>24/7 Emergency Helpline:</span>
             <a href="tel:+919552625262" className="font-bold text-[#FDB931] hover:underline">

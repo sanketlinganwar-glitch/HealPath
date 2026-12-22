@@ -311,4 +311,94 @@ test.describe('HealPath Phase 4 Missing Workflow E2E Coverage', () => {
     await expect(invRow.getByText(/paid/i)).toBeVisible({ timeout: 10000 });
     assertCleanDiagnostics(diag);
   });
+
+  test('6. Public info pages (#35) render desktop & mobile, and #16/#28 endpoints operate honestly', async ({ page, request }) => {
+    const diag = attachDiagnostics(page);
+
+    for (const route of ['/#/about', '/#/services', '/#/contact', '/#/privacy', '/#/terms']) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(route);
+      await expect(page.locator('h1').first()).toBeVisible({ timeout: 15000 });
+      if (route === '/#/services') {
+        await expect(page.getByText(/General Medicine|Cardiology/i).first()).toBeVisible({ timeout: 15000 });
+      }
+      await assertNoHorizontalOverflow(page);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await assertNoHorizontalOverflow(page);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // #28 Payment gateway must fail closed when keys are unset in E2E env
+    const payCfgRes = await request.get(`${API_BASE}/api/payments/config`);
+    expect(payCfgRes.ok()).toBeTruthy();
+    const payCfg = await payCfgRes.json();
+    expect(payCfg.enabled).toBe(false);
+    expect(payCfg.mode).toBe('unconfigured');
+
+    // #16 Slot hold + release round-trip against live E2E backend
+    const depts = await (await request.get(`${API_BASE}/api/departments`)).json();
+    const docs = await (await request.get(`${API_BASE}/api/doctors`)).json();
+    const doc = docs.find((d) => d.department_id === depts[0].id);
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const dateStr = tomorrow.toISOString().slice(0, 10);
+    const slots = await (await request.get(`${API_BASE}/api/appointments/slots?doctor_id=${doc.id}&date_str=${dateStr}`)).json();
+    const openSlot = slots.find((s) => s.is_available);
+    expect(openSlot, 'Need at least one open slot tomorrow').toBeTruthy();
+
+    const holdRes = await request.post(`${API_BASE}/api/appointments/slots/hold`, {
+      data: { department_id: depts[0].id, doctor_id: doc.id, slot_time: openSlot.slot_datetime },
+    });
+    expect(holdRes.status()).toBe(201);
+    const holdData = await holdRes.json();
+    expect(holdData.hold_token).toBeTruthy();
+
+    const relRes = await request.post(`${API_BASE}/api/appointments/slots/release-hold`, {
+      data: { hold_token: holdData.hold_token },
+    });
+    expect(relRes.ok()).toBeTruthy();
+    expect((await relRes.json()).released).toBe(true);
+
+    assertCleanDiagnostics(diag);
+  });
+
+  test('7. Admin scheduler UI (#16), staff HI/MR chrome i18n (#33), and Email OTP input (#1)', async ({ page }) => {
+    const diag = attachDiagnostics(page);
+
+    // #1 Email OTP UI input flow (dev_mock mode; no external email dispatched)
+    await page.goto('/#/login');
+    await page.locator('#login-patient-phone').fill('9822001199');
+    await page.locator('#login-patient-email').fill('synthetic.e2e@example.com');
+    await page.getByRole('button', { name: /Send Verification OTP/i }).click();
+    await expect(page.locator('#login-patient-otp')).toBeVisible({ timeout: 15000 });
+
+    // Sign in as Admin -> Appointments tab -> #16 Scheduler maintenance cycle button
+    await page.getByRole('button', { name: /Staff Portal/i }).click();
+    await page.locator('#login-staff-username').fill('admin');
+    await page.locator('#login-staff-password').fill('admin123');
+    await page.getByRole('button', { name: /Sign In as Staff/i }).click();
+    await expect(page).toHaveURL(/#\/admin/, { timeout: 15000 });
+
+    await page.getByRole('button', { name: /^Appointments \(\d+\)$/i }).click();
+    await expect(page.getByText('Slot Hold & Auto-Reminder Scheduler')).toBeVisible({ timeout: 15000 });
+    const [runSchedRes] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/admin/scheduler/run') && res.request().method() === 'POST'),
+      page.getByRole('button', { name: /Run Maintenance/i }).click(),
+    ]);
+    expect(runSchedRes.status()).toBe(200);
+
+    // #33 Staff portal chrome translation (HI -> MR -> EN)
+    await page.getByRole('button', { name: 'हिंदी', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'अस्पताल संचालन प्रशासन' })).toBeVisible();
+    await page.getByRole('button', { name: 'मराठी', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'रुग्णालय संचालन प्रशासन' })).toBeVisible();
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Hospital Operations Administration' })).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertNoHorizontalOverflow(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    assertCleanDiagnostics(diag);
+  });
 });

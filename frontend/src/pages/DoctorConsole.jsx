@@ -38,6 +38,7 @@ import {
   showToast
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { usePolling } from '../hooks/usePolling';
 import { resolveAssetUrl } from '../utils/assets';
 
@@ -53,6 +54,7 @@ const createBlankRxForm = () => ({
 
 export function DoctorConsole() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [selectedDoctorId, setSelectedDoctorId] = useState(user?.doctor_id || 1);
   const [allDoctors, setAllDoctors] = useState([]);
   const doctorId = user?.doctor_id || selectedDoctorId || 1;
@@ -365,7 +367,7 @@ export function DoctorConsole() {
                   : 'text-blue-100 hover:text-white'
               }`}
             >
-              Available
+              {t('doctorAvailable')}
             </button>
             <button
               type="button"
@@ -376,7 +378,7 @@ export function DoctorConsole() {
                   : 'text-blue-100 hover:text-white'
               }`}
             >
-              Busy
+              {t('doctorBusy')}
             </button>
             <button
               type="button"

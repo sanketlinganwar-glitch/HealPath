@@ -39,6 +39,7 @@ class Doctor(Base):
     registration_number = Column(String(50), nullable=True, default="MMC-2015/08/4120")
     qualification = Column(String(100), nullable=True, default="MBBS, MD")
     image_url = Column(String(255), nullable=True, default=None)
+    consultation_fee = Column(Float, nullable=True, default=500.0)
 
     department = relationship("Department", back_populates="doctors")
     tokens = relationship("Token", back_populates="doctor")
@@ -143,7 +144,7 @@ class Appointment(Base):
     __tablename__ = "appointments"
 
     id = Column(Integer, primary_key=True, index=True)
-    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=True)  # Nullable solely during short-lived TTL 'held' reservations
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=False)
     doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=True)
     slot_time = Column(DateTime, nullable=False)
@@ -157,6 +158,14 @@ class Appointment(Base):
     payment_status = Column(String(20), default="free", nullable=False)
     cancellation_reason = Column(String(200), nullable=True)
     idempotency_key = Column(String(64), nullable=True, index=True)
+    # #16 Slot Hold TTL reservation fields
+    hold_expires_at = Column(DateTime, nullable=True, index=True)
+    hold_token = Column(String(64), unique=True, index=True, nullable=True)
+    # #28 Razorpay Online Payment Gateway fields
+    razorpay_order_id = Column(String(80), nullable=True, index=True)
+    razorpay_payment_id = Column(String(80), nullable=True, index=True)
+    payment_amount = Column(Float, nullable=True)
+    paid_at = Column(DateTime, nullable=True)
 
     __table_args__ = (
         Index("ix_appointments_doctor_slot", "doctor_id", "slot_time"),

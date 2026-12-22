@@ -460,6 +460,9 @@ def _seed_database_impl(db: Session, force_reset: bool = False):
         db.add(p)
         db.flush()
         slot = datetime(today.year, today.month, today.day, ap["hour"], 30, 0)
+        if ap["status"] == "booked" and slot <= now + timedelta(minutes=30):
+            # Keep seeded upcoming demo bookings future-dated so the #16 missed-appointment scheduler preserves them
+            slot = slot + timedelta(days=1)
         assigned_doc_id = doc_objs[ap["doc_idx"]].id if "doc_idx" in ap else None
         db.add(Appointment(
             patient_id=p.id,

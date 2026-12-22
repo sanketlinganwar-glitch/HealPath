@@ -25,7 +25,12 @@ import {
   getDepartments,
   getDoctors,
   getAppointmentSlots,
+  holdAppointmentSlot,
+  releaseAppointmentSlotHold,
   bookAppointment,
+  getPaymentConfig,
+  createPaymentOrder,
+  verifyPayment,
   showToast
 } from '../api/client';
 import { FALLBACK_DEPARTMENTS, FALLBACK_DOCTORS } from '../data/staticHospitalData';
@@ -105,6 +110,76 @@ export function AppointmentBookingPage() {
 
   // Step 8: Confirmation state
   const [bookedAppt, setBookedAppt] = useState(null);
+
+  // #16 Slot Hold & #28 Online Payment Gateway state
+  const [holdToken, setHoldToken] = useState(null);
+  const [holdExpiresAt, setHoldExpiresAt] = useState(null);
+  const [holdSecondsLeft, setHoldSecondsLeft] = useState(0);
+  const [holdingSlot, setHoldingSlot] = useState(false);
+  const [paymentConfig, setPaymentConfig] = useState({ provider: 'razorpay', enabled: false, mode: 'unconfigured', currency: 'INR' });
+  const [paymentMethod, setPaymentMethod] = useState('hospital'); // 'hospital' | 'online'
+
+  useEffect(() => {
+    getPaymentConfig()
+      .then((cfg) => {
+        if (cfg && typeof cfg.enabled === 'boolean') setPaymentConfig(cfg);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!holdExpiresAt) {
+      setHoldSecondsLeft(0);
+      return;
+    }
+    const tick = () => {
+      const diff = Math.max(0, Math.floor((new Date(holdExpiresAt).getTime() - Date.now()) / 1000));
+      setHoldSecondsLeft(diff);
+      if (diff === 0) {
+        setHoldToken(null);
+        setHoldExpiresAt(null);
+        setSelectedSlot(null);
+        showToast('Your slot hold expired. Please select an open slot again.', 'warning');
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [holdExpiresAt]);
+
+  useEffect(() => {
+    return () => {
+      if (holdToken && !bookedAppt) {
+        releaseAppointmentSlotHold(holdToken).catch(() => {});
+      }
+    };
+  }, [holdToken, bookedAppt]);
+
+  const handleSelectSlot = async (slot) => {
+    if (!isSlotOpen(slot) || holdingSlot) return;
+    if (selectedSlot?.time === slot.time && holdToken) return;
+    setHoldingSlot(true);
+    try {
+      if (holdToken) {
+        await releaseAppointmentSlotHold(holdToken).catch(() => {});
+      }
+      const res = await holdAppointmentSlot({
+        department_id: Number(selectedDept),
+        doctor_id: selectedDoctor.id,
+        slot_time: slot.slot_datetime,
+      });
+      setSelectedSlot(slot);
+      setHoldToken(res.hold_token);
+      setHoldExpiresAt(res.hold_expires_at);
+    } catch {
+      // Refresh slots on conflict
+      getAppointmentSlots(selectedDoctor.id, selectedDate)
+        .then((data) => setSlots(Array.isArray(data) ? data : []))
+        .catch(() => {});
+    } finally {
+      setHoldingSlot(false);
+    }
+  };
 
   // Parse query params (e.g. ?doctor_id=1&dept_id=1)
   useEffect(() => {
@@ -229,6 +304,75 @@ export function AppointmentBookingPage() {
     const idempotencyKey = `appt-${phone.trim()}-${selectedDoctor.id}-${selectedSlot.time}-${selectedDate}`;
 
     try {
+      if (paymentMethod === 'online') {
+        if (!paymentConfig.enabled) {
+          showToast('Online payment gateway is not configured. Please choose Pay at Reception Desk.', 'warning');
+          return;
+        }
+        const order = await createPaymentOrder({
+          department_id: Number(selectedDept),
+          doctor_id: selectedDoctor.id,
+          slot_time: selectedSlot.slot_datetime,
+          name: name.trim(),
+          phone: phone.trim(),
+          age: Number(age),
+          gender,
+          notes: notes.trim() || undefined,
+          hold_token: holdToken || undefined,
+        });
+        if (order?.hold_token) {
+          setHoldToken(order.hold_token);
+        }
+        if (order?.hold_expires_at) {
+          setHoldExpiresAt(order.hold_expires_at);
+        }
+        await new Promise((resolve, reject) => {
+          const openCheckout = () => {
+            const rz = new window.Razorpay({
+              key: order.key_id,
+              amount: order.amount_paise,
+              currency: order.currency,
+              name: 'Sanjeevan Multispecialty Hospital',
+              description: `OPD Consultation (${order.appointment_code})`,
+              order_id: order.order_id,
+              prefill: { name: name.trim(), contact: phone.trim() },
+              handler: async (response) => {
+                try {
+                  const verified = await verifyPayment({
+                    appointment_code: order.appointment_code,
+                    hold_token: order.hold_token,
+                    razorpay_order_id: response.razorpay_order_id,
+                    razorpay_payment_id: response.razorpay_payment_id,
+                    razorpay_signature: response.razorpay_signature,
+                  });
+                  resolve(verified);
+                } catch (verErr) {
+                  reject(verErr);
+                }
+              },
+              modal: { ondismiss: () => reject(new Error('PAYMENT_CANCELLED')) },
+            });
+            rz.open();
+          };
+          if (window.Razorpay) {
+            openCheckout();
+          } else {
+            const s = document.createElement('script');
+            s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+            s.onload = openCheckout;
+            s.onerror = () => reject(new Error('Unable to load Razorpay Checkout script.'));
+            document.body.appendChild(s);
+          }
+        }).then((verified) => {
+          setHoldToken(null);
+          setHoldExpiresAt(null);
+          setBookedAppt(verified);
+          scrollToPageTop();
+          showToast('Payment verified & appointment confirmed!', 'success');
+        });
+        return;
+      }
+
       const res = await bookAppointment({
         department_id: Number(selectedDept),
         doctor_id: selectedDoctor.id,
@@ -239,13 +383,18 @@ export function AppointmentBookingPage() {
         gender,
         notes: notes.trim() || undefined,
         idempotency_key: idempotencyKey,
+        hold_token: holdToken || undefined,
       });
 
+      setHoldToken(null);
+      setHoldExpiresAt(null);
       setBookedAppt(res);
       scrollToPageTop();
       showToast(t('bookSuccess') || 'Appointment confirmed successfully!', 'success');
     } catch (err) {
-      console.error('Booking failed', err);
+      if (err?.message !== 'PAYMENT_CANCELLED') {
+        console.error('Booking failed', err);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -539,13 +688,15 @@ export function AppointmentBookingPage() {
                           ? 'Passed'
                           : slot.unavailable_reason === 'off_duty'
                           ? 'Off Duty'
+                          : slot.unavailable_reason === 'held'
+                          ? 'Held'
                           : 'Booked';
                       return (
                         <button
                           type="button"
                           key={idx}
-                          disabled={!open}
-                          onClick={() => setSelectedSlot(slot)}
+                          disabled={!open || holdingSlot}
+                          onClick={() => handleSelectSlot(slot)}
                           className={`p-2.5 rounded-xl text-center text-xs font-bold transition flex flex-col items-center justify-center touch-target ${
                             !open
                               ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-60'
@@ -581,6 +732,15 @@ export function AppointmentBookingPage() {
                 </div>
               )}
               {errors.slot && <p className="text-xs text-rose-600 font-medium">{errors.slot}</p>}
+              {holdToken && holdSecondsLeft > 0 && (
+                <div className="p-2.5 bg-teal-50 border border-teal-200 rounded-xl text-xs font-bold text-teal-800 flex items-center justify-between">
+                  <span className="flex items-center space-x-1.5">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Slot held for {String(Math.floor(holdSecondsLeft / 60)).padStart(2, '0')}:{String(holdSecondsLeft % 60).padStart(2, '0')}</span>
+                  </span>
+                  <span className="text-[11px] font-normal text-teal-700">Auto-releases if unused</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -767,6 +927,46 @@ export function AppointmentBookingPage() {
                 <p className="text-slate-700 italic">"{notes}"</p>
               </div>
             )}
+          </div>
+
+          {/* #28 Payment Method Selection (Strictly honest, fail-closed Razorpay status) */}
+          <div className="space-y-2.5">
+            <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">Payment Method</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('hospital')}
+                className={`p-3.5 rounded-2xl border text-left transition ${
+                  paymentMethod === 'hospital'
+                    ? 'border-teal-600 bg-teal-50 text-teal-900 ring-2 ring-teal-500/20'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                }`}
+              >
+                <p className="font-extrabold">Pay at Hospital Reception</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Reserve slot now &bull; settle fee at OPD desk</p>
+              </button>
+              <button
+                type="button"
+                disabled={!paymentConfig.enabled}
+                onClick={() => paymentConfig.enabled && setPaymentMethod('online')}
+                className={`p-3.5 rounded-2xl border text-left transition ${
+                  !paymentConfig.enabled
+                    ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
+                    : paymentMethod === 'online'
+                    ? 'border-teal-600 bg-teal-50 text-teal-900 ring-2 ring-teal-500/20'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                }`}
+              >
+                <p className="font-extrabold">
+                  Online Payment (Razorpay {paymentConfig.enabled ? paymentConfig.mode.toUpperCase() : 'Unavailable'})
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {paymentConfig.enabled
+                    ? `UPI / Card / NetBanking • INR ${selectedDoctor?.consultation_fee || 500}`
+                    : 'Gateway credentials not configured on server'}
+                </p>
+              </button>
+            </div>
           </div>
 
           <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-xl text-xs text-emerald-800 flex items-start space-x-2">

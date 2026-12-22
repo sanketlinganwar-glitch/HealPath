@@ -178,6 +178,22 @@ def migrate_db(eng):
                 ("payment_status", "payment_status VARCHAR(20) DEFAULT 'free'", "IF NOT EXISTS payment_status VARCHAR(20) DEFAULT 'free'"),
                 ("cancellation_reason", "cancellation_reason VARCHAR(200)", "IF NOT EXISTS cancellation_reason VARCHAR(200)"),
                 ("idempotency_key", "idempotency_key VARCHAR(64)", "IF NOT EXISTS idempotency_key VARCHAR(64)"),
+                ("hold_expires_at", "hold_expires_at DATETIME", "IF NOT EXISTS hold_expires_at TIMESTAMP"),
+                ("hold_token", "hold_token VARCHAR(64)", "IF NOT EXISTS hold_token VARCHAR(64)"),
+                ("razorpay_order_id", "razorpay_order_id VARCHAR(80)", "IF NOT EXISTS razorpay_order_id VARCHAR(80)"),
+                ("razorpay_payment_id", "razorpay_payment_id VARCHAR(80)", "IF NOT EXISTS razorpay_payment_id VARCHAR(80)"),
+                ("payment_amount", "payment_amount FLOAT", "IF NOT EXISTS payment_amount DOUBLE PRECISION"),
+                ("paid_at", "paid_at DATETIME", "IF NOT EXISTS paid_at TIMESTAMP"),
+            ],
+        )
+
+        _ensure_additive_columns(
+            conn,
+            dialect,
+            "doctors",
+            _cols("doctors"),
+            [
+                ("consultation_fee", "consultation_fee FLOAT DEFAULT 500.0", "IF NOT EXISTS consultation_fee DOUBLE PRECISION DEFAULT 500.0"),
             ],
         )
 
@@ -287,6 +303,9 @@ def migrate_db(eng):
             ("tokens", {"idempotency_key"}, "CREATE INDEX IF NOT EXISTS ix_tokens_idempotency_key ON tokens (idempotency_key)"),
             ("appointments", {"doctor_id", "slot_time"}, "CREATE INDEX IF NOT EXISTS ix_appointments_doctor_slot ON appointments (doctor_id, slot_time)"),
             ("appointments", {"idempotency_key"}, "CREATE INDEX IF NOT EXISTS ix_appointments_idempotency_key ON appointments (idempotency_key)"),
+            ("appointments", {"hold_expires_at"}, "CREATE INDEX IF NOT EXISTS ix_appointments_hold_expires_at ON appointments (hold_expires_at)"),
+            ("appointments", {"razorpay_order_id"}, "CREATE INDEX IF NOT EXISTS ix_appointments_razorpay_order_id ON appointments (razorpay_order_id)"),
+            ("appointments", {"razorpay_payment_id"}, "CREATE INDEX IF NOT EXISTS ix_appointments_razorpay_payment_id ON appointments (razorpay_payment_id)"),
             ("notification_logs", {"meta_message_id"}, "CREATE INDEX IF NOT EXISTS ix_notification_logs_meta_message_id ON notification_logs (meta_message_id)"),
         ]
         for tbl_name, req_cols, ddl in index_specs:
@@ -324,6 +343,12 @@ def migrate_db(eng):
                 {"appointment_code"},
                 "CREATE UNIQUE INDEX IF NOT EXISTS ix_appointments_appointment_code ON appointments (appointment_code)",
                 "ix_appointments_appointment_code",
+            ),
+            (
+                "appointments",
+                {"hold_token"},
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_appointments_hold_token ON appointments (hold_token)",
+                "ix_appointments_hold_token",
             ),
             (
                 "appointments",

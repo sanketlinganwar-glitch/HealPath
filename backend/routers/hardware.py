@@ -164,6 +164,7 @@ def list_hardware_devices(
         "status": "success",
         "total_devices": len(devices),
         "devices": devices,
+        "transport": hardware_gateway.get_mqtt_status(),
     }
 
 
