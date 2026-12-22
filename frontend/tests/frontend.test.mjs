@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { translations } from '../src/utils/i18n.js';
-import { sanitizeNextRoute } from '../src/utils/assets.js';
+import { sanitizeNextRoute, resolveAssetUrl, buildAppHashUrl } from '../src/utils/assets.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FRONTEND_ROOT = path.resolve(__dirname, '..');
@@ -110,4 +110,43 @@ test('PWA assets, optimized poster size, and DoctorsInfoPage locale-independent 
 
   const doctorsPage = fs.readFileSync(path.join(FRONTEND_ROOT, 'src/pages/DoctorsInfoPage.jsx'), 'utf8');
   assert.ok(doctorsPage.includes("statusKey: 'on_break'"), 'DoctorsInfoPage must expose locale-independent statusKey');
+});
+
+test('resolveAssetUrl and buildAppHashUrl handle external, data, and subpath URLs cleanly', () => {
+  assert.equal(resolveAssetUrl(''), '');
+  assert.equal(resolveAssetUrl('https://cdn.example.com/a.png'), 'https://cdn.example.com/a.png');
+  assert.equal(resolveAssetUrl('data:image/png;base64,abc'), 'data:image/png;base64,abc');
+  assert.equal(resolveAssetUrl('/images/logo.png'), '/images/logo.png');
+
+  const prevWindow = globalThis.window;
+  try {
+    globalThis.window = { location: { origin: 'https://example.github.io', pathname: '/HealPath/index.html' } };
+    assert.equal(buildAppHashUrl('/checkin?code=APT-1'), 'https://example.github.io/HealPath/#/checkin?code=APT-1');
+    assert.equal(buildAppHashUrl('#/display'), 'https://example.github.io/HealPath/#/display');
+  } finally {
+    globalThis.window = prevWindow;
+  }
+});
+
+test('Frontend src contains no unsafe DOM sinks (dangerouslySetInnerHTML, innerHTML, eval)', () => {
+  const walk = (dir) => {
+    let out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out = out.concat(walk(full));
+      else if (/\.(js|jsx)$/.test(entry.name)) out.push(full);
+    }
+    return out;
+  };
+  const unsafe = /dangerouslySetInnerHTML|\beval\s*\(|new\s+Function\s*\(/;
+  const innerHtmlAssign = /\.innerHTML\s*=\s*([^\n;]+)/g;
+  for (const file of walk(path.join(FRONTEND_ROOT, 'src'))) {
+    const content = fs.readFileSync(file, 'utf8');
+    const hit = content.match(unsafe);
+    assert.equal(hit, null, `Unsafe DOM/eval pattern "${hit?.[0]}" found in ${file}`);
+    for (const m of content.matchAll(innerHtmlAssign)) {
+      const rhs = m[1].trim();
+      assert.ok(rhs === "''" || rhs === '""', `Non-empty innerHTML assignment "${rhs}" found in ${file}`);
+    }
+  }
 });

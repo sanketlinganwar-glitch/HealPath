@@ -27,6 +27,9 @@ jobs:
       - name: Install backend dependencies
         run: pip install -r backend/requirements.txt
 
+      - name: Compile-check backend Python modules
+        run: python -m compileall -q backend
+
       - name: Run isolated backend test suites
         run: python backend/run_all_tests.py
 
@@ -46,8 +49,11 @@ jobs:
       - name: Install frontend dependencies
         run: cd frontend && npm ci
 
-      - name: Run frontend unit tests
+      - name: Run frontend unit & React DOM tests
         run: cd frontend && npm test
+
+      - name: Check runtime dependencies for high/critical advisories
+        run: cd frontend && npm audit --omit=dev --audit-level=high
 
       - name: Verify production Vite build
         run: cd frontend && npm run build
