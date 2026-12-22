@@ -5,7 +5,18 @@ import io
 import json
 import secrets
 from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional, Tuple
+
+_TWO_PLACES = Decimal("0.01")
+
+
+def _to_money_decimal(value: Any) -> Decimal:
+    """Convert numeric input to an exact 2-decimal-place Decimal using ROUND_HALF_UP."""
+    try:
+        return Decimal(str(value if value is not None else 0)).quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
+    except (InvalidOperation, ValueError, TypeError):
+        return Decimal("0.00")
 
 from sqlalchemy.orm import Session
 
@@ -64,39 +75,41 @@ def compute_invoice_totals(
     discount_amount: float = 0.0,
     tax_amount: float = 0.0,
 ) -> Tuple[List[Dict[str, Any]], float, float, float, float]:
-    """Compute canonical line totals, net total, and enforce non-negative payable bounds."""
+    """Compute canonical line totals with exact Decimal math and enforce non-negative payable bounds."""
     normalized_items: List[Dict[str, Any]] = []
-    subtotal = 0.0
+    subtotal = Decimal("0.00")
     for item in items:
         qty = int(item.get("qty", 1))
-        unit_price = round(float(item.get("unit_price", 0.0)), 2)
-        line_total = round(qty * unit_price, 2)
+        unit_price = _to_money_decimal(item.get("unit_price", 0.0))
+        line_total = (unit_price * qty).quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
         subtotal += line_total
         normalized_items.append({
             "description": str(item.get("description", "")).strip(),
             "qty": qty,
-            "unit_price": unit_price,
-            "amount": line_total,
+            "unit_price": float(unit_price),
+            "amount": float(line_total),
         })
 
-    subtotal = round(subtotal, 2)
-    clean_discount = round(min(max(float(discount_amount or 0.0), 0.0), subtotal), 2)
-    clean_tax = round(max(float(tax_amount or 0.0), 0.0), 2)
-    total_amount = round(max(0.0, subtotal - clean_discount + clean_tax), 2)
-    return normalized_items, subtotal, clean_discount, clean_tax, total_amount
+    subtotal = subtotal.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
+    raw_discount = _to_money_decimal(discount_amount)
+    clean_discount = min(max(raw_discount, Decimal("0.00")), subtotal)
+    clean_tax = max(_to_money_decimal(tax_amount), Decimal("0.00"))
+    total_amount = max(Decimal("0.00"), (subtotal - clean_discount + clean_tax).quantize(_TWO_PLACES, rounding=ROUND_HALF_UP))
+    return normalized_items, float(subtotal), float(clean_discount), float(clean_tax), float(total_amount)
 
 
 def resolve_payment_state(total_amount: float, paid_amount: float, payment_method: str, waive: bool = False) -> Tuple[float, str, str]:
-    """Normalize paid_amount, payment_status, and payment_method consistently."""
+    """Normalize paid_amount, payment_status, and payment_method consistently with exact Decimal math."""
+    total_dec = _to_money_decimal(total_amount)
     if waive:
         return 0.0, "waived", payment_method if payment_method != "pending" else "cash"
-    clean_paid = round(min(max(float(paid_amount or 0.0), 0.0), total_amount), 2)
-    if total_amount <= 0.0 or clean_paid >= total_amount:
+    clean_paid = min(max(_to_money_decimal(paid_amount), Decimal("0.00")), total_dec)
+    if total_dec <= Decimal("0.00") or clean_paid >= total_dec:
         method = payment_method if payment_method != "pending" else "cash"
-        return total_amount, "paid", method
-    if clean_paid > 0.0:
+        return float(total_dec), "paid", method
+    if clean_paid > Decimal("0.00"):
         method = payment_method if payment_method != "pending" else "cash"
-        return clean_paid, "partial", method
+        return float(clean_paid), "partial", method
     return 0.0, "pending", "pending"
 
 

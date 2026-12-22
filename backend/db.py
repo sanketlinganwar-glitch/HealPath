@@ -182,7 +182,7 @@ def migrate_db(eng):
                 ("hold_token", "hold_token VARCHAR(64)", "IF NOT EXISTS hold_token VARCHAR(64)"),
                 ("razorpay_order_id", "razorpay_order_id VARCHAR(80)", "IF NOT EXISTS razorpay_order_id VARCHAR(80)"),
                 ("razorpay_payment_id", "razorpay_payment_id VARCHAR(80)", "IF NOT EXISTS razorpay_payment_id VARCHAR(80)"),
-                ("payment_amount", "payment_amount FLOAT", "IF NOT EXISTS payment_amount DOUBLE PRECISION"),
+                ("payment_amount", "payment_amount NUMERIC(12, 2)", "IF NOT EXISTS payment_amount NUMERIC(12, 2)"),
                 ("paid_at", "paid_at DATETIME", "IF NOT EXISTS paid_at TIMESTAMP"),
             ],
         )
@@ -193,7 +193,7 @@ def migrate_db(eng):
             "doctors",
             _cols("doctors"),
             [
-                ("consultation_fee", "consultation_fee FLOAT DEFAULT 500.0", "IF NOT EXISTS consultation_fee DOUBLE PRECISION DEFAULT 500.0"),
+                ("consultation_fee", "consultation_fee NUMERIC(12, 2) DEFAULT 500.0", "IF NOT EXISTS consultation_fee NUMERIC(12, 2) DEFAULT 500.0"),
             ],
         )
 

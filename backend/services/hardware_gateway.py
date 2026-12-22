@@ -9,8 +9,17 @@ from sqlalchemy.orm import Session
 
 from backend.config import get_hospital_now
 from backend.models import HardwareDevice
+from backend.rate_limit import rate_limiter
 
 logger = logging.getLogger(__name__)
+
+_REDIS_PENDING_PREFIX = "healpath:hw:pending:"
+_REDIS_HISTORY_KEY = "healpath:hw:history"
+_REDIS_CABINS_KEY = "healpath:hw:cabins"
+_PENDING_TTL_SECONDS = 3600
+_HISTORY_TTL_SECONDS = 86400
+_MAX_PENDING_PER_CABIN = 10
+_MAX_HISTORY_EVENTS = 50
 
 class HardwareGatewayService:
     """
@@ -70,6 +79,61 @@ class HardwareGatewayService:
             logger.warning("MQTT publish skipped/failed (%s); HTTP poll queue preserved.", type(exc).__name__)
             return False
 
+    def _get_redis(self) -> Any:
+        try:
+            return rate_limiter.get_redis_client()
+        except Exception:
+            return None
+
+    def _redis_load_list(self, client: Any, key: str) -> List[Dict[str, Any]]:
+        raw = client.get(key)
+        if not raw:
+            return []
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8")
+        data = json.loads(raw)
+        return data if isinstance(data, list) else []
+
+    def _redis_save_list(self, client: Any, key: str, items: List[Dict[str, Any]], ttl_seconds: int) -> None:
+        client.set(key, json.dumps(items), ex=ttl_seconds)
+
+    def _record_event_in_buffers(self, key: str, payload: Dict[str, Any]) -> None:
+        """Store event in process-local fallback and shared Redis buffer when available."""
+        with self._lock:
+            if key not in self._pending_events:
+                self._pending_events[key] = []
+            self._pending_events[key].append(payload)
+            if len(self._pending_events[key]) > _MAX_PENDING_PER_CABIN:
+                self._pending_events[key].pop(0)
+
+            self._event_history.insert(0, payload)
+            if len(self._event_history) > _MAX_HISTORY_EVENTS:
+                self._event_history.pop()
+
+        redis_client = self._get_redis()
+        if redis_client is None:
+            return
+        try:
+            pending_key = f"{_REDIS_PENDING_PREFIX}{key}"
+            pending = self._redis_load_list(redis_client, pending_key)
+            pending.append(payload)
+            if len(pending) > _MAX_PENDING_PER_CABIN:
+                pending = pending[-_MAX_PENDING_PER_CABIN:]
+            self._redis_save_list(redis_client, pending_key, pending, _PENDING_TTL_SECONDS)
+
+            cabins = self._redis_load_list(redis_client, _REDIS_CABINS_KEY)
+            if key not in cabins:
+                cabins.append(key)
+            self._redis_save_list(redis_client, _REDIS_CABINS_KEY, cabins, _PENDING_TTL_SECONDS)
+
+            history = self._redis_load_list(redis_client, _REDIS_HISTORY_KEY)
+            history.insert(0, payload)
+            if len(history) > _MAX_HISTORY_EVENTS:
+                history = history[:_MAX_HISTORY_EVENTS]
+            self._redis_save_list(redis_client, _REDIS_HISTORY_KEY, history, _HISTORY_TTL_SECONDS)
+        except Exception as exc:
+            logger.warning("Redis hardware buffer write failed (%s); using process-local buffer.", type(exc).__name__)
+
     def dispatch_display_event(
         self,
         event_type: str,  # "CALL_NEXT" | "NOW_SERVING" | "RECALL" | "CANCEL"
@@ -89,40 +153,27 @@ class HardwareGatewayService:
             self._event_seq += 1
             event_id = f"EVT-{int(time.time()*1000)}-{self._event_seq}-{cabin_id}"
 
-            payload = {
-                "event_id": event_id,
-                "device_id": target_device,
-                "department_id": department_id,
-                "cabin_id": str(cabin_id),
-                "token_number": str(token_number),
-                "event_type": event_type,
-                "mqtt_topic": mqtt_topic,
-                "timestamp": get_hospital_now().isoformat(),
-                "protocol_version": self.PROTOCOL_VERSION,
-                "display_data": {
-                    "token": str(token_number),
-                    "cabin": str(cabin_id),
-                    "mode": "BLINK_THEN_SOLID" if event_type in ["CALL_NEXT", "RECALL"] else "SOLID",
-                    "chime_duration_ms": 1500 if event_type in ["CALL_NEXT", "RECALL"] else 500,
-                    "display_duration_sec": 45
-                }
+        payload = {
+            "event_id": event_id,
+            "device_id": target_device,
+            "department_id": department_id,
+            "cabin_id": str(cabin_id),
+            "token_number": str(token_number),
+            "event_type": event_type,
+            "mqtt_topic": mqtt_topic,
+            "timestamp": get_hospital_now().isoformat(),
+            "protocol_version": self.PROTOCOL_VERSION,
+            "display_data": {
+                "token": str(token_number),
+                "cabin": str(cabin_id),
+                "mode": "BLINK_THEN_SOLID" if event_type in ["CALL_NEXT", "RECALL"] else "SOLID",
+                "chime_duration_ms": 1500 if event_type in ["CALL_NEXT", "RECALL"] else 500,
+                "display_duration_sec": 45
             }
+        }
 
-            # Queue for cabin and target device
-            key = str(cabin_id)
-            if key not in self._pending_events:
-                self._pending_events[key] = []
-            self._pending_events[key].append(payload)
-
-            # Maintain max 10 pending events per cabin
-            if len(self._pending_events[key]) > 10:
-                self._pending_events[key].pop(0)
-
-            # Append to history
-            self._event_history.insert(0, payload)
-            if len(self._event_history) > 50:
-                self._event_history.pop()
-
+        key = str(cabin_id)
+        self._record_event_in_buffers(key, payload)
         payload["mqtt_published"] = self.publish_mqtt_event(mqtt_topic, payload)
         logger.info(f"Hardware display event {event_type} queued for cabin {cabin_id}: Token {token_number}")
         return payload
@@ -130,12 +181,35 @@ class HardwareGatewayService:
     def poll_events(self, cabin_id: Optional[str] = None, device_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         Returns pending events strictly scoped to the requested cabin_id or device_id.
+        Reads from shared Redis buffer when connected, falling back to process-local memory.
         Never leaks events belonging to another cabin when a filter is supplied.
         """
         has_filter = bool(cabin_id or device_id)
         key = str(cabin_id).strip() if cabin_id else None
         if not key and device_id and device_id.startswith("DISP-CABIN-"):
             key = device_id.replace("DISP-CABIN-", "", 1).strip()
+
+        redis_client = self._get_redis()
+        if redis_client is not None:
+            try:
+                if has_filter:
+                    if key:
+                        events = self._redis_load_list(redis_client, f"{_REDIS_PENDING_PREFIX}{key}")
+                        if device_id:
+                            return [e for e in events if not e.get("device_id") or e.get("device_id") == device_id]
+                        return events
+                    if device_id:
+                        matched: List[Dict[str, Any]] = []
+                        for c_key in self._redis_load_list(redis_client, _REDIS_CABINS_KEY):
+                            for evt in self._redis_load_list(redis_client, f"{_REDIS_PENDING_PREFIX}{c_key}"):
+                                if evt.get("device_id") == device_id:
+                                    matched.append(evt)
+                        return matched
+                    return []
+                history = self._redis_load_list(redis_client, _REDIS_HISTORY_KEY)
+                return [history[0]] if history else []
+            except Exception as exc:
+                logger.warning("Redis hardware buffer read failed (%s); falling back to local memory.", type(exc).__name__)
 
         with self._lock:
             if has_filter:
@@ -159,8 +233,30 @@ class HardwareGatewayService:
 
     def acknowledge_event(self, event_id: str, device_id: str) -> bool:
         """
-        Removes an acknowledged event from the pending queue, verifying device ownership.
+        Removes an acknowledged event from shared Redis and/or local pending queue,
+        verifying device ownership.
         """
+        removed = False
+        redis_client = self._get_redis()
+        if redis_client is not None:
+            try:
+                for c_key in self._redis_load_list(redis_client, _REDIS_CABINS_KEY):
+                    pending_key = f"{_REDIS_PENDING_PREFIX}{c_key}"
+                    events = self._redis_load_list(redis_client, pending_key)
+                    for i, evt in enumerate(events):
+                        if evt.get("event_id") == event_id:
+                            evt_dev = evt.get("device_id")
+                            if device_id and evt_dev and evt_dev != device_id:
+                                return False
+                            events.pop(i)
+                            self._redis_save_list(redis_client, pending_key, events, _PENDING_TTL_SECONDS)
+                            removed = True
+                            break
+                    if removed:
+                        break
+            except Exception as exc:
+                logger.warning("Redis hardware buffer ACK failed (%s); checking local buffer.", type(exc).__name__)
+
         with self._lock:
             for _key, events in self._pending_events.items():
                 for i, evt in enumerate(events):
@@ -169,9 +265,13 @@ class HardwareGatewayService:
                         if device_id and evt_dev and evt_dev != device_id:
                             return False
                         events.pop(i)
-                        logger.info(f"Event {event_id} acknowledged by device {device_id}")
-                        return True
-        return False
+                        removed = True
+                        break
+                if removed and redis_client is None:
+                    break
+        if removed:
+            logger.info(f"Event {event_id} acknowledged by device {device_id}")
+        return removed
 
     def record_heartbeat(
         self,
@@ -259,10 +359,17 @@ class HardwareGatewayService:
             "broker_set": bool(broker_url),
             "client_library_installed": paho_installed,
             "mode": "mqtt+http" if (broker_url and paho_installed) else "http_polling_only",
+            "event_buffer": "redis_shared" if self._get_redis() is not None else "process_local_memory",
         }
 
     def get_event_history(self) -> List[Dict[str, Any]]:
-        """Returns the last 50 hardware calling events."""
+        """Returns the last 50 hardware calling events (shared Redis when connected, else local memory)."""
+        redis_client = self._get_redis()
+        if redis_client is not None:
+            try:
+                return self._redis_load_list(redis_client, _REDIS_HISTORY_KEY)
+            except Exception as exc:
+                logger.warning("Redis hardware history read failed (%s); falling back to local memory.", type(exc).__name__)
         with self._lock:
             return list(self._event_history)
 

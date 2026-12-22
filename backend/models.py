@@ -1,6 +1,6 @@
 from datetime import datetime, date
 from sqlalchemy import (
-    Column, Integer, Float, String, Text, Boolean, DateTime, Date, ForeignKey, UniqueConstraint, Index, text
+    Column, Integer, Numeric, String, Text, Boolean, DateTime, Date, ForeignKey, UniqueConstraint, Index, text
 )
 from sqlalchemy.orm import relationship
 from backend.config import get_hospital_now, get_hospital_today
@@ -39,7 +39,7 @@ class Doctor(Base):
     registration_number = Column(String(50), nullable=True, default="MMC-2015/08/4120")
     qualification = Column(String(100), nullable=True, default="MBBS, MD")
     image_url = Column(String(255), nullable=True, default=None)
-    consultation_fee = Column(Float, nullable=True, default=500.0)
+    consultation_fee = Column(Numeric(12, 2, asdecimal=False), nullable=True, default=500.0)
 
     department = relationship("Department", back_populates="doctors")
     tokens = relationship("Token", back_populates="doctor")
@@ -164,7 +164,7 @@ class Appointment(Base):
     # #28 Razorpay Online Payment Gateway fields
     razorpay_order_id = Column(String(80), nullable=True, index=True)
     razorpay_payment_id = Column(String(80), nullable=True, index=True)
-    payment_amount = Column(Float, nullable=True)
+    payment_amount = Column(Numeric(12, 2, asdecimal=False), nullable=True)
     paid_at = Column(DateTime, nullable=True)
 
     __table_args__ = (
@@ -410,11 +410,11 @@ class BillingInvoice(Base):
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=True, index=True)
     category = Column(String(40), default="opd_consultation", nullable=False)  # "opd_consultation" | "diagnostics_lab" | "pharmacy" | "procedure_ipd" | "emergency"
     items_json = Column(Text, nullable=False, default="[]")
-    subtotal = Column(Float, default=0.0, nullable=False)
-    discount_amount = Column(Float, default=0.0, nullable=False)
-    tax_amount = Column(Float, default=0.0, nullable=False)
-    total_amount = Column(Float, default=0.0, nullable=False)
-    paid_amount = Column(Float, default=0.0, nullable=False)
+    subtotal = Column(Numeric(12, 2, asdecimal=False), default=0.0, nullable=False)
+    discount_amount = Column(Numeric(12, 2, asdecimal=False), default=0.0, nullable=False)
+    tax_amount = Column(Numeric(12, 2, asdecimal=False), default=0.0, nullable=False)
+    total_amount = Column(Numeric(12, 2, asdecimal=False), default=0.0, nullable=False)
+    paid_amount = Column(Numeric(12, 2, asdecimal=False), default=0.0, nullable=False)
     payment_method = Column(String(30), default="pending", nullable=False)  # "cash" | "upi" | "card" | "insurance" | "pending"
     payment_status = Column(String(20), default="pending", nullable=False, index=True)  # "paid" | "partial" | "pending" | "waived"
     insurance_provider = Column(String(120), nullable=True)
@@ -438,7 +438,7 @@ class HospitalExpense(Base):
     category = Column(String(40), default="medical_supplies", nullable=False, index=True)
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=True, index=True)
     vendor_name = Column(String(120), nullable=True)
-    amount = Column(Float, nullable=False)
+    amount = Column(Numeric(12, 2, asdecimal=False), nullable=False)
     payment_method = Column(String(30), default="bank_transfer", nullable=False)  # "bank_transfer" | "upi" | "cash" | "cheque"
     status = Column(String(20), default="paid", nullable=False, index=True)  # "paid" | "approved" | "pending"
     incurred_date = Column(Date, default=get_hospital_today, nullable=False, index=True)

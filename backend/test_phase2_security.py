@@ -544,7 +544,17 @@ class TestPhase2SecurityHardening(unittest.TestCase):
         self.assertIn("uvicorn backend.main:app", dockerfile)
         self.assertNotIn("server.js", dockerfile)
 
-        with open(os.path.join(root_dir, "vercel.json"), "r", encoding="utf-8") as fh:
+        # Verify S9 quarantined legacy Express folders and Vercel config out of repo root
+        for legacy_root in ("routes", "services", "socket", "public", "utils", "test_stage3_4.js", "official_consultants.json", "vercel.json"):
+            self.assertFalse(
+                os.path.exists(os.path.join(root_dir, legacy_root)),
+                f"Legacy/conflicting entry should be quarantined out of root: {legacy_root}",
+            )
+        self.assertFalse(os.path.exists(os.path.join(root_dir, "api", "index.py")))
+
+        quarantined_vercel = os.path.join(root_dir, "legacy", "vercel-quarantined", "vercel.json")
+        self.assertTrue(os.path.exists(quarantined_vercel))
+        with open(quarantined_vercel, "r", encoding="utf-8") as fh:
             vercel_json = fh.read()
         self.assertIn("/api/index.py", vercel_json)
         self.assertNotIn("server.js", vercel_json)
