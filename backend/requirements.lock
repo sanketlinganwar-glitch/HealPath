@@ -1,0 +1,21 @@
+# Reproducible exact-pinned versions for HealPath FastAPI backend (Python 3.13 venv snapshot, 2026-12-22)
+# Companion to synchronized range-bounded requirements.txt / api/requirements.txt / backend/requirements.txt.
+fastapi==0.161.1
+python-multipart==0.0.34
+uvicorn==0.54.0
+sqlalchemy==2.1.6
+psycopg2-binary==2.9.13
+redis==8.2.0
+python-dotenv==1.2.4
+google-genai==2.33.0
+PyJWT==2.15.1
+google-auth==2.62.0
+requests==2.34.2
+pydantic==2.14.1
+httpx==0.28.1
+fpdf2==2.9.0
+qrcode==8.2
+Pillow==13.0.0
+pyasn1==0.6.5
+opentelemetry-api==1.46.1
+alembic==1.20.1

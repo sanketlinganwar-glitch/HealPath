@@ -535,18 +535,34 @@ def triage_symptoms_with_gemini(
             dept_name = matched.name
 
         # Ensure emergency warning overrides if red flags were clinically detected
-        urgency = parsed.get("urgency_category", "MODERATE").upper()
+        urgency = str(parsed.get("urgency_category", "MODERATE")).upper()
         if is_emergency:
             urgency = "EMERGENCY"
             parsed["emergency_warning_indicators"] = list(set(parsed.get("emergency_warning_indicators", []) + red_flags))
+
+        final_urgency = urgency if urgency in ["ROUTINE", "MODERATE", "URGENT", "EMERGENCY"] else "MODERATE"
+        next_step = str(parsed.get("suggested_next_step") or "").strip()
+        if final_urgency == "EMERGENCY" and (
+            not next_step
+            or "opd" in next_step.lower()
+            or not any(tok in next_step.lower() for tok in ("emergency", "casualty", "ambulance", "112", "108", "आपात", "आपत्कालीन"))
+        ):
+            if language == "hi":
+                next_step = "तुरंत 24/7 आपातकालीन / कैजुअल्टी विभाग (Emergency) जाएं या +91 95526 25262 / 112 पर कॉल करें।"
+            elif language == "mr":
+                next_step = "तात्काळ 24/7 आपत्कालीन / कॅज्युअल्टी विभागात (Emergency) जा किंवा +91 95526 25262 / 112 वर कॉल करा."
+            else:
+                next_step = "Proceed IMMEDIATELY to the 24/7 Emergency & Casualty Unit or call +91 95526 25262 / 112."
+        elif not next_step:
+            next_step = "Please proceed to OPD registration."
 
         return {
             "symptom_summary": parsed.get("symptom_summary", f"{main_symptom}"),
             "recommended_department_id": dept_id,
             "recommended_department_name": dept_name,
-            "urgency_category": urgency if urgency in ["ROUTINE", "MODERATE", "URGENT", "EMERGENCY"] else "MODERATE",
+            "urgency_category": final_urgency,
             "reason": parsed.get("reason", f"Evaluated for {dept_name}"),
-            "suggested_next_step": parsed.get("suggested_next_step", "Please proceed to OPD registration."),
+            "suggested_next_step": next_step,
             "follow_up_questions": parsed.get("follow_up_questions", []),
             "emergency_warning_indicators": parsed.get("emergency_warning_indicators", []),
             "disclaimer": HEALTHCARE_DISCLAIMER,

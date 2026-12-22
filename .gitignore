@@ -14,6 +14,7 @@ backend/queuecare.db
 *.db-shm
 *.db-wal
 backend/backups/
+database/medicare_store.json
 
 # Environment files
 .env

@@ -30,6 +30,7 @@ def main() -> int:
         "BREVO_API_KEY",
         "RESEND_API_KEY",
         "OTP_FROM_EMAIL",
+        "GEMINI_API_KEY",
         "REDIS_URL",
     ):
         os.environ[key] = ""
