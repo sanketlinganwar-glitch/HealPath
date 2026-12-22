@@ -57,14 +57,18 @@ import {
   getHardwareHistory,
   simulateHardwareCall,
   getFinanceSummary,
+  getSchedulerStatus,
+  runSchedulerNow,
   showToast
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { usePolling } from '../hooks/usePolling';
 import { resolveAssetUrl } from '../utils/assets';
 
 export function AdminDashboard() {
   const { user: currentUser } = useAuth();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState('overview');
   const [stats, setStats] = useState(null);
   const [doctors, setDoctors] = useState([]);
@@ -100,6 +104,31 @@ export function AdminDashboard() {
   const [virtualDisplayToken, setVirtualDisplayToken] = useState('C-012');
   const [virtualDisplayCabin, setVirtualDisplayCabin] = useState('101');
   const [financeKpi, setFinanceKpi] = useState(null);
+  const [schedulerStatus, setSchedulerStatus] = useState(null);
+  const [runningScheduler, setRunningScheduler] = useState(false);
+
+  const fetchSchedulerStatus = async () => {
+    try {
+      const res = await getSchedulerStatus();
+      setSchedulerStatus(res);
+    } catch {
+      // Leave null on error
+    }
+  };
+
+  const handleRunScheduler = async () => {
+    setRunningScheduler(true);
+    try {
+      await runSchedulerNow();
+      showToast('Scheduler maintenance cycle completed.', 'success');
+      await fetchSchedulerStatus();
+      await fetchAdminData();
+    } catch (err) {
+      console.error('Failed to run scheduler:', err);
+    } finally {
+      setRunningScheduler(false);
+    }
+  };
 
   const fetchAdminData = async () => {
     try {
@@ -182,6 +211,8 @@ export function AdminDashboard() {
       fetchNotificationData();
     } else if (activeTab === 'hardware') {
       fetchHardwareData();
+    } else if (activeTab === 'appointments') {
+      fetchSchedulerStatus();
     }
   }, [activeTab, heatmapRange, selectedDeptId]);
 
@@ -308,11 +339,11 @@ export function AdminDashboard() {
               <ShieldCheck className="w-5 h-5" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Hospital Operations Administration
+              {t('adminTitle')}
             </h1>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Real-time OPD throughput, staff duty rosters, department heatmaps, WhatsApp omnichannel & hardware gateway
+            {t('adminSubtitle')}
           </p>
         </div>
 
@@ -324,7 +355,7 @@ export function AdminDashboard() {
             title="Change staff account password"
           >
             <KeyRound className="w-4 h-4 text-teal-600" />
-            <span>Change Password</span>
+            <span>{t('staffChangePassword')}</span>
           </button>
 
           <button
@@ -333,7 +364,7 @@ export function AdminDashboard() {
             className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition cursor-pointer"
           >
             <Printer className="w-4 h-4" />
-            <span>Print Daily Summary</span>
+            <span>{t('adminPrintSummary')}</span>
           </button>
         </div>
       </div>
@@ -477,7 +508,7 @@ export function AdminDashboard() {
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          Department Overview
+          {t('adminTabOverview')}
         </button>
         <button
           onClick={() => setActiveTab('finance')}
@@ -488,7 +519,7 @@ export function AdminDashboard() {
           }`}
         >
           <IndianRupee className="w-4 h-4 text-emerald-600" />
-          <span>Revenue &amp; Expenses</span>
+          <span>{t('adminTabFinance')}</span>
         </button>
         <button
           onClick={() => setActiveTab('heatmap')}
@@ -499,7 +530,7 @@ export function AdminDashboard() {
           }`}
         >
           <Flame className="w-4 h-4 text-amber-500" />
-          <span>Bottleneck Heatmap</span>
+          <span>{t('adminTabHeatmap')}</span>
         </button>
         <button
           onClick={() => setActiveTab('velocity')}
@@ -510,7 +541,7 @@ export function AdminDashboard() {
           }`}
         >
           <TrendingUp className="w-4 h-4 text-emerald-500" />
-          <span>Consultation Velocity</span>
+          <span>{t('adminTabVelocity')}</span>
         </button>
         <button
           onClick={() => setActiveTab('notifications')}
@@ -521,7 +552,7 @@ export function AdminDashboard() {
           }`}
         >
           <MessageSquare className="w-4 h-4 text-indigo-500" />
-          <span>WhatsApp & SMS</span>
+          <span>{t('adminTabNotifications')}</span>
         </button>
         <button
           onClick={() => setActiveTab('hardware')}
@@ -532,7 +563,7 @@ export function AdminDashboard() {
           }`}
         >
           <Radio className="w-4 h-4 text-rose-500" />
-          <span>Cabin LED Displays</span>
+          <span>{t('adminTabHardware')}</span>
         </button>
         <button
           onClick={() => setActiveTab('doctors')}
@@ -542,7 +573,7 @@ export function AdminDashboard() {
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          Staff & Doctors ({doctors.length})
+          {t('adminTabDoctors')} ({doctors.length})
         </button>
         <button
           onClick={() => setActiveTab('appointments')}
@@ -552,7 +583,7 @@ export function AdminDashboard() {
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          Appointments ({appointments.length})
+          {t('adminTabAppointments')} ({appointments.length})
         </button>
         <button
           onClick={() => setActiveTab('ot')}
@@ -562,7 +593,7 @@ export function AdminDashboard() {
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          OT Schedule ({otSchedule.length})
+          {t('adminTabOt')} ({otSchedule.length})
         </button>
       </div>
 
@@ -1516,6 +1547,30 @@ export function AdminDashboard() {
       {/* Tab 7: Appointments (Preserved Baseline) */}
       {activeTab === 'appointments' && (
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+            <div className="space-y-0.5 text-xs">
+              <div className="flex items-center space-x-2 font-extrabold text-slate-900">
+                <Clock className="w-4 h-4 text-teal-600" />
+                <span>{t('adminSchedulerTitle')}</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${schedulerStatus?.running ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}>
+                  {schedulerStatus?.running ? t('adminSchedulerRunning') : t('adminSchedulerStopped')}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Interval: {schedulerStatus?.interval_seconds || 60}s &bull; Runs: {schedulerStatus?.total_runs ?? 0} &bull; Released: {schedulerStatus?.last_counts?.expired_holds_released ?? 0} &bull; Missed: {schedulerStatus?.last_counts?.missed_appointments_marked ?? 0} &bull; Reminders: {schedulerStatus?.last_counts?.reminders_dispatched ?? 0}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={runningScheduler}
+              onClick={handleRunScheduler}
+              className="inline-flex items-center justify-center space-x-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition disabled:opacity-60 shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${runningScheduler ? 'animate-spin' : ''}`} />
+              <span>{t('adminSchedulerRunBtn')}</span>
+            </button>
+          </div>
+
           <div className="flex items-center justify-between">
             <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
               Scheduled Patient Appointments
