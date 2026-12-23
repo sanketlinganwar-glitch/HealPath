@@ -873,7 +873,7 @@ export function LandingPage() {
 
               <div className="w-full h-64 sm:h-72 rounded-2xl overflow-hidden border border-[#B8DFEB] relative shadow-md group">
                 <img
-                  src={resolveAssetUrl('/images/hospital-hero-poster.jpg')}
+                  src={resolveAssetUrl('/images/hospital-campus.jpg')}
                   alt="Sanjeevan Multispecialty Hospital Building, Ratanlal Plots, Yavatmal"
                   loading="lazy"
                   className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
