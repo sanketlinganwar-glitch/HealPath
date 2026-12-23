@@ -1,16 +1,18 @@
-import React, { Suspense, lazy, useLayoutEffect } from 'react';
+import React, { Suspense, lazy, useLayoutEffect, useState } from 'react';
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { ToastContainer } from './components/Toast';
-import { AIHealthAssistant } from './components/AIHealthAssistant';
+import { AIOrbLogo } from './components/AIOrbLogo';
 import { LandingPage } from './pages/LandingPage';
 
 /** Lazily load secondary route modules from named exports to keep initial homepage JS small. */
 const lazyPage = (loader, exportName) =>
   lazy(() => loader().then((mod) => ({ default: mod[exportName] })));
+
+const AIHealthAssistant = lazyPage(() => import('./components/AIHealthAssistant'), 'AIHealthAssistant');
 
 const LoginPage = lazyPage(() => import('./pages/LoginPage'), 'LoginPage');
 const PatientRegisterPage = lazyPage(() => import('./pages/PatientRegisterPage'), 'PatientRegisterPage');
@@ -126,9 +128,27 @@ function ProtectedRoute({ children, allowedRoles }) {
   return children;
 }
 
+function AIOrbLauncher({ onClick, loading = false }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 [@media(max-height:680px)]:bottom-2.5 [@media(max-height:680px)]:right-3 z-40 group inline-flex items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-[#007C9E] focus:ring-offset-2"
+      aria-label="Open AI Health Assistant"
+      title="AI Health Assistant"
+    >
+      <span className="relative inline-flex items-center justify-center scale-[0.86] sm:scale-100 origin-bottom-right transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
+        <AIOrbLogo size={56} isActive={loading} />
+        <span className="absolute top-0.5 right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white shadow-sm" />
+      </span>
+    </button>
+  );
+}
+
 // Layout wrapper to conditionally show/hide Navbar and Footer (e.g. for TV Display Board)
 function AppLayout() {
   const location = useLocation();
+  const [aiMounted, setAiMounted] = useState(false);
   const isDisplayBoard = location.pathname.startsWith('/display');
   const isPatientTrack = location.pathname.startsWith('/patient/track');
   const isVoicePage = location.pathname.startsWith('/voice');
@@ -210,7 +230,15 @@ function AppLayout() {
       </main>
 
       {!isDisplayBoard && !isVoicePage && <Footer />}
-      {!isDisplayBoard && !isPatientTrack && !isVoicePage && <AIHealthAssistant />}
+      {!isDisplayBoard && !isPatientTrack && !isVoicePage && (
+        aiMounted ? (
+          <Suspense fallback={<AIOrbLauncher loading={true} />}>
+            <AIHealthAssistant initialOpen={true} />
+          </Suspense>
+        ) : (
+          <AIOrbLauncher onClick={() => setAiMounted(true)} />
+        )
+      )}
       <ToastContainer />
     </div>
   );
