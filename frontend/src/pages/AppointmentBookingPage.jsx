@@ -537,13 +537,13 @@ export function AppointmentBookingPage() {
                     type="button"
                     key={d.id}
                     onClick={() => handleDepartmentChange(d.id)}
-                    className={`p-3.5 rounded-2xl text-left border text-xs font-bold transition flex items-center justify-between touch-target ${
+                    className={`p-3.5 rounded-2xl text-left border text-xs font-bold transition flex items-center justify-between gap-2 touch-target ${
                       selectedDept === d.id
                         ? 'bg-teal-50 border-teal-600 text-teal-900 ring-2 ring-teal-500/20'
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <span>{d.name}</span>
+                    <span className="leading-tight min-w-0">{d.name}</span>
                     {selectedDept === d.id && <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />}
                   </button>
                 ))}
@@ -632,12 +632,12 @@ export function AppointmentBookingPage() {
       {/* STEP 2: SELECT DATE & AVAILABLE TIME SLOT */}
       {currentStep === 2 && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-md space-y-6 animate-fadeIn">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2 text-slate-900 font-black text-lg">
-              <Clock className="w-5 h-5 text-teal-600" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center space-x-2 text-slate-900 font-black text-base sm:text-lg">
+              <Clock className="w-5 h-5 text-teal-600 shrink-0" />
               <span>Step 2: Choose Consultation Date & Available Slot</span>
             </div>
-            <span className="text-xs text-teal-700 font-bold bg-teal-50 px-3 py-1 rounded-full">
+            <span className="self-start sm:self-auto text-xs text-teal-700 font-bold bg-teal-50 px-3 py-1 rounded-full">
               {selectedDoctor?.name} ({selectedDoctor?.room})
             </span>
           </div>

@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Activity,
@@ -95,10 +95,11 @@ export function Navbar() {
             </span>
             <a
               href="tel:+919552625262"
-              className="flex items-center space-x-1.5 text-[#FEF6DF] hover:text-white font-semibold transition"
+              className="flex items-center space-x-1.5 text-[#FEF6DF] hover:text-white font-semibold transition whitespace-nowrap"
             >
-              <PhoneCall className="w-3.5 h-3.5 text-[#FDB931]" />
-              <span>24/7 Emergency &amp; Trauma: <strong className="text-[#FDB931]">+91 95526 25262</strong></span>
+              <PhoneCall className="w-3.5 h-3.5 text-[#FDB931] shrink-0" />
+              <span className="hidden sm:inline">24/7 Emergency &amp; Trauma: <strong className="text-[#FDB931]">+91 95526 25262</strong></span>
+              <span className="sm:hidden">Emergency: <strong className="text-[#FDB931]">+91 95526 25262</strong></span>
             </a>
           </div>
 
@@ -324,12 +325,12 @@ export function Navbar() {
 
           <div className="pt-3 border-t border-slate-100 flex flex-col space-y-2">
             {isAuthenticated ? (
-              <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-900 truncate">{user?.name}</p>
                   <p className="text-[10px] text-teal-600 font-semibold uppercase">{user?.role}</p>
                 </div>
-                <div className="flex items-center space-x-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {user?.role === 'patient' && (
                     <Link
                       to="/patient/dashboard"

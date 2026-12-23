@@ -6,14 +6,15 @@ import asyncio
 import logging
 import os
 import threading
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from backend.config import get_hospital_now
 from backend.db import SessionLocal
-from backend.models import Appointment, NotificationLog
+from backend.models import Appointment, NotificationLog, PatientOTP, RevokedToken, SecurityAuditLog
 from backend.services.notification import notification_service
 
 logger = logging.getLogger("healpath.scheduler")
@@ -28,9 +29,28 @@ _LAST_RUN_STATS: Dict[str, Any] = {
         "expired_holds_released": 0,
         "missed_appointments_marked": 0,
         "reminders_dispatched": 0,
+        "expired_otps_purged": 0,
+        "expired_revoked_tokens_purged": 0,
+        "aged_audit_logs_purged": 0,
     },
     "last_error": None,
 }
+
+
+def get_otp_retention_hours() -> int:
+    raw = os.getenv("OTP_RETENTION_HOURS", "24")
+    try:
+        return max(1, min(720, int(raw)))
+    except ValueError:
+        return 24
+
+
+def get_audit_log_retention_days() -> int:
+    raw = os.getenv("AUDIT_LOG_RETENTION_DAYS", "90")
+    try:
+        return max(7, min(3650, int(raw)))
+    except ValueError:
+        return 90
 
 
 def get_scheduler_interval_seconds() -> int:
@@ -150,8 +170,58 @@ def send_upcoming_appointment_reminders(db: Session, window_minutes: int = 60, n
     return dispatched
 
 
+def purge_expired_operational_records(
+    db: Session,
+    now=None,
+    utc_now=None,
+    otp_retention_hours: Optional[int] = None,
+    audit_log_retention_days: Optional[int] = None,
+) -> Dict[str, int]:
+    """Purge bounded operational churn (used/expired OTPs, expired revoked JTIs, aged audit logs).
+
+    Strictly preserves active unexpired unused OTPs, active revoked tokens, recent audit trails,
+    and all patient/clinical/financial records.
+    """
+    ref_now = now or get_hospital_now()
+    ref_utc = utc_now or datetime.now(timezone.utc).replace(tzinfo=None)
+    otp_hours = get_otp_retention_hours() if otp_retention_hours is None else max(1, int(otp_retention_hours))
+    audit_days = get_audit_log_retention_days() if audit_log_retention_days is None else max(7, int(audit_log_retention_days))
+
+    otp_cutoff = ref_now - timedelta(hours=otp_hours)
+    audit_cutoff = ref_now - timedelta(days=audit_days)
+
+    expired_otps = (
+        db.query(PatientOTP)
+        .filter(
+            PatientOTP.created_at < otp_cutoff,
+            or_(PatientOTP.is_used.is_(True), PatientOTP.expires_at < ref_now),
+        )
+        .delete(synchronize_session=False)
+    )
+    expired_revoked = (
+        db.query(RevokedToken)
+        .filter(
+            RevokedToken.expires_at.isnot(None),
+            RevokedToken.expires_at < ref_utc,
+        )
+        .delete(synchronize_session=False)
+    )
+    aged_audits = (
+        db.query(SecurityAuditLog)
+        .filter(SecurityAuditLog.created_at < audit_cutoff)
+        .delete(synchronize_session=False)
+    )
+    if expired_otps or expired_revoked or aged_audits:
+        db.flush()
+    return {
+        "expired_otps_purged": int(expired_otps or 0),
+        "expired_revoked_tokens_purged": int(expired_revoked or 0),
+        "aged_audit_logs_purged": int(aged_audits or 0),
+    }
+
+
 def run_scheduler_cycle(db_session: Optional[Session] = None, now=None) -> Dict[str, Any]:
-    """Execute one idempotent maintenance cycle across holds, missed slots, and reminders."""
+    """Execute one idempotent maintenance cycle across holds, missed slots, reminders, and retention."""
     owns_session = db_session is None
     db = db_session or SessionLocal()
     ref_now = now or get_hospital_now()
@@ -159,12 +229,16 @@ def run_scheduler_cycle(db_session: Optional[Session] = None, now=None) -> Dict[
         "expired_holds_released": 0,
         "missed_appointments_marked": 0,
         "reminders_dispatched": 0,
+        "expired_otps_purged": 0,
+        "expired_revoked_tokens_purged": 0,
+        "aged_audit_logs_purged": 0,
     }
     err_type: Optional[str] = None
     try:
         counts["expired_holds_released"] = release_expired_slot_holds(db, now=ref_now)
         counts["missed_appointments_marked"] = process_missed_appointments(db, now=ref_now)
         counts["reminders_dispatched"] = send_upcoming_appointment_reminders(db, now=ref_now)
+        counts.update(purge_expired_operational_records(db, now=ref_now))
         db.commit()
     except Exception as exc:
         db.rollback()

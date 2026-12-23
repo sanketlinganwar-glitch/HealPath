@@ -319,9 +319,9 @@ export function DoctorConsole() {
             </div>
           </div>
           <div>
-            <div className="flex items-center space-x-2">
-              <h1 className="text-xl sm:text-2xl font-black">{doctor?.name}</h1>
-              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-black leading-tight">{doctor?.name}</h1>
+              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider shrink-0 ${
                 doctor?.duty_status === 'busy' || doctor?.status === 'busy'
                   ? 'bg-amber-400 text-amber-950'
                   : doctor?.duty_status === 'on_break'
@@ -334,7 +334,7 @@ export function DoctorConsole() {
               </span>
             </div>
             <p className="text-xs text-blue-200 mt-0.5">
-              {doctor?.qualification ? `${doctor.qualification} • ` : ''}{doctor?.specialization} • {doctor?.department_name} (Room: {doctor?.room})
+              {doctor?.qualification ? `${doctor.qualification} • ` : ''}{doctor?.specialization} • {doctor?.department_name} ({/^Room\b/i.test(doctor?.room || '') ? doctor.room : `Room: ${doctor?.room}`})
             </p>
             {user?.role === 'admin' && allDoctors.length > 0 && (
               <div className="mt-2">
@@ -357,7 +357,7 @@ export function DoctorConsole() {
 
         {/* Duty Roster Quick Switcher */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-          <div className="flex items-center bg-white/10 p-1 rounded-2xl border border-white/10 text-xs font-bold">
+          <div className="flex flex-wrap items-center bg-white/10 p-1 rounded-2xl border border-white/10 text-xs font-bold gap-0.5">
             <button
               type="button"
               onClick={() => handleStatusChange('available')}
@@ -428,20 +428,20 @@ export function DoctorConsole() {
           {currentToken ? (
             /* Current Patient in Consultation */
             <div className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-emerald-500/40 shadow-lg space-y-6 animate-scale-up">
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
                 <div className="flex items-center space-x-2">
-                  <span className="w-3 h-3 bg-emerald-500 rounded-full animate-ping" />
+                  <span className="w-3 h-3 bg-emerald-500 rounded-full animate-ping shrink-0" />
                   <span className="font-bold text-xs uppercase tracking-wider text-emerald-800">
                     Current Patient in Consultation
                   </span>
                 </div>
-                <div className="flex items-center space-x-3">
+                <div className="flex items-center space-x-3 shrink-0">
                   {currentToken.priority === 'emergency' && (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-100 text-rose-800 border border-rose-300 animate-pulse">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-100 text-rose-800 border border-rose-300 animate-pulse whitespace-nowrap">
                       🚨 EMERGENCY
                     </span>
                   )}
-                  <span className="font-mono font-black text-2xl text-emerald-700">
+                  <span className="font-mono font-black text-2xl text-emerald-700 whitespace-nowrap shrink-0">
                     {currentToken.token_number}
                   </span>
                 </div>

@@ -1437,7 +1437,9 @@ export function AdminDashboard() {
                       <div>
                         <span className="font-extrabold text-sm text-slate-900 block">{doc.name}</span>
                         <p className="text-xs text-blue-600 font-semibold">{doc.specialization}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">{doc.department_name} &bull; Room {doc.room}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {doc.department_name} &bull; {/^Room\b/i.test(doc.room || '') ? doc.room : `Room ${doc.room}`}
+                        </p>
                       </div>
                     </div>
                     <button

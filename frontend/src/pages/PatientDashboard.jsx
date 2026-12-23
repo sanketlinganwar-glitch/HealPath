@@ -447,7 +447,7 @@ export function PatientDashboard() {
       <div className="flex items-center space-x-2 border-b border-slate-200 overflow-x-auto pb-1 text-sm font-bold scrollbar-none">
         <button
           onClick={() => switchTab('overview')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'overview'
+          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'overview'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
@@ -458,7 +458,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('prescriptions')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'prescriptions'
+          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'prescriptions'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
@@ -469,7 +469,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('history')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'history'
+          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'history'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
@@ -480,7 +480,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('appointments')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'appointments'
+          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'appointments'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
@@ -491,7 +491,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('reports')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reports'
+          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reports'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
@@ -507,7 +507,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('card')}
-          className={`px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'card'
+          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'card'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}

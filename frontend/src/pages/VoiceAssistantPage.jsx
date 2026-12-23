@@ -67,10 +67,17 @@ export function VoiceAssistantPage() {
   ]);
 
   const recognizerRef = useRef(null);
+  const chatScrollRef = useRef(null);
   const bottomRef = useRef(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Only auto-scroll the conversation panel after user interaction / updates (never hijack window scroll on mount)
+    if (messages.length <= 1 && !interimText && !isLoading && !registrationDraft && !createdTokenResult) {
+      return;
+    }
+    if (chatScrollRef.current) {
+      chatScrollRef.current.scrollTo({ top: chatScrollRef.current.scrollHeight, behavior: 'smooth' });
+    }
   }, [messages, interimText, isLoading, registrationDraft, createdTokenResult]);
 
   useEffect(() => {
@@ -451,7 +458,7 @@ export function VoiceAssistantPage() {
         </section>
 
         {/* Live Conversation Display Panel */}
-        <section className="flex-1 min-h-[300px] max-h-[460px] overflow-y-auto bg-slate-950/70 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4 shadow-2xl">
+        <section ref={chatScrollRef} className="flex-1 min-h-[260px] max-h-[460px] overflow-y-auto bg-slate-950/70 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4 shadow-2xl">
           {messages.map((m) => {
             const isUser = m.sender === 'user';
             const isEmergency = m.urgency === 'EMERGENCY' || m.intent === 'emergency';
@@ -661,13 +668,19 @@ export function VoiceAssistantPage() {
               type="text"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              placeholder="Or type your question in Marathi, Hindi, or English..."
-              className="min-w-0 flex-1 bg-slate-900 text-white placeholder-slate-500 border border-slate-700 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+              placeholder={
+                lang === 'mr'
+                  ? 'तुमचा प्रश्न येथे लिहा...'
+                  : lang === 'hi'
+                  ? 'अपना सवाल यहाँ लिखें...'
+                  : 'Type your question...'
+              }
+              className="min-w-0 flex-1 bg-slate-900 text-white placeholder-slate-400 border border-slate-700 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
             />
             <button
               type="submit"
               disabled={!inputText.trim() || isLoading}
-              className="px-5 py-3 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-slate-950 font-bold text-sm rounded-2xl shadow-lg transition flex items-center space-x-1.5"
+              className="shrink-0 px-4 sm:px-5 py-3 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-bold text-sm rounded-2xl shadow-lg transition flex items-center space-x-1.5"
             >
               <Send className="w-4 h-4" />
               <span>Send</span>

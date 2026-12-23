@@ -505,10 +505,10 @@ export function DisplayBoard() {
                   {dept.now_serving.map((srv, idx) => (
                     <div
                       key={idx}
-                      className="p-4 rounded-2xl bg-gradient-to-r from-emerald-950/90 via-[#002B3A] to-[#003B4D] border border-emerald-400/50 shadow-lg shadow-emerald-950/50 flex items-center justify-between"
+                      className="p-4 rounded-2xl bg-gradient-to-r from-emerald-950/90 via-[#002B3A] to-[#003B4D] border border-emerald-400/50 shadow-lg shadow-emerald-950/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                     >
                       <div>
-                        <div className="text-4xl sm:text-5xl font-black font-mono text-emerald-300 tracking-tight">
+                        <div className="text-4xl sm:text-5xl font-black font-mono text-emerald-300 tracking-tight whitespace-nowrap">
                           {srv.token_number}
                         </div>
                         <div className="text-xs text-emerald-200/90 font-semibold mt-1">
@@ -520,11 +520,11 @@ export function DisplayBoard() {
                           )}
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-left sm:text-right border-t sm:border-t-0 border-emerald-500/20 pt-2 sm:pt-0">
                         <span className="text-[10px] font-black uppercase text-[#7AC3D9] block tracking-wider">
                           {t('room')}
                         </span>
-                        <span className="text-base font-extrabold text-white">
+                        <span className="text-sm sm:text-base font-extrabold text-white leading-snug">
                           {srv.room}
                         </span>
                       </div>

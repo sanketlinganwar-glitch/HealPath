@@ -216,7 +216,7 @@ test.describe('HealPath Phase 4 Missing Workflow E2E Coverage', () => {
   test('3. Voice Assistant Page text chat turn on desktop & mobile without overflow', async ({ page }) => {
     const diag = attachDiagnostics(page);
     await page.goto('/#/voice');
-    const chatInput = page.getByPlaceholder(/Or type your question in Marathi, Hindi, or English/i);
+    const chatInput = page.getByPlaceholder(/Type your question/i);
     await expect(chatInput).toBeVisible({ timeout: 15000 });
 
     await chatInput.fill('What are OPD timings for Cardiology?');

@@ -461,8 +461,8 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
           className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 [@media(max-height:680px)]:bottom-2.5 [@media(max-height:680px)]:right-3 z-40 group flex flex-col [@media(max-height:680px)]:flex-row items-end [@media(max-height:680px)]:items-center [@media(max-height:680px)]:gap-2 focus:outline-none"
           aria-label="Open AI Health Assistant"
         >
-          {/* Warm Gold Speech Bubble Callout */}
-          <span className="relative mb-2 [@media(max-height:680px)]:mb-0 mr-1 [@media(max-height:680px)]:mr-0 inline-flex items-center space-x-1.5 px-3.5 py-1.5 [@media(max-height:680px)]:px-3 [@media(max-height:680px)]:py-1 rounded-full bg-[#FDB931] text-[#0F2A33] text-xs font-extrabold shadow-lg shadow-black/20 group-hover:scale-105 transition-transform">
+          {/* Warm Gold Speech Bubble Callout (desktop/tablet; hidden on compact mobile screens so it never covers content) */}
+          <span className="hidden sm:inline-flex relative mb-2 [@media(max-height:680px)]:mb-0 mr-1 [@media(max-height:680px)]:mr-0 items-center space-x-1.5 px-3.5 py-1.5 [@media(max-height:680px)]:px-3 [@media(max-height:680px)]:py-1 rounded-full bg-[#FDB931] text-[#0F2A33] text-xs font-extrabold shadow-lg shadow-black/20 group-hover:scale-105 transition-transform">
             <Sparkles className="w-3.5 h-3.5 text-[#003B4D]" />
             <span>
               {lang === 'mr' ? 'आवाज सहाय्यक • AI' : lang === 'hi' ? 'आवाज़ सहायक • AI' : 'Ask Sanjeevan AI'}
@@ -471,7 +471,7 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
           </span>
 
           {/* Circular Animated Orbs Emblem */}
-          <span className="relative inline-flex items-center justify-center transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
+          <span className="relative inline-flex items-center justify-center scale-[0.86] sm:scale-100 origin-bottom-right transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
             <AIOrbLogo size={56} />
             <span className="absolute top-0.5 right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white shadow-sm" />
           </span>
@@ -919,7 +919,7 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
               <button
                 type="submit"
                 disabled={!inputText.trim() || isLoading}
-                className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-slate-900 font-bold text-xs shadow-sm transition flex items-center space-x-1"
+                className="shrink-0 px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition flex items-center space-x-1"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Send</span>

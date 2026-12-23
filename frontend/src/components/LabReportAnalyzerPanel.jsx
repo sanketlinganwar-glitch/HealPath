@@ -274,9 +274,9 @@ export function LabReportAnalyzerPanel({
               <FlaskConical className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <h2 className="text-lg font-extrabold text-slate-900 flex flex-wrap items-center gap-2">
                 <span>{t('labAnalyzerTitle')}</span>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                <span className="whitespace-nowrap shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
                   OCR + EN / हिं / म
                 </span>
               </h2>

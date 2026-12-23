@@ -174,7 +174,7 @@ export function LandingPage() {
         <div className="max-w-7xl mx-auto relative z-20 w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Hero Left Narrative */}
           <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
-            <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/25 text-[#FEF6DF] text-xs font-bold tracking-wide uppercase backdrop-blur-md">
+            <div className="inline-flex items-center space-x-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-white/10 border border-white/25 text-[#FEF6DF] text-[10px] sm:text-xs font-bold tracking-wide uppercase backdrop-blur-md">
               <Building2 className="w-3.5 h-3.5 text-[#FDB931]" />
               <span>{t('heroBadge')}</span>
             </div>

@@ -209,7 +209,7 @@ function AppLayout() {
         </RouteErrorBoundary>
       </main>
 
-      {!isDisplayBoard && <Footer />}
+      {!isDisplayBoard && !isVoicePage && <Footer />}
       {!isDisplayBoard && !isPatientTrack && !isVoicePage && <AIHealthAssistant />}
       <ToastContainer />
     </div>

@@ -571,6 +571,66 @@ class TestP2DatabaseReliability(unittest.TestCase):
         # UTC 06:00Z -> Asia/Kolkata 11:30 naive datetime
         self.assertEqual(row["created_at"], datetime(2026, 12, 9, 11, 30, 0))
 
+    def test_11_operational_retention_purges_only_expired_records(self):
+        """Verify OTP, RevokedToken, and SecurityAuditLog retention preserves active/recent rows and clinical data."""
+        from datetime import timezone
+        from sqlalchemy.orm import sessionmaker
+        from backend.config import get_hospital_now
+        from backend.models import PatientOTP, RevokedToken, SecurityAuditLog
+        from backend.services.scheduler import purge_expired_operational_records
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
+            eng = build_engine(f"sqlite:///{os.path.join(tmpdir, 'retention.db')}")
+            try:
+                Base.metadata.create_all(bind=eng)
+                LocalSess = sessionmaker(autocommit=False, autoflush=False, bind=eng)
+                db = LocalSess()
+                try:
+                    now_ist = get_hospital_now()
+                    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+                    dept = Department(name="Retention Dept", code="R")
+                    db.add(dept)
+                    db.commit()
+
+                    # OTPs: 1 old expired, 1 old used, 1 fresh active, 1 old-but-unexpired-unused (must keep)
+                    db.add_all([
+                        PatientOTP(phone="9000000001", otp_hash="h1", is_used=False, expires_at=now_ist - timedelta(hours=2), created_at=now_ist - timedelta(hours=30)),
+                        PatientOTP(phone="9000000002", otp_hash="h2", is_used=True, expires_at=now_ist + timedelta(minutes=5), created_at=now_ist - timedelta(hours=30)),
+                        PatientOTP(phone="9000000003", otp_hash="h3", is_used=False, expires_at=now_ist + timedelta(minutes=5), created_at=now_ist - timedelta(minutes=1)),
+                        PatientOTP(phone="9000000004", otp_hash="h4", is_used=False, expires_at=now_ist + timedelta(hours=1), created_at=now_ist - timedelta(hours=30)),
+                    ])
+                    # RevokedTokens (naive UTC): 1 expired, 1 active
+                    db.add_all([
+                        RevokedToken(jti="jti_exp_1", actor_type="staff", actor_id=1, expires_at=now_utc - timedelta(minutes=10), revoked_at=now_utc - timedelta(hours=1)),
+                        RevokedToken(jti="jti_act_1", actor_type="staff", actor_id=1, expires_at=now_utc + timedelta(hours=2), revoked_at=now_utc),
+                    ])
+                    # SecurityAuditLogs (naive IST): 1 aged (>90d), 1 recent
+                    db.add_all([
+                        SecurityAuditLog(actor_type="staff", action="old_evt", resource_type="auth", outcome="success", created_at=now_ist - timedelta(days=120)),
+                        SecurityAuditLog(actor_type="staff", action="new_evt", resource_type="auth", outcome="success", created_at=now_ist - timedelta(days=5)),
+                    ])
+                    db.commit()
+
+                    counts = purge_expired_operational_records(db, now=now_ist, utc_now=now_utc, otp_retention_hours=24, audit_log_retention_days=90)
+                    db.commit()
+
+                    self.assertEqual(counts["expired_otps_purged"], 2)
+                    self.assertEqual(counts["expired_revoked_tokens_purged"], 1)
+                    self.assertEqual(counts["aged_audit_logs_purged"], 1)
+
+                    remaining_phones = {r.phone for r in db.query(PatientOTP).all()}
+                    self.assertEqual(remaining_phones, {"9000000003", "9000000004"})
+                    remaining_jtis = {r.jti for r in db.query(RevokedToken).all()}
+                    self.assertEqual(remaining_jtis, {"jti_act_1"})
+                    remaining_actions = {r.action for r in db.query(SecurityAuditLog).all()}
+                    self.assertEqual(remaining_actions, {"new_evt"})
+                    # Clinical/domain records untouched
+                    self.assertEqual(db.query(Department).count(), 1)
+                finally:
+                    db.close()
+            finally:
+                eng.dispose()
+
 
 if __name__ == "__main__":
     unittest.main()

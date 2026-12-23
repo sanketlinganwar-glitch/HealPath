@@ -195,7 +195,7 @@ export function DoctorsInfoPage() {
         <div className="flex items-center space-x-2 overflow-x-auto pb-2 scrollbar-none">
           <button
             onClick={() => setSelectedDept('all')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition touch-target ${
+            className={`shrink-0 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition touch-target ${
               selectedDept === 'all'
                 ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -209,7 +209,7 @@ export function DoctorsInfoPage() {
               <button
                 key={dept.id}
                 onClick={() => setSelectedDept(dept.id.toString())}
-                className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition touch-target ${
+                className={`shrink-0 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition touch-target ${
                   selectedDept === dept.id.toString()
                     ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'

@@ -25,13 +25,15 @@
   }
 }
 
-/* Accessible minimum touch target helper (48px) */
-.touch-target {
-  min-height: 48px;
-  min-width: 48px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+@layer components {
+  /* Accessible minimum touch target helper (48px) */
+  .touch-target {
+    min-height: 48px;
+    min-width: 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
 .scrollbar-none {
