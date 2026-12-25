@@ -741,17 +741,17 @@ def get_deterministic_operational_reply(
     if intent == "hospital_timings":
         if language == "mr":
             reply = (
-                "संजीवन रुग्णालयाची ओपीडी वेळ: सकाळी 08:30 ते दुपारी 01:30 आणि संध्याकाळी 04:30 ते रात्री 08:30 (सोमवार ते शनिवार). "
+                "संजीवन रुग्णालयाची ओपीडी वेळ: सोमवार ते शनिवार, सकाळी 9:00 ते संध्याकाळी 6:00. "
                 "आपत्कालीन कक्ष (Casualty), अतिदक्षता विभाग (ICU) आणि ॲम्ब्युलन्स २४ तास अविरत सुरू असतात."
             )
         elif language == "hi":
             reply = (
-                "संजीवन अस्पताल की ओपीडी का समय: सुबह 08:30 से दोपहर 01:30 और शाम 04:30 से रात 08:30 बजे तक (सोमवार से शनिवार)। "
+                "संजीवन अस्पताल की ओपीडी का समय: सोमवार से शनिवार, सुबह 9:00 से शाम 6:00 बजे तक। "
                 "इमरजेंसी (Casualty), आईसीयू और एम्बुलेंस सेवाएं २४ घंटे चालू हैं।"
             )
         else:
             reply = (
-                "Sanjeevan Hospital OPD consultation timings are 08:30 AM to 01:30 PM and 04:30 PM to 08:30 PM (Monday to Saturday). "
+                "Sanjeevan Hospital OPD consultation timings are Monday to Saturday, 9:00 AM to 6:00 PM. "
                 "Emergency Casualty, ICU, and Ambulance services operate 24 hours a day, 7 days a week."
             )
         return {
@@ -763,8 +763,7 @@ def get_deterministic_operational_reply(
             ],
             "structured_data": {
                 "type": "hospital_timings",
-                "opd_morning": "08:30 AM - 01:30 PM",
-                "opd_evening": "04:30 PM - 08:30 PM",
+                "opd_hours": "Mon-Sat, 09:00 AM - 06:00 PM",
                 "emergency": "24 Hours Open (Ground Floor)"
             },
             "spoken_text": build_spoken_text(reply)

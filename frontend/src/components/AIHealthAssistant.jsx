@@ -124,6 +124,21 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
     };
   }, []);
 
+  // Close assistant modal on Escape key press
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        stopSpeech();
+        recognizerRef.current?.stop();
+        setIsListening(false);
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
+
   // Update speech recognizer when language changes
   useEffect(() => {
     if (recognizerRef.current) {
@@ -473,35 +488,58 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
 
       {/* Floating Chat & Voice Modal */}
       {isOpen && (
-        <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-50 w-[96vw] sm:w-[480px] h-[640px] max-h-[92vh] bg-white rounded-3xl shadow-2xl border border-[#B8DFEB] flex flex-col overflow-hidden animate-scale-up">
-          {/* Header */}
-          <div className="p-3.5 bg-gradient-to-r from-[#002633] via-[#003B4D] to-[#007C9E] text-white flex items-center justify-between shadow-md">
-            <div className="flex items-center space-x-2.5">
-              <AIOrbLogo size={42} isActive={isListening || isSpeaking || isLoading} />
-              <div>
-                <div className="flex items-center space-x-1.5">
-                  <h3 className="text-sm font-extrabold leading-tight tracking-tight">
-                    {t('voiceAssistantTitle')}
-                  </h3>
-                  <span className="text-[9px] bg-cyan-400/20 text-cyan-200 px-1.5 py-0.5 rounded-full font-mono font-semibold">
-                    v2.5 Flash
-                  </span>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="HealPath AI Health Assistant"
+          className="fixed bottom-2 left-2 right-2 sm:left-auto sm:bottom-6 sm:right-6 z-50 sm:w-[460px] h-[640px] max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] bg-white rounded-3xl shadow-2xl border border-[#B8DFEB] flex flex-col overflow-hidden animate-scale-up"
+        >
+          {/* Header (responsive 2-row layout on mobile so Close button is never clipped) */}
+          <div className="p-3 sm:p-3.5 bg-gradient-to-r from-[#002633] via-[#003B4D] to-[#007C9E] text-white flex flex-col gap-2 shadow-md">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="shrink-0">
+                  <AIOrbLogo size={38} isActive={isListening || isSpeaking || isLoading} />
                 </div>
-                <p className="text-[10px] text-slate-300 flex items-center space-x-1 mt-0.5">
-                  <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full inline-block" />
-                  <span>Sanjeevan Hospital Yavatmal • 445001</span>
-                </p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <h3 className="text-sm font-extrabold leading-tight tracking-tight truncate">
+                      {t('voiceAssistantTitle')}
+                    </h3>
+                    <span className="shrink-0 whitespace-nowrap text-[9px] bg-cyan-400/20 text-cyan-200 px-1.5 py-0.5 rounded-full font-mono font-semibold">
+                      Live AI
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-300 flex items-center gap-1 mt-0.5 truncate">
+                    <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full inline-block shrink-0" />
+                    <span className="truncate">Sanjeevan Hospital Yavatmal • 445001</span>
+                  </p>
+                </div>
               </div>
+
+              {/* Close (always pinned top-right) */}
+              <button
+                type="button"
+                aria-label="Close Assistant"
+                onClick={() => {
+                  stopSpeech();
+                  stopListening();
+                  setIsOpen(false);
+                }}
+                title="Close Assistant"
+                className="shrink-0 p-2 rounded-xl bg-white/10 text-white hover:bg-rose-500/30 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            {/* Header Controls: Lang, Mode, Mute, Reset, Close */}
-            <div className="flex items-center space-x-1">
-              {/* Language Selector */}
+            {/* Header Controls Row: Language Selector, Mute, Repeat */}
+            <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
               <div className="flex items-center bg-white/10 rounded-lg p-0.5 border border-white/20">
                 <button
                   type="button"
                   onClick={() => setLang('mr')}
-                  className={`px-1.5 py-0.5 text-[11px] font-bold rounded ${lang === 'mr' ? 'bg-cyan-500 text-slate-900' : 'text-white/80 hover:text-white'}`}
+                  className={`px-2 py-0.5 text-[11px] font-bold rounded ${lang === 'mr' ? 'bg-cyan-500 text-slate-900' : 'text-white/85 hover:text-white'}`}
                   title="मराठी"
                 >
                   मराठी
@@ -509,7 +547,7 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
                 <button
                   type="button"
                   onClick={() => setLang('hi')}
-                  className={`px-1.5 py-0.5 text-[11px] font-bold rounded ${lang === 'hi' ? 'bg-cyan-500 text-slate-900' : 'text-white/80 hover:text-white'}`}
+                  className={`px-2 py-0.5 text-[11px] font-bold rounded ${lang === 'hi' ? 'bg-cyan-500 text-slate-900' : 'text-white/85 hover:text-white'}`}
                   title="हिंदी"
                 >
                   हिंदी
@@ -517,49 +555,37 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
                 <button
                   type="button"
                   onClick={() => setLang('en')}
-                  className={`px-1.5 py-0.5 text-[11px] font-bold rounded ${lang === 'en' ? 'bg-cyan-500 text-slate-900' : 'text-white/80 hover:text-white'}`}
+                  className={`px-2 py-0.5 text-[11px] font-bold rounded ${lang === 'en' ? 'bg-cyan-500 text-slate-900' : 'text-white/85 hover:text-white'}`}
                   title="English"
                 >
                   EN
                 </button>
               </div>
 
-              {/* Mute/Unmute */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (voiceEnabled) stopSpeech();
-                  setVoiceEnabled(!voiceEnabled);
-                }}
-                title={voiceEnabled ? 'Mute Speech' : 'Enable Speech'}
-                className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition"
-              >
-                {voiceEnabled ? <Volume2 className="w-4 h-4 text-emerald-300" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label={voiceEnabled ? 'Mute Speech' : 'Enable Speech'}
+                  onClick={() => {
+                    if (voiceEnabled) stopSpeech();
+                    setVoiceEnabled(!voiceEnabled);
+                  }}
+                  title={voiceEnabled ? 'Mute Speech' : 'Enable Speech'}
+                  className="p-1.5 rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition"
+                >
+                  {voiceEnabled ? <Volume2 className="w-4 h-4 text-emerald-300" /> : <VolumeX className="w-4 h-4 text-slate-300" />}
+                </button>
 
-              {/* Repeat Response */}
-              <button
-                type="button"
-                onClick={repeatLastResponse}
-                title="Repeat Response"
-                className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-
-              {/* Close */}
-              <button
-                type="button"
-                onClick={() => {
-                  stopSpeech();
-                  stopListening();
-                  setIsOpen(false);
-                }}
-                title="Close Assistant"
-                className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-rose-500/20 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
+                <button
+                  type="button"
+                  aria-label="Repeat Response"
+                  onClick={repeatLastResponse}
+                  title="Repeat Response"
+                  className="p-1.5 rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
 

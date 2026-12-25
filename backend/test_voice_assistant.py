@@ -62,7 +62,7 @@ class TestVoiceAssistant(unittest.TestCase):
             self.assertEqual(r.status_code, 200)
             data = r.json()
             self.assertEqual(data["intent"], "hospital_timings")
-            self.assertIn("08:30", data["reply"])
+            self.assertIn("9:00", data["reply"])
             self.assertIsNotNone(data.get("spoken_text"))
 
     # 3. Intent Classification: Doctor Availability
