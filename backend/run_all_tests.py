@@ -20,7 +20,7 @@ def main() -> int:
     tmp_dir = tempfile.TemporaryDirectory(prefix="healpath_isolated_test_")
     isolated_db_path = os.path.join(tmp_dir.name, "test_healpath.db")
 
-    # Configure isolated DB & mock-safe SMS/Email env BEFORE importing backend modules
+    # Configure isolated DB & mock-safe SMS/Email/WhatsApp env BEFORE importing backend modules
     os.environ["DATABASE_URL"] = f"sqlite:///{isolated_db_path}"
     for key in (
         "TWILIO_ACCOUNT_SID",
@@ -30,6 +30,14 @@ def main() -> int:
         "BREVO_API_KEY",
         "RESEND_API_KEY",
         "OTP_FROM_EMAIL",
+        "WHATSAPP_ACCESS_TOKEN",
+        "WHATSAPP_CLOUD_TOKEN",
+        "WHATSAPP_TOKEN",
+        "WHATSAPP_PHONE_NUMBER_ID",
+        "WHATSAPP_PHONE_ID",
+        "WHATSAPP_BUSINESS_ACCOUNT_ID",
+        "WHATSAPP_APP_SECRET",
+        "WHATSAPP_WEBHOOK_VERIFY_TOKEN",
         "GEMINI_API_KEY",
         "REDIS_URL",
     ):
