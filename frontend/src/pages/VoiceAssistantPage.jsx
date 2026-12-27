@@ -371,7 +371,8 @@ export function VoiceAssistantPage() {
                 </span>
               </div>
               <p className="text-xs text-slate-400 truncate">
-                Sanjeevan Multispecialty Hospital & Research Institute, Yavatmal
+                <span className="sm:hidden">Sanjeevan Hospital, Yavatmal</span>
+                <span className="hidden sm:inline">Sanjeevan Multispecialty Hospital &amp; Research Institute, Yavatmal</span>
               </p>
             </div>
           </div>

@@ -231,6 +231,7 @@ export function LandingPage() {
                   value={lookupPhone}
                   onChange={(e) => setLookupPhone(e.target.value.replace(/\D/g, ''))}
                   placeholder={t('heroLookupPlaceholder')}
+                  aria-label="Enter 10-digit mobile number to track OPD token"
                   className="flex-1 px-3 py-2 text-xs sm:text-sm bg-transparent focus:outline-none font-medium"
                 />
                 <button
@@ -388,7 +389,7 @@ export function LandingPage() {
                   <Icon className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">{pillar.title}</h3>
+                  <h2 className="text-sm font-bold text-slate-900">{pillar.title}</h2>
                   <p className="text-xs text-slate-500 mt-1 leading-relaxed">{pillar.sub}</p>
                 </div>
               </div>
@@ -525,7 +526,7 @@ export function LandingPage() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <div className="inline-flex items-center space-x-1.5 text-xs font-bold uppercase tracking-wider text-[#007C9E] bg-[#E8F6FA] px-3 py-1 rounded-full mb-2">
+            <div className="inline-flex items-center space-x-1.5 text-xs font-bold uppercase tracking-wider text-[#006885] bg-[#E8F6FA] px-3 py-1 rounded-full mb-2">
               <Stethoscope className="w-3.5 h-3.5" />
               <span>{t('teamBadge')}</span>
             </div>
@@ -564,11 +565,11 @@ export function LandingPage() {
               >
                 <div>
                   <div className="px-5 pt-4 flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#007C9E] bg-[#E8F6FA] px-2.5 py-1 rounded-full truncate">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#006885] bg-[#E8F6FA] px-2.5 py-1 rounded-full truncate">
                       {doc.department_name || 'Specialist Care'}
                     </span>
                     <span
-                      className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${duty.pill}`}
+                      className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${duty.pill}`}
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${duty.dot}`} />
                       <span>{duty.label}</span>
@@ -609,7 +610,7 @@ export function LandingPage() {
                     <p className="text-xs text-slate-500">{doc.specialization}</p>
                     {doc.registration_number && (
                       <div className="pt-0.5">
-                        <span className="inline-block px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200/80 text-[10px] font-bold text-[#003344]">
+                        <span className="inline-block px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200/80 text-[11px] font-bold text-[#003344]">
                           {doc.registration_number}
                         </span>
                       </div>

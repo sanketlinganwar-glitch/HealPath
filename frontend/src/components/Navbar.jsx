@@ -27,7 +27,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ChangePasswordModal } from './ChangePasswordModal';
 
-export function Navbar() {
+export function Navbar({ onMobileMenuChange }) {
   const { user, logout, isAuthenticated } = useAuth();
   const { lang, setLang, t } = useLanguage();
   const navigate = useNavigate();
@@ -36,6 +36,11 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showChangePwdModal, setShowChangePwdModal] = useState(false);
   const isStaff = isAuthenticated && ['admin', 'receptionist', 'doctor'].includes(user?.role);
+
+  useEffect(() => {
+    onMobileMenuChange?.(mobileMenuOpen);
+    return () => onMobileMenuChange?.(false);
+  }, [mobileMenuOpen, onMobileMenuChange]);
 
   useEffect(() => {
     if (!isStaff) {
@@ -87,10 +92,10 @@ export function Navbar() {
 
       {/* Top Clinical Utility Bar */}
       <div className="bg-[#003344] text-slate-200 text-xs py-1.5 px-4 sm:px-6 lg:px-8 border-b border-[#004D66]">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <span className="hidden sm:flex items-center space-x-1.5 text-slate-200">
-              <MapPin className="w-3.5 h-3.5 text-[#FDB931]" />
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-4 min-w-0">
+            <span className="hidden lg:flex items-center space-x-1.5 text-slate-200 whitespace-nowrap">
+              <MapPin className="w-3.5 h-3.5 text-[#FDB931] shrink-0" />
               <span>Ratanlal Plots, Yavatmal (445001) &bull; Multispecialty Care</span>
             </span>
             <a
@@ -103,10 +108,10 @@ export function Navbar() {
             </a>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center gap-3 shrink-0">
             {/* OPD Timings */}
-            <span className="hidden md:flex items-center space-x-1 text-teal-200">
-              <Clock className="w-3.5 h-3.5 text-[#FDB931]" />
+            <span className="hidden md:flex items-center space-x-1 text-teal-200 whitespace-nowrap">
+              <Clock className="w-3.5 h-3.5 text-[#FDB931] shrink-0" />
               <span>OPD: Mon–Sat 9:00 AM – 6:00 PM</span>
             </span>
 
@@ -160,7 +165,7 @@ export function Navbar() {
                 <span className="text-lg xl:text-xl font-extrabold text-[#003344] tracking-tight">
                   Heal<span className="text-[#007C9E]">Path</span>
                 </span>
-                <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#E8F6FA] border border-[#B8DFEB] text-[10px] font-bold text-[#005C78]">
+                <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#E8F6FA] border border-[#B8DFEB] text-[11px] font-bold text-[#005C78]">
                   Sanjeevan
                 </span>
               </div>
@@ -182,7 +187,7 @@ export function Navbar() {
             ].map((item) => {
               const Icon = item.icon;
               const active = isActive(item.path);
-              const activeStyle = item.activeClass || 'text-[#007C9E] bg-[#E8F6FA] border-[#B8DFEB] font-bold';
+              const activeStyle = item.activeClass || 'text-[#006885] bg-[#E8F6FA] border-[#B8DFEB] font-bold';
               return (
                 <Link
                   key={item.path}

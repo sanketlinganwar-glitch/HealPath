@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Activity, Volume2, VolumeX, Globe } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Activity, Volume2, VolumeX, Globe, Home } from 'lucide-react';
 import { getDisplay } from '../api/client';
 import { FALLBACK_DISPLAY } from '../data/staticHospitalData';
 import { usePolling } from '../hooks/usePolling';
@@ -369,8 +370,18 @@ export function DisplayBoard() {
           </div>
         )}
 
-        {/* Header Controls: Audio Toggle, Language Switcher, Live Clock */}
+        {/* Header Controls: Home Link, Audio Toggle, Language Switcher, Live Clock */}
         <div className="flex items-center flex-wrap gap-3 sm:gap-4">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#001B24]/90 border border-[#005A75]/70 text-slate-200 hover:bg-[#003B4D] hover:text-white text-xs font-bold transition"
+            title="Back to Home"
+            aria-label="Back to Home"
+          >
+            <Home className="w-4 h-4 text-[#7AC3D9]" />
+            <span className="hidden sm:inline">Home</span>
+          </Link>
+
           {/* Language Selector */}
           <div className="flex items-center bg-[#001B24]/90 rounded-2xl border border-[#005A75]/70 p-1">
             <Globe className="w-4 h-4 text-[#7AC3D9] ml-2 mr-1" />
@@ -575,7 +586,7 @@ export function DisplayBoard() {
           <span>{t('proceedToCabin')}</span>
         </div>
         <div className="text-[#7AC3D9] font-semibold">
-          Emergency Desk: Ground Floor (Room 001) &bull; Ambulance: 112
+          Emergency Desk: Ground Floor (Room 001) &bull; Ambulance: +91 95526 25262 / 112
         </div>
       </footer>
     </div>

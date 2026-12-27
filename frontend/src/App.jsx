@@ -149,13 +149,14 @@ function AIOrbLauncher({ onClick, loading = false }) {
 function AppLayout() {
   const location = useLocation();
   const [aiMounted, setAiMounted] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isDisplayBoard = location.pathname.startsWith('/display');
   const isPatientTrack = location.pathname.startsWith('/patient/track');
   const isVoicePage = location.pathname.startsWith('/voice');
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7FAFC] text-[#1E2B2E]">
-      {!isDisplayBoard && !isVoicePage && <Navbar />}
+      {!isDisplayBoard && !isVoicePage && <Navbar onMobileMenuChange={setMobileMenuOpen} />}
       
       <main className="flex-1">
         <RouteErrorBoundary>
@@ -230,7 +231,7 @@ function AppLayout() {
       </main>
 
       {!isDisplayBoard && !isVoicePage && <Footer />}
-      {!isDisplayBoard && !isPatientTrack && !isVoicePage && (
+      {!isDisplayBoard && !isPatientTrack && !isVoicePage && !mobileMenuOpen && (
         aiMounted ? (
           <Suspense fallback={<AIOrbLauncher loading={true} />}>
             <AIHealthAssistant initialOpen={true} />

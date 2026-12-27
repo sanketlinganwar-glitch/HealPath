@@ -532,12 +532,14 @@ export function AppointmentBookingPage() {
                 Select Department <span className="text-rose-500">*</span>
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {departments.map((d) => (
+                {departments.map((d, idx) => (
                   <button
                     type="button"
                     key={d.id}
                     onClick={() => handleDepartmentChange(d.id)}
                     className={`p-3.5 rounded-2xl text-left border text-xs font-bold transition flex items-center justify-between gap-2 touch-target ${
+                      departments.length % 2 === 1 && idx === departments.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                    } ${
                       selectedDept === d.id
                         ? 'bg-teal-50 border-teal-600 text-teal-900 ring-2 ring-teal-500/20'
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
