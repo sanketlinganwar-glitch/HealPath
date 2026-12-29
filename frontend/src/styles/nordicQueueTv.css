@@ -1,0 +1,1344 @@
+/* ==========================================================================
+   HEALPATH — NORDIC EDITORIAL QUEUE TV
+   Completely isolated stylesheet for /#/queue-tv-nordic.
+   Do not share or override styles from DisplayBoard.jsx or app dashboards.
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+
+.ntv-root {
+  /* Core Nordic Palette */
+  --ntv-ivory: #f7f8f3;
+  --ntv-ivory-deep: #eff1ea;
+  --ntv-sage: #dce8dc;
+  --ntv-sage-soft: #e9f1e9;
+  --ntv-sage-border: #bfd0bf;
+  --ntv-forest: #26352d;
+  --ntv-forest-soft: #3c4f44;
+  --ntv-forest-muted: #55685d;
+  --ntv-muted-sage: #78947c;
+  --ntv-white: #ffffff;
+  --ntv-sand: #e8e4d9;
+  --ntv-sand-border: #d8d3c6;
+  --ntv-amber: #d8a65d;
+  --ntv-amber-soft: #f7eedf;
+  --ntv-amber-ink: #7c5618;
+  --ntv-danger: #9f3e34;
+  --ntv-danger-soft: #f6e7e5;
+  --ntv-danger-border: #e3c2be;
+
+  /* Editorial Shadows */
+  --ntv-shadow-subtle: 0 1px 2px rgba(38, 53, 45, 0.04), 0 8px 24px rgba(38, 53, 45, 0.035);
+  --ntv-shadow-elevated: 0 2px 6px rgba(38, 53, 45, 0.05), 0 16px 36px rgba(38, 53, 45, 0.05);
+
+  /* Typography */
+  --ntv-font-sans: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --ntv-font-display: 'Manrope', 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+
+  /* Spacing & Radius (Restrained Scandinavian geometry) */
+  --ntv-radius-sm: 2px;
+  --ntv-radius-md: 4px;
+  --ntv-radius-lg: 6px;
+
+  font-family: var(--ntv-font-sans);
+  background-color: var(--ntv-ivory);
+  color: var(--ntv-forest);
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  user-select: none;
+}
+
+.ntv-root *,
+.ntv-root *::before,
+.ntv-root *::after {
+  box-sizing: border-box;
+}
+
+.ntv-num {
+  font-family: var(--ntv-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.ntv-eyebrow {
+  font-family: var(--ntv-font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ntv-forest-muted);
+}
+
+/* 16:9 Fixed-Viewport Broadcast Lock (1280×720, 1366×768, 1920×1080, 3840×2160) */
+@media (min-width: 1200px) and (min-height: 680px) {
+  .ntv-root {
+    height: 100vh;
+    overflow: hidden;
+  }
+}
+
+/* Frame Wrapper */
+.ntv-frame {
+  width: 100%;
+  max-width: 2400px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ---------- HEADER ---------- */
+.ntv-header {
+  flex-shrink: 0;
+  background-color: var(--ntv-white);
+  border-bottom: 1px solid var(--ntv-sand);
+  padding: 0.75rem 1.75rem;
+}
+
+.ntv-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.ntv-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.ntv-monogram {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: var(--ntv-radius-md);
+  background-color: var(--ntv-forest);
+  color: var(--ntv-ivory);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ntv-brand-title {
+  font-family: var(--ntv-font-display);
+  font-size: clamp(1rem, 1.15vw, 1.35rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+  color: var(--ntv-forest);
+  margin: 0;
+}
+
+.ntv-brand-meta {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ntv-forest-muted);
+  margin: 0.12rem 0 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ntv-brand-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.45rem;
+  background-color: var(--ntv-sage-soft);
+  border: 1px solid var(--ntv-sage-border);
+  border-radius: var(--ntv-radius-sm);
+  color: var(--ntv-forest);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ntv-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.ntv-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--ntv-radius-sm);
+  border: 1px solid var(--ntv-sand-border);
+  background-color: var(--ntv-ivory);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ntv-status-pill--live {
+  background-color: var(--ntv-sage-soft);
+  border-color: var(--ntv-sage-border);
+  color: var(--ntv-forest);
+}
+
+.ntv-status-pill--connecting {
+  background-color: var(--ntv-amber-soft);
+  border-color: var(--ntv-amber);
+  color: var(--ntv-amber-ink);
+}
+
+.ntv-status-pill--error {
+  background-color: var(--ntv-danger-soft);
+  border-color: var(--ntv-danger-border);
+  color: var(--ntv-danger);
+}
+
+.ntv-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.ntv-dot--live {
+  background-color: var(--ntv-forest);
+}
+
+.ntv-dot--amber {
+  background-color: var(--ntv-amber);
+}
+
+.ntv-dot--muted {
+  background-color: var(--ntv-muted-sage);
+}
+
+.ntv-dot--danger {
+  background-color: var(--ntv-danger);
+}
+
+.ntv-utility-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border: 1px solid var(--ntv-sand);
+  background-color: var(--ntv-ivory);
+  border-radius: var(--ntv-radius-md);
+}
+
+.ntv-util-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ntv-forest-muted);
+  padding: 0.28rem 0.5rem;
+  border-radius: var(--ntv-radius-sm);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  text-decoration: none;
+}
+
+.ntv-util-btn:hover {
+  background-color: var(--ntv-white);
+  color: var(--ntv-forest);
+  border-color: var(--ntv-sand);
+}
+
+.ntv-util-btn--active {
+  background-color: var(--ntv-forest);
+  color: var(--ntv-ivory);
+}
+
+.ntv-util-btn--active:hover {
+  background-color: var(--ntv-forest-soft);
+  color: var(--ntv-white);
+  border-color: var(--ntv-forest-soft);
+}
+
+.ntv-clock {
+  text-align: right;
+  padding-left: 0.9rem;
+  border-left: 1px solid var(--ntv-sand);
+  min-width: 118px;
+}
+
+.ntv-clock-time {
+  font-family: var(--ntv-font-display);
+  font-size: clamp(1.05rem, 1.3vw, 1.55rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--ntv-forest);
+  font-variant-numeric: tabular-nums;
+}
+
+.ntv-clock-date {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ntv-forest-muted);
+  margin-top: 0.14rem;
+}
+
+/* Reconnect Slim Strip */
+.ntv-reconnect-bar {
+  flex-shrink: 0;
+  background-color: var(--ntv-danger-soft);
+  border-bottom: 1px solid var(--ntv-danger-border);
+  padding: 0.4rem 1.75rem;
+  color: var(--ntv-danger);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.ntv-reconnect-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.ntv-btn-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--ntv-radius-sm);
+  border: 1px solid var(--ntv-forest);
+  background-color: var(--ntv-forest);
+  color: var(--ntv-ivory);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.ntv-btn-retry:hover {
+  background-color: var(--ntv-forest-soft);
+}
+
+/* ---------- MAIN ASYMMETRIC EDITORIAL WORKSPACE ---------- */
+.ntv-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 1rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.ntv-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 42%) minmax(0, 58%);
+  gap: 1.15rem;
+  align-items: stretch;
+}
+
+/* ---------- LEFT HERO: NOW SERVING (SAGE GREEN EDITORIAL CANVAS) ---------- */
+.ntv-hero {
+  background-color: var(--ntv-sage);
+  border: 1px solid var(--ntv-sage-border);
+  border-radius: var(--ntv-radius-lg);
+  box-shadow: var(--ntv-shadow-elevated);
+  padding: clamp(1.25rem, 2.2vw, 2.75rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  transition: background-color 300ms ease, border-color 300ms ease;
+}
+
+.ntv-hero--called {
+  background-color: #d2e4d3;
+  border-color: var(--ntv-forest);
+}
+
+.ntv-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ntv-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  background-color: var(--ntv-forest);
+  color: var(--ntv-ivory);
+  border-radius: var(--ntv-radius-sm);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.ntv-hero-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ntv-forest-soft);
+}
+
+.ntv-hero-dotbtn {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--ntv-forest);
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: background-color 180ms ease, width 180ms ease;
+}
+
+.ntv-hero-dotbtn--active {
+  width: 24px;
+  background-color: var(--ntv-forest);
+}
+
+.ntv-hero-stage {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.75rem 0;
+}
+
+.ntv-hero-dept-line {
+  font-family: var(--ntv-font-display);
+  font-size: clamp(1rem, 1.35vw, 1.6rem);
+  font-weight: 600;
+  color: var(--ntv-forest-soft);
+  letter-spacing: -0.01em;
+  margin: 0 0 0.35rem;
+}
+
+.ntv-hero-token {
+  font-family: var(--ntv-font-display);
+  font-size: clamp(4.25rem, 8.8vw, 10.5rem);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+  color: var(--ntv-forest);
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.ntv-hero-rule {
+  height: 1px;
+  width: 100%;
+  background-color: rgba(38, 53, 45, 0.2);
+  margin: 1rem 0;
+}
+
+.ntv-hero-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.ntv-hero-detail-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ntv-forest-muted);
+  margin: 0 0 0.25rem;
+}
+
+.ntv-hero-detail-value {
+  font-family: var(--ntv-font-display);
+  font-size: clamp(1.05rem, 1.35vw, 1.6rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ntv-forest);
+  margin: 0;
+}
+
+.ntv-hero-room {
+  display: flex;
+  flex-direction: column;
+  padding-left: 1.25rem;
+  border-left: 1px solid rgba(38, 53, 45, 0.2);
+}
+
+.ntv-hero-footer {
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(38, 53, 45, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ntv-hero-instruction {
+  font-size: clamp(0.85rem, 1vw, 1.15rem);
+  font-weight: 600;
+  color: var(--ntv-forest);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ntv-hero-sub-instruction {
+  font-size: 0.78rem;
+  color: var(--ntv-forest-muted);
+  font-weight: 500;
+  margin: 0.15rem 0 0;
+}
+
+/* Calm empty hero state */
+.ntv-hero-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 1.5rem 0;
+}
+
+.ntv-hero-empty-title {
+  font-family: var(--ntv-font-display);
+  font-size: clamp(1.85rem, 3vw, 3.25rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  color: var(--ntv-forest);
+  margin: 0;
+}
+
+/* ---------- RIGHT COLUMN STACK ---------- */
+.ntv-right {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Band 1: NEXT PATIENT (Prominent White Editorial Strip with Amber Left Rail) */
+.ntv-next-band {
+  background-color: var(--ntv-white);
+  border: 1px solid var(--ntv-sand);
+  border-left: 5px solid var(--ntv-amber);
+  border-radius: var(--ntv-radius-md);
+  box-shadow: var(--ntv-shadow-subtle);
+  padding: 0.9rem 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-shrink: 0;
+}
+
+.ntv-next-main {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  min-width: 0;
+}
+
+.ntv-next-token-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 112px;
+}
+
+.ntv-next-token {
+  font-family: var(--ntv-font-display);
+  font-size: clamp(2rem, 3.1vw, 3.6rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--ntv-forest);
+  font-variant-numeric: tabular-nums;
+}
+
+.ntv-next-meta {
+  border-left: 1px solid var(--ntv-sand);
+  padding-left: 1.25rem;
+  min-width: 0;
+}
+
+.ntv-next-dept {
+  font-family: var(--ntv-font-display);
+  font-size: clamp(0.95rem, 1.15vw, 1.35rem);
+  font-weight: 700;
+  color: var(--ntv-forest);
+  margin: 0;
+  line-height: 1.2;
+}
+
+.ntv-next-room {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ntv-forest-muted);
+  margin: 0.18rem 0 0;
+}
+
+.ntv-next-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-shrink: 0;
+}
+
+.ntv-status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: var(--ntv-radius-sm);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ntv-status-tag--amber {
+  background-color: var(--ntv-amber-soft);
+  border: 1px solid var(--ntv-amber);
+  color: var(--ntv-amber-ink);
+}
+
+.ntv-status-tag--forest {
+  background-color: var(--ntv-sage-soft);
+  border: 1px solid var(--ntv-sage-border);
+  color: var(--ntv-forest);
+}
+
+.ntv-status-tag--muted {
+  background-color: var(--ntv-ivory);
+  border: 1px solid var(--ntv-sand-border);
+  color: var(--ntv-forest-muted);
+}
+
+.ntv-total-waiting {
+  text-align: right;
+  padding-left: 1rem;
+  border-left: 1px solid var(--ntv-sand);
+}
+
+.ntv-total-num {
+  font-family: var(--ntv-font-display);
+  font-size: clamp(1.35rem, 1.8vw, 2rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ntv-forest);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Band 2: DEPARTMENT-WISE QUEUE (Editorial Multi-Column Ledger, not identical cards) */
+.ntv-dept-section {
+  flex: 1 1 auto;
+  min-height: 0;
+  background-color: var(--ntv-white);
+  border: 1px solid var(--ntv-sand);
+  border-radius: var(--ntv-radius-md);
+  box-shadow: var(--ntv-shadow-subtle);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ntv-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.58rem 1.25rem;
+  border-bottom: 1px solid var(--ntv-sand);
+  background-color: #fafbf7;
+  flex-shrink: 0;
+}
+
+.ntv-dept-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ntv-dept-cell {
+  padding: 0.72rem 1.2rem;
+  border-bottom: 1px solid var(--ntv-sand);
+  border-right: 1px solid var(--ntv-sand);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.35rem;
+  min-width: 0;
+  transition: background-color 220ms ease;
+}
+
+.ntv-dept-cell:nth-child(2n) {
+  border-right: none;
+}
+
+.ntv-dept-cell--called {
+  background-color: var(--ntv-sage-soft);
+}
+
+.ntv-dept-cell-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ntv-dept-title {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  font-family: var(--ntv-font-display);
+  font-size: clamp(0.86rem, 1vw, 1.05rem);
+  font-weight: 700;
+  color: var(--ntv-forest);
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.ntv-dept-wait-pill {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ntv-forest-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ntv-dept-metrics {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ntv-dept-now {
+  font-family: var(--ntv-font-display);
+  font-size: clamp(1.35rem, 1.85vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  color: var(--ntv-forest);
+  font-variant-numeric: tabular-nums;
+}
+
+.ntv-dept-now--idle {
+  font-size: clamp(0.88rem, 0.95vw, 1rem);
+  font-weight: 600;
+  color: var(--ntv-muted-sage);
+  letter-spacing: 0.02em;
+}
+
+.ntv-dept-next-info {
+  text-align: right;
+  font-size: 0.72rem;
+  color: var(--ntv-forest-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ntv-dept-next-token {
+  font-family: var(--ntv-font-display);
+  color: var(--ntv-forest);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ntv-dept-foot {
+  font-size: 0.72rem;
+  color: var(--ntv-forest-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ntv-dept-room-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Make an odd last department span neatly across full ledger width */
+.ntv-dept-cell--span2 {
+  grid-column: 1 / -1;
+  border-right: none;
+}
+
+/* Band 3: WAITING QUEUE (Airport-style Information Strip) */
+.ntv-queue-band {
+  flex-shrink: 0;
+  min-width: 0;
+  background-color: var(--ntv-white);
+  border: 1px solid var(--ntv-sand);
+  border-radius: var(--ntv-radius-md);
+  box-shadow: var(--ntv-shadow-subtle);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ntv-queue-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ntv-forest-muted);
+}
+
+.ntv-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.ntv-queue-rail {
+  display: flex;
+  align-items: stretch;
+  gap: 0.55rem;
+  padding: 0.68rem 1.25rem;
+  overflow-x: auto;
+}
+
+.ntv-queue-chip {
+  flex: 1 1 0%;
+  min-width: 0;
+  border: 1px solid var(--ntv-sand);
+  border-radius: var(--ntv-radius-sm);
+  padding: 0.48rem 0.58rem;
+  background-color: var(--ntv-ivory);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.18rem;
+}
+
+.ntv-queue-chip--consulting {
+  background-color: var(--ntv-sage-soft);
+  border-color: var(--ntv-sage-border);
+}
+
+.ntv-queue-chip--called {
+  background-color: var(--ntv-amber-soft);
+  border-color: var(--ntv-amber);
+}
+
+.ntv-queue-chip-tok {
+  font-family: var(--ntv-font-display);
+  font-size: clamp(0.95rem, 1.15vw, 1.25rem);
+  font-weight: 700;
+  color: var(--ntv-forest);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.ntv-queue-chip-dept {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--ntv-forest-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ntv-queue-chip-state {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  color: var(--ntv-forest-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- BOTTOM ANNOUNCEMENTS BAND (WARM SAND) ---------- */
+.ntv-footer {
+  flex-shrink: 0;
+  background-color: var(--ntv-sand);
+  border-top: 1px solid var(--ntv-sand-border);
+  padding: 0.58rem 1.75rem;
+}
+
+.ntv-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.ntv-announce-left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ntv-announce-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.55rem;
+  background-color: var(--ntv-forest);
+  color: var(--ntv-ivory);
+  border-radius: var(--ntv-radius-sm);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ntv-announce-copy {
+  font-size: clamp(0.8rem, 0.92vw, 1.02rem);
+  font-weight: 600;
+  color: var(--ntv-forest);
+  margin: 0;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ntv-announce-langs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.ntv-lang-step {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 0.14rem 0.4rem;
+  border-radius: var(--ntv-radius-sm);
+  border: 1px solid transparent;
+  color: var(--ntv-forest-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.ntv-lang-step--active {
+  border-color: var(--ntv-forest);
+  color: var(--ntv-forest);
+  background-color: var(--ntv-ivory);
+}
+
+.ntv-er-block {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--ntv-sand-border);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ntv-forest);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* ---------- STATE SCREENS (Loading / Offline / Error) ---------- */
+.ntv-state-screen {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.ntv-state-card {
+  max-width: 560px;
+  width: 100%;
+  background-color: var(--ntv-white);
+  border: 1px solid var(--ntv-sand);
+  border-top: 4px solid var(--ntv-forest);
+  border-radius: var(--ntv-radius-md);
+  box-shadow: var(--ntv-shadow-elevated);
+  padding: 2.5rem 2.25rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.ntv-state-card--error {
+  border-top-color: var(--ntv-danger);
+}
+
+.ntv-state-title {
+  font-family: var(--ntv-font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ntv-forest);
+  margin: 0;
+}
+
+.ntv-state-text {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ntv-forest-muted);
+  margin: 0;
+}
+
+/* ---------- PURPOSEFUL MINIMAL ANIMATIONS ---------- */
+@keyframes ntvFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ntvSoftPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.ntv-anim-enter {
+  animation: ntvFadeSlide 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ntv-anim-pulse {
+  animation: ntvSoftPulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ntv-anim-enter,
+  .ntv-anim-pulse {
+    animation: none !important;
+  }
+  .ntv-root * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- COMPACT 1280×720 / 1366×768 TIGHTENING ---------- */
+@media (max-width: 1440px) and (min-width: 1200px) {
+  .ntv-header {
+    padding: 0.55rem 1.25rem;
+  }
+  .ntv-main {
+    padding: 0.75rem 1.25rem;
+  }
+  .ntv-grid {
+    gap: 0.85rem;
+  }
+  .ntv-right {
+    gap: 0.65rem;
+  }
+  .ntv-next-band {
+    padding: 0.65rem 1.05rem;
+  }
+  .ntv-dept-cell {
+    padding: 0.5rem 0.95rem;
+    gap: 0.2rem;
+  }
+  .ntv-section-head {
+    padding: 0.42rem 0.95rem;
+  }
+  .ntv-queue-rail {
+    padding: 0.5rem 0.95rem;
+  }
+  .ntv-footer {
+    padding: 0.45rem 1.25rem;
+  }
+  .ntv-hero {
+    padding: 1.35rem 1.5rem;
+  }
+  .ntv-hero-rule {
+    margin: 0.7rem 0;
+  }
+}
+
+/* ---------- FULL 1920×1080 BROADCAST PROPORTIONS ---------- */
+@media (min-width: 1700px) and (max-width: 2399px) {
+  .ntv-header {
+    padding: 1rem 2.25rem;
+  }
+  .ntv-main {
+    padding: 1.35rem 2.25rem;
+  }
+  .ntv-grid {
+    gap: 1.5rem;
+  }
+  .ntv-right {
+    gap: 1.15rem;
+  }
+  .ntv-dept-cell {
+    padding: 0.95rem 1.4rem;
+  }
+  .ntv-footer {
+    padding: 0.78rem 2.25rem;
+  }
+}
+
+/* ---------- 4K 3840×2160 TRUE SCALE ---------- */
+@media (min-width: 2400px) {
+  .ntv-frame {
+    max-width: 3680px;
+  }
+  .ntv-header {
+    padding: 1.75rem 3.5rem;
+  }
+  .ntv-monogram {
+    width: 72px;
+    height: 72px;
+  }
+  .ntv-brand-title {
+    font-size: 2.3rem;
+  }
+  .ntv-brand-meta {
+    font-size: 1.25rem;
+  }
+  .ntv-brand-tag {
+    font-size: 0.95rem;
+    padding: 0.2rem 0.7rem;
+  }
+  .ntv-status-pill {
+    font-size: 1.15rem;
+    padding: 0.65rem 1.2rem;
+  }
+  .ntv-util-btn {
+    font-size: 1.1rem;
+    padding: 0.5rem 0.9rem;
+  }
+  .ntv-clock-time {
+    font-size: 2.8rem;
+  }
+  .ntv-clock-date {
+    font-size: 1.15rem;
+  }
+  .ntv-main {
+    padding: 2rem 3.5rem;
+  }
+  .ntv-grid {
+    gap: 2.25rem;
+  }
+  .ntv-hero {
+    padding: 3.5rem;
+  }
+  .ntv-hero-badge {
+    font-size: 1.2rem;
+    padding: 0.65rem 1.25rem;
+  }
+  .ntv-hero-dept-line {
+    font-size: 2.65rem;
+  }
+  .ntv-hero-token {
+    font-size: 17rem;
+  }
+  .ntv-hero-detail-label,
+  .ntv-eyebrow {
+    font-size: 1.15rem;
+  }
+  .ntv-hero-detail-value {
+    font-size: 2.5rem;
+  }
+  .ntv-hero-instruction {
+    font-size: 1.85rem;
+  }
+  .ntv-hero-sub-instruction {
+    font-size: 1.3rem;
+  }
+  .ntv-right {
+    gap: 1.85rem;
+  }
+  .ntv-next-band {
+    padding: 1.75rem 2.5rem;
+    border-left-width: 8px;
+  }
+  .ntv-next-token {
+    font-size: 5.5rem;
+  }
+  .ntv-next-dept {
+    font-size: 2.3rem;
+  }
+  .ntv-next-room {
+    font-size: 1.4rem;
+  }
+  .ntv-status-tag {
+    font-size: 1.1rem;
+    padding: 0.55rem 1.1rem;
+  }
+  .ntv-total-num {
+    font-size: 3.4rem;
+  }
+  .ntv-section-head {
+    padding: 1rem 2.25rem;
+  }
+  .ntv-dept-cell {
+    padding: 1.5rem 2.25rem;
+  }
+  .ntv-dept-title {
+    font-size: 1.85rem;
+  }
+  .ntv-dept-wait-pill,
+  .ntv-dept-next-info,
+  .ntv-dept-foot {
+    font-size: 1.25rem;
+  }
+  .ntv-dept-now {
+    font-size: 3.6rem;
+  }
+  .ntv-dept-now--idle {
+    font-size: 1.6rem;
+  }
+  .ntv-queue-legend {
+    font-size: 1.1rem;
+  }
+  .ntv-queue-rail {
+    padding: 1.25rem 2.25rem;
+    gap: 1rem;
+  }
+  .ntv-queue-chip {
+    flex: 1 0 210px;
+    padding: 1rem 1.3rem;
+  }
+  .ntv-queue-chip-tok {
+    font-size: 2.2rem;
+  }
+  .ntv-queue-chip-dept,
+  .ntv-queue-chip-state {
+    font-size: 1.1rem;
+  }
+  .ntv-footer {
+    padding: 1.35rem 3.5rem;
+  }
+  .ntv-announce-label {
+    font-size: 1.05rem;
+    padding: 0.45rem 0.95rem;
+  }
+  .ntv-announce-copy {
+    font-size: 1.7rem;
+  }
+  .ntv-lang-step {
+    font-size: 1.05rem;
+    padding: 0.3rem 0.7rem;
+  }
+  .ntv-er-block {
+    font-size: 1.4rem;
+  }
+}
+
+/* ---------- TABLET & MOBILE RESPONSIVE STACK ---------- */
+@media (max-width: 1199px) {
+  .ntv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ntv-queue-chip {
+    flex: 0 0 132px;
+    min-width: 132px;
+  }
+  .ntv-hero-details {
+    grid-template-columns: 1fr;
+  }
+  .ntv-hero-room {
+    padding-left: 0;
+    padding-top: 0.75rem;
+    border-left: none;
+    border-top: 1px solid rgba(38, 53, 45, 0.2);
+  }
+  .ntv-next-band {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .ntv-next-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .ntv-footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .ntv-er-block {
+    padding-left: 0;
+    border-left: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .ntv-header {
+    padding: 0.7rem 1rem;
+  }
+  .ntv-main {
+    padding: 0.75rem 1rem;
+  }
+  .ntv-dept-grid {
+    grid-template-columns: 1fr;
+  }
+  .ntv-dept-cell {
+    border-right: none;
+  }
+  .ntv-clock {
+    padding-left: 0;
+    border-left: none;
+    text-align: left;
+  }
+  .ntv-announce-copy {
+    white-space: normal;
+  }
+  .ntv-next-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+    width: 100%;
+  }
+  .ntv-next-meta {
+    border-left: none;
+    padding-left: 0;
+    border-top: 1px solid var(--ntv-sand);
+    padding-top: 0.55rem;
+    width: 100%;
+  }
+  .ntv-footer {
+    padding: 0.65rem 1rem;
+  }
+}

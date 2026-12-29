@@ -22,6 +22,7 @@ const ReceptionDashboard = lazyPage(() => import('./pages/ReceptionDashboard'), 
 const DoctorConsole = lazyPage(() => import('./pages/DoctorConsole'), 'DoctorConsole');
 const AdminDashboard = lazyPage(() => import('./pages/AdminDashboard'), 'AdminDashboard');
 const DisplayBoard = lazyPage(() => import('./pages/DisplayBoard'), 'DisplayBoard');
+const NordicQueueTV = lazyPage(() => import('./pages/NordicQueueTV'), 'NordicQueueTV');
 const LabAnalyzerPage = lazyPage(() => import('./pages/LabAnalyzerPage'), 'LabAnalyzerPage');
 const DoctorsInfoPage = lazyPage(() => import('./pages/DoctorsInfoPage'), 'DoctorsInfoPage');
 const DemoControlsPage = lazyPage(() => import('./pages/DemoControlsPage'), 'DemoControlsPage');
@@ -150,7 +151,9 @@ function AppLayout() {
   const location = useLocation();
   const [aiMounted, setAiMounted] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const isDisplayBoard = location.pathname.startsWith('/display');
+  const isDisplayBoard =
+    location.pathname.startsWith('/display') ||
+    location.pathname.startsWith('/queue-tv-nordic');
   const isPatientTrack = location.pathname.startsWith('/patient/track');
   const isVoicePage = location.pathname.startsWith('/voice');
 
@@ -182,6 +185,7 @@ function AppLayout() {
           <Route path="/patient/track/:id" element={<PatientTrackPage />} />
           <Route path="/patient/lookup" element={<PatientLookupPage />} />
           <Route path="/display" element={<DisplayBoard />} />
+          <Route path="/queue-tv-nordic" element={<NordicQueueTV />} />
           <Route path="/doctors-info" element={<DoctorsInfoPage />} />
           <Route path="/about" element={<AboutHospitalPage />} />
           <Route path="/services" element={<ServicesInfoPage />} />
