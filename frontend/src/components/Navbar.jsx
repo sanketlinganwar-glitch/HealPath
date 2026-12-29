@@ -182,7 +182,7 @@ export function Navbar({ onMobileMenuChange }) {
               { path: '/doctors-info', label: t('navDoctors') || 'Doctors', icon: Stethoscope, iconColor: 'text-teal-600' },
               { path: '/book-appointment', label: t('navBook') || 'Book OPD', icon: Calendar, iconColor: 'text-emerald-600' },
               { path: '/voice', label: t('navVoice') || 'AI Voice', icon: Mic, iconColor: 'text-purple-600', activeClass: 'text-purple-700 bg-purple-50/90 border-purple-200 font-bold' },
-              { path: '/display', label: t('navBoard') || 'Queue TV', icon: Monitor, iconColor: 'text-slate-500' },
+              { path: '/queue-tv-nordic', label: t('navBoard') || 'Queue TV', icon: Monitor, iconColor: 'text-slate-500' },
               { path: '/checkin', label: t('navCheckIn') || 'QR Check-In', icon: QrCode, iconColor: 'text-teal-600' },
             ].map((item) => {
               const Icon = item.icon;
@@ -306,7 +306,7 @@ export function Navbar({ onMobileMenuChange }) {
               { path: '/patient/lookup', label: t('trackToken') || 'Track OPD Token', icon: Search, iconColor: 'text-cyan-600' },
               { path: '/patient', label: t('patientModule') || 'OPD Token Registration', icon: Activity, iconColor: 'text-teal-600' },
               { path: '/voice', label: t('voiceAssistantTitle') || 'Voice Assistant', icon: Mic, iconColor: 'text-purple-600', activeClass: 'bg-purple-50 text-purple-800 font-bold' },
-              { path: '/display', label: t('displayBoard') || 'Queue Board', icon: Monitor, iconColor: 'text-slate-500' },
+              { path: '/queue-tv-nordic', label: t('displayBoard') || 'Queue Board', icon: Monitor, iconColor: 'text-slate-500' },
               { path: '/checkin', label: 'QR Self Check-In', icon: QrCode, iconColor: 'text-purple-600', activeClass: 'bg-purple-50 text-purple-800 font-bold' },
             ].map((item) => {
               const Icon = item.icon;
