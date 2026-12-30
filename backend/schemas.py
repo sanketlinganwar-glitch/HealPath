@@ -192,12 +192,15 @@ class DisplayDepartment(BaseModel):
     now_serving: List[DisplayServing]
     next_up: List[str]
     waiting_count: int
+    completed_count: int = 0
+    active_doctors_count: int = 0
     est_wait_min: int
     wait_time_range_min: Optional[List[int]] = None
     prediction_mode: Optional[str] = "BASELINE"
 
 class DisplayResponse(BaseModel):
     departments: List[DisplayDepartment]
+    daily_stats: Optional[Dict[str, Any]] = None
 
 # --- Stage 6: Predictive Queue Waiting Time AI Schemas ---
 class QueuePredictionResponse(BaseModel):

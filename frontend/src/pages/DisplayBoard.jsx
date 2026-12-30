@@ -116,12 +116,24 @@ function normalizeDisplayDepartments(rawDepartments) {
         ? dept.wait_time_range_min
         : null;
 
+    const completedCount =
+      typeof dept.completed_count === 'number' && dept.completed_count >= 0
+        ? dept.completed_count
+        : null;
+
+    const activeDoctorsCount =
+      typeof dept.active_doctors_count === 'number' && dept.active_doctors_count >= 0
+        ? dept.active_doctors_count
+        : null;
+
     normalized.push({
       department_id: dept.department_id,
       department_name: String(dept.department_name || 'OPD Department').trim(),
       now_serving: nowServing,
       next_up: nextUp,
       waiting_count: waitingCount,
+      completed_count: completedCount,
+      active_doctors_count: activeDoctorsCount,
       est_wait_min: estWaitMin,
       wait_time_range_min: waitRange,
     });
@@ -155,6 +167,7 @@ function formatWaitLabel(dept, waitWord) {
 export function DisplayBoard() {
   // Honest connection state: never seed fake tokens as live hospital data
   const [displayData, setDisplayData] = useState([]);
+  const [dailyStats, setDailyStats] = useState(null);
   const [connectionState, setConnectionState] = useState('connecting'); // 'connecting' | 'live' | 'error'
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
@@ -403,6 +416,11 @@ export function DisplayBoard() {
       const res = await fetchLiveDisplayPayload();
       const departments = normalizeDisplayDepartments(res.departments);
       setDisplayData(departments);
+      setDailyStats(
+        res.daily_stats && typeof res.daily_stats.completed_total === 'number'
+          ? res.daily_stats
+          : null
+      );
       setConnectionState('live');
       setErrorMessage('');
       setLastSyncedAt(new Date());
@@ -1042,10 +1060,18 @@ export function DisplayBoard() {
                       Next Patients
                     </h2>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#123B56] border border-[#2B6084] text-[11px] sm:text-xs font-bold text-[#E7F6F5] tabular-nums whitespace-nowrap">
-                    <Users className="w-3.5 h-3.5 text-[#4FD1CC]" />
-                    <span>{totalWaiting} {t('statusWaiting')}</span>
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#123B56] border border-[#2B6084] text-[11px] sm:text-xs font-bold text-[#E7F6F5] tabular-nums whitespace-nowrap">
+                      <Users className="w-3.5 h-3.5 text-[#4FD1CC]" />
+                      <span>{totalWaiting} {t('statusWaiting')}</span>
+                    </span>
+                    {typeof dailyStats?.completed_total === 'number' && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-[11px] sm:text-xs font-bold text-emerald-200 tabular-nums whitespace-nowrap">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
+                        <span>{dailyStats.completed_total} Done</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {upcomingQueue.length > 0 ? (
@@ -1144,6 +1170,9 @@ export function DisplayBoard() {
                             </h3>
                             <p className="hp-tv-dept-meta text-[11px] 2xl:text-xs text-slate-300 font-semibold mt-0.5 tabular-nums whitespace-nowrap">
                               {dept.waiting_count} {t('statusWaiting')}
+                              {typeof dept.completed_count === 'number' && (
+                                <span className="text-emerald-300"> &bull; {dept.completed_count} Done</span>
+                              )}
                             </p>
                             {waitLabel && (
                               <p className="hp-tv-dept-meta text-[11px] 2xl:text-xs text-[#4FD1CC] font-bold mt-0.5 tabular-nums flex items-center gap-1 whitespace-nowrap">

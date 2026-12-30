@@ -24,12 +24,19 @@ function DepartmentIcon({ name }) {
 export function NordicRightBoard({
   copy,
   departments,
+  dailyStats = null,
   nextPatient,
   totalWaiting,
   queueRail,
   calledTokensSet,
 }) {
   const isOddCount = departments.length % 2 === 1;
+  const completedTotal =
+    typeof dailyStats?.completed_total === 'number'
+      ? dailyStats.completed_total
+      : departments.some((d) => typeof d.completedCount === 'number')
+        ? departments.reduce((s, d) => s + (d.completedCount || 0), 0)
+        : null;
 
   return (
     <div className="ntv-right">
@@ -67,6 +74,15 @@ export function NordicRightBoard({
             <span className="ntv-eyebrow" style={{ display: 'block' }}>{copy.waitingTotal}</span>
             <span className="ntv-total-num">{String(totalWaiting).padStart(2, '0')}</span>
           </div>
+
+          {typeof completedTotal === 'number' && (
+            <div className="ntv-total-waiting" style={{ borderLeft: '1px solid #d9d6cb', paddingLeft: '0.85rem' }}>
+              <span className="ntv-eyebrow" style={{ display: 'block' }}>{copy.completed}</span>
+              <span className="ntv-total-num" style={{ color: '#26352d' }}>
+                {String(completedTotal).padStart(2, '0')}
+              </span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -106,6 +122,9 @@ export function NordicRightBoard({
                     </div>
                     <span className="ntv-dept-wait-pill">
                       {dept.waitingCount} {copy.waitingTotal}
+                      {typeof dept.completedCount === 'number' && dept.completedCount > 0
+                        ? ` · ${dept.completedCount} done`
+                        : ''}
                       {dept.estWaitMin ? ` · ~${dept.estWaitMin}m ${copy.estLabel}` : ''}
                     </span>
                   </div>
@@ -154,9 +173,9 @@ export function NordicRightBoard({
               <span className="ntv-dot ntv-dot--muted" />
               <span>{copy.waitingStatus}</span>
             </span>
-            <span className="ntv-legend-item" title={copy.completedNote}>
+            <span className="ntv-legend-item" title={completedTotal === null ? copy.completedNote : undefined}>
               <Check size={12} strokeWidth={2.4} style={{ color: '#78947c' }} aria-hidden="true" />
-              <span>{copy.completed} (—)</span>
+              <span>{copy.completed} ({completedTotal === null ? '—' : completedTotal})</span>
             </span>
           </div>
         </div>

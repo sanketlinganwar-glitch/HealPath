@@ -137,6 +137,11 @@ def get_display_board(
     departments = dept_query.all()
 
     dept_displays = []
+    total_waiting = 0
+    total_in_progress = 0
+    total_completed = 0
+    total_active_docs = 0
+    weighted_wait_sum = 0
     for dept in departments:
         # Currently in-progress consultations
         in_progress_tokens = db.query(Token).filter(
@@ -159,10 +164,23 @@ def get_display_board(
         next_up = [t.token_number for t in waiting_tokens[:5]]
         waiting_count = len(waiting_tokens)
 
+        # Today's completed consultations count per department (non-PII telemetry)
+        completed_count = db.query(Token).filter(
+            Token.department_id == dept.id,
+            Token.token_date == today,
+            Token.status == "completed",
+        ).count()
+
         active_docs = get_active_doctors_count(db, dept.id)
         avg_consult = get_avg_consult_minutes(db, dept.id)
         est_wait = round((waiting_count * avg_consult) / max(active_docs, 1)) if waiting_count > 0 else 0
         range_min = [max(0, int(round(est_wait * 0.8))), int(round(est_wait * 1.25 + 2))] if est_wait > 0 else [0, 0]
+
+        total_waiting += waiting_count
+        total_in_progress += len(now_serving)
+        total_completed += completed_count
+        total_active_docs += active_docs
+        weighted_wait_sum += est_wait * waiting_count
 
         dept_displays.append({
             "department_id": dept.id,
@@ -170,9 +188,23 @@ def get_display_board(
             "now_serving": now_serving,
             "next_up": next_up,
             "waiting_count": waiting_count,
+            "completed_count": completed_count,
+            "active_doctors_count": active_docs,
             "est_wait_min": est_wait,
             "wait_time_range_min": range_min,
             "prediction_mode": "BASELINE",
         })
 
-    return {"departments": dept_displays}
+    avg_wait_overall = round(weighted_wait_sum / total_waiting) if total_waiting > 0 else 0
+    return {
+        "departments": dept_displays,
+        "daily_stats": {
+            "date": today.isoformat(),
+            "total_tokens": total_waiting + total_in_progress + total_completed,
+            "waiting_total": total_waiting,
+            "in_progress_total": total_in_progress,
+            "completed_total": total_completed,
+            "active_doctors_total": total_active_docs,
+            "avg_wait_min": avg_wait_overall,
+        },
+    }

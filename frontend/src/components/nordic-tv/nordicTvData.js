@@ -82,12 +82,24 @@ export function normalizeNordicDepartments(rawDepartments) {
     const estWaitMin =
       typeof dept.est_wait_min === 'number' && dept.est_wait_min > 0 ? dept.est_wait_min : null;
 
+    const completedCount =
+      typeof dept.completed_count === 'number' && dept.completed_count >= 0
+        ? dept.completed_count
+        : null;
+
+    const activeDoctorsCount =
+      typeof dept.active_doctors_count === 'number' && dept.active_doctors_count >= 0
+        ? dept.active_doctors_count
+        : null;
+
     result.push({
       id: dept.department_id,
       name: String(dept.department_name || 'OPD Department').trim(),
       nowServing,
       nextUp,
       waitingCount,
+      completedCount,
+      activeDoctorsCount,
       estWaitMin,
       activeRoom: nowServing[0]?.room || null,
     });

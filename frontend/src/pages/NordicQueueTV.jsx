@@ -21,6 +21,7 @@ export function NordicQueueTV() {
   const copy = NORDIC_COPY[lang] || NORDIC_COPY.en;
 
   const [departments, setDepartments] = useState([]);
+  const [dailyStats, setDailyStats] = useState(null);
   const [connectionState, setConnectionState] = useState('connecting'); // connecting | live | error
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -166,6 +167,11 @@ export function NordicQueueTV() {
         const payload = await fetchNordicDisplayPayload();
         const normalized = normalizeNordicDepartments(payload.departments);
         setDepartments(normalized);
+        setDailyStats(
+          payload.daily_stats && typeof payload.daily_stats.completed_total === 'number'
+            ? payload.daily_stats
+            : null
+        );
         setConnectionState('live');
         setLastSyncedAt(new Date());
 
@@ -345,6 +351,7 @@ export function NordicQueueTV() {
             <NordicRightBoard
               copy={copy}
               departments={departments}
+              dailyStats={dailyStats}
               nextPatient={snapshot.nextPatient}
               totalWaiting={snapshot.totalWaiting}
               queueRail={snapshot.queueRail}
