@@ -31,6 +31,7 @@ from backend.routers import (
     reports,
     finance,
     alerts,
+    broadcasts,
     payments,
     scheduler,
 )
@@ -288,6 +289,7 @@ app.include_router(checkin.router)
 app.include_router(reports.router)
 app.include_router(finance.router)
 app.include_router(alerts.router)
+app.include_router(broadcasts.router)
 app.include_router(payments.router)
 app.include_router(scheduler.router)
 

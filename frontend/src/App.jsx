@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
+import { OPDBroadcastBanner } from './components/OPDBroadcastBanner';
 import { ToastContainer } from './components/Toast';
 import { AIOrbLogo } from './components/AIOrbLogo';
 import { LandingPage } from './pages/LandingPage';
@@ -161,6 +162,7 @@ function AppLayout() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F7FAFC] text-[#1E2B2E]">
       {!isDisplayBoard && !isVoicePage && <Navbar onMobileMenuChange={setMobileMenuOpen} />}
+      {!isDisplayBoard && !isVoicePage && <OPDBroadcastBanner />}
       
       <main className="flex-1">
         <RouteErrorBoundary>

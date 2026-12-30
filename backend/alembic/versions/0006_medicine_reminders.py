@@ -39,6 +39,7 @@ def _create_table_and_indexes() -> None:
         sa.Column("taken_log_json", sa.Text(), nullable=False, server_default="{}"),
         sa.Column("created_at", sa.DateTime(), nullable=False),
     )
+    op.create_index("ix_medicine_reminders_id", "medicine_reminders", ["id"])
     op.create_index("ix_medicine_reminders_patient_id", "medicine_reminders", ["patient_id"])
     op.create_index("ix_medicine_reminders_prescription_id", "medicine_reminders", ["prescription_id"])
     op.create_index("ix_medicine_reminders_is_active", "medicine_reminders", ["is_active"])
@@ -60,6 +61,7 @@ def downgrade() -> None:
         op.drop_index("ix_medicine_reminders_is_active", table_name="medicine_reminders")
         op.drop_index("ix_medicine_reminders_prescription_id", table_name="medicine_reminders")
         op.drop_index("ix_medicine_reminders_patient_id", table_name="medicine_reminders")
+        op.drop_index("ix_medicine_reminders_id", table_name="medicine_reminders")
         op.drop_table("medicine_reminders")
         return
 

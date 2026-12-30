@@ -447,8 +447,6 @@ class BillingInvoice(Base):
     notes = Column(String(300), nullable=True)
     collected_by_username = Column(String(60), nullable=True)
     paid_at = Column(DateTime, nullable=True)
-    # Family / Dependent Profile link (NULL means appointment is for primary account holder / Self)
-    family_member_id = Column(Integer, ForeignKey("family_members.id"), nullable=True, index=True)
     created_at = Column(DateTime, default=get_hospital_now, nullable=False, index=True)
 
     patient = relationship("Patient", back_populates="billing_invoices")
@@ -515,3 +513,24 @@ class MedicineReminder(Base):
 
     patient = relationship("Patient", back_populates="medicine_reminders")
     prescription = relationship("Prescription")
+
+
+class OPDBroadcast(Base):
+    __tablename__ = "opd_broadcasts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(120), nullable=False)
+    message = Column(String(320), nullable=False)
+    severity = Column(String(20), default="warning", nullable=False, index=True)  # "info" | "warning" | "urgent"
+    department_id = Column(Integer, ForeignKey("departments.id"), nullable=True, index=True)
+    doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=True, index=True)
+    delay_minutes = Column(Integer, nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=True, index=True)
+    created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_by_username = Column(String(60), nullable=False)
+    created_by_role = Column(String(20), nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+    department = relationship("Department")
+    doctor = relationship("Doctor")

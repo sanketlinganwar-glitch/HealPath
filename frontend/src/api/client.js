@@ -413,4 +413,37 @@ export const resolveCriticalAlert = (alertKey, note = '') =>
 export const createCustomAlert = (data) =>
   api.post('/api/alerts/custom', data).then(r => r.data);
 
+// --- Live Doctor Delay & OPD Status Broadcast APIs ---
+export const fetchActiveBroadcasts = async ({ departmentId = null, doctorId = null, timeoutMs = 8000 } = {}) => {
+  const qs = new URLSearchParams();
+  if (departmentId) qs.set('department_id', String(departmentId));
+  if (doctorId) qs.set('doctor_id', String(doctorId));
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE}/api/broadcasts/active${suffix}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+};
+export const getAllBroadcasts = (activeOnly = false) =>
+  api.get('/api/broadcasts', { params: { active_only: activeOnly } }).then(r => r.data);
+export const createBroadcast = (data) =>
+  api.post('/api/broadcasts', data).then(r => r.data);
+export const clearBroadcast = (id) =>
+  api.patch(`/api/broadcasts/${id}/clear`).then(r => r.data);
+export const deleteBroadcast = (id) =>
+  api.delete(`/api/broadcasts/${id}`).then(r => r.data);
+
 export default api;

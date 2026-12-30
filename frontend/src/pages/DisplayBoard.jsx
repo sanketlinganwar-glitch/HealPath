@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { usePolling } from '../hooks/usePolling';
 import { useLanguage } from '../context/LanguageContext';
+import { fetchActiveBroadcasts } from '../api/client';
 
 const POLL_INTERVAL_MS = 5000;
 const REQUEST_TIMEOUT_MS = 10000;
@@ -166,6 +167,22 @@ export function DisplayBoard() {
   const [recentlyCalledTokens, setRecentlyCalledTokens] = useState(() => new Set());
   const [audioSupported, setAudioSupported] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [liveBroadcasts, setLiveBroadcasts] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    const loadAlerts = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const list = await fetchActiveBroadcasts({ timeoutMs: 8000 });
+      if (active) setLiveBroadcasts(list);
+    };
+    loadAlerts();
+    const id = setInterval(loadAlerts, 20000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, []);
 
   const { lang, setLang, t } = useLanguage();
 
@@ -1203,6 +1220,27 @@ export function DisplayBoard() {
           </>
         )}
       </main>
+
+      {/* === E. LIVE BROADCAST ALERT RIBBON (shown only when active) === */}
+      {liveBroadcasts.length > 0 && (
+        <div
+          className={`relative z-10 shrink-0 border-t px-4 sm:px-6 2xl:px-10 py-2 flex items-center gap-3 text-xs sm:text-sm 2xl:text-base font-bold ${
+            liveBroadcasts[0].severity === 'urgent'
+              ? 'bg-rose-700 border-rose-600 text-white'
+              : liveBroadcasts[0].severity === 'warning'
+                ? 'bg-amber-500 border-amber-400 text-[#071928]'
+                : 'bg-[#0B6E87] border-[#38A1C2] text-white'
+          }`}
+        >
+          <span className="px-2.5 py-0.5 rounded-md bg-black/20 text-[10px] sm:text-xs font-black uppercase tracking-wider shrink-0">
+            LIVE ALERT
+          </span>
+          <span className="truncate">
+            {liveBroadcasts[0].title}
+            {liveBroadcasts[0].delay_minutes ? ` (+${liveBroadcasts[0].delay_minutes} min)` : ''} — {liveBroadcasts[0].message}
+          </span>
+        </div>
+      )}
 
       {/* === E. BOTTOM INFORMATION TICKER === */}
       <footer className="relative z-10 shrink-0 bg-[#0B2235] border-t border-[#1A4360] px-4 sm:px-6 2xl:px-10 py-2.5 flex items-center gap-3 overflow-hidden">

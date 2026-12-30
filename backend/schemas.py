@@ -1032,3 +1032,36 @@ class FromPrescriptionRemindersResponse(BaseModel):
     needs_review_count: int
     sos_medicines: List[str] = Field(default_factory=list)
     reminders: List[MedicineReminderResponse] = Field(default_factory=list)
+
+
+# --- Live Doctor Delay & OPD Status Broadcast Schemas ---
+BROADCAST_SEVERITY_LITERAL = Literal["info", "warning", "urgent"]
+
+
+class OPDBroadcastCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(..., min_length=3, max_length=120)
+    message: str = Field(..., min_length=5, max_length=320)
+    severity: BROADCAST_SEVERITY_LITERAL = "warning"
+    department_id: Optional[int] = Field(default=None, ge=1)
+    doctor_id: Optional[int] = Field(default=None, ge=1)
+    delay_minutes: Optional[int] = Field(default=None, ge=5, le=240)
+    duration_minutes: int = Field(default=120, ge=15, le=720)
+
+
+class OPDBroadcastResponse(BaseModel):
+    id: int
+    title: str
+    message: str
+    severity: str
+    department_id: Optional[int] = None
+    department_name: Optional[str] = None
+    doctor_id: Optional[int] = None
+    doctor_name: Optional[str] = None
+    delay_minutes: Optional[int] = None
+    is_active: bool
+    expires_at: Optional[str] = None
+    created_by_username: str
+    created_by_role: str
+    created_at: str

@@ -22,9 +22,11 @@ import {
   KeyRound,
   Receipt,
   RefreshCw,
+  Megaphone,
 } from 'lucide-react';
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import { BillingInvoiceModal } from '../components/BillingInvoiceModal';
+import { OPDBroadcastModal } from '../components/OPDBroadcastModal';
 import { useLanguage } from '../context/LanguageContext';
 import {
   getDepartments,
@@ -91,6 +93,7 @@ export function ReceptionDashboard() {
   const [billingTargetToken, setBillingTargetToken] = useState(null);
   const [showBillingModal, setShowBillingModal] = useState(false);
   const [deskFinance, setDeskFinance] = useState(null);
+  const [showBroadcastModal, setShowBroadcastModal] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -371,6 +374,16 @@ export function ReceptionDashboard() {
           >
             <ArrowRightLeft className="w-3.5 h-3.5 text-slate-600" />
             <span>{t('receptionReassignQueue')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowBroadcastModal(true)}
+            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs rounded-xl border border-amber-300 transition"
+            title="Publish live doctor delay or OPD status banner"
+          >
+            <Megaphone className="w-3.5 h-3.5 text-amber-600" />
+            <span>OPD Broadcast</span>
           </button>
 
           <button
@@ -1257,6 +1270,13 @@ export function ReceptionDashboard() {
         initialPatient={billingTargetToken?.patient || null}
         initialTokenId={billingTargetToken?.id || null}
         initialDeptId={selectedDeptId}
+      />
+
+      {/* LIVE OPD DELAY & STATUS BROADCAST MANAGER */}
+      <OPDBroadcastModal
+        isOpen={showBroadcastModal}
+        onClose={() => setShowBroadcastModal(false)}
+        userRole={user?.role || 'receptionist'}
       />
     </div>
   );

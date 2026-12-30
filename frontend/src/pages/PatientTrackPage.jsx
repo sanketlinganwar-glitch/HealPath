@@ -24,6 +24,7 @@ import { usePolling } from '../hooks/usePolling';
 import { useLanguage } from '../context/LanguageContext';
 import { ChatWidget } from '../components/ChatWidget';
 import { QRCodeCard } from '../components/QRCodeCard';
+import { OPDBroadcastBanner } from '../components/OPDBroadcastBanner';
 import { buildAppHashUrl } from '../utils/assets';
 
 export function PatientTrackPage() {
@@ -208,6 +209,13 @@ export function PatientTrackPage() {
           Token ID: #{tokenData.id}
         </div>
       </div>
+      {/* Scoped Live Doctor / Department Delay Banners */}
+      <OPDBroadcastBanner
+        inline
+        departmentId={tokenData.department_id || null}
+        doctorId={tokenData.doctor_id || null}
+      />
+
       {/* Emergency Priority Alert Banner */}
       {tokenData.priority === 'emergency' && (
         <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-900 flex items-start space-x-3 shadow-md">

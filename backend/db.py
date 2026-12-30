@@ -321,6 +321,10 @@ def migrate_db(eng):
             ("medicine_reminders", {"patient_id"}, "CREATE INDEX IF NOT EXISTS ix_medicine_reminders_patient_id ON medicine_reminders (patient_id)"),
             ("medicine_reminders", {"prescription_id"}, "CREATE INDEX IF NOT EXISTS ix_medicine_reminders_prescription_id ON medicine_reminders (prescription_id)"),
             ("medicine_reminders", {"is_active"}, "CREATE INDEX IF NOT EXISTS ix_medicine_reminders_is_active ON medicine_reminders (is_active)"),
+            ("opd_broadcasts", {"is_active"}, "CREATE INDEX IF NOT EXISTS ix_opd_broadcasts_is_active ON opd_broadcasts (is_active)"),
+            ("opd_broadcasts", {"expires_at"}, "CREATE INDEX IF NOT EXISTS ix_opd_broadcasts_expires_at ON opd_broadcasts (expires_at)"),
+            ("opd_broadcasts", {"department_id"}, "CREATE INDEX IF NOT EXISTS ix_opd_broadcasts_department_id ON opd_broadcasts (department_id)"),
+            ("opd_broadcasts", {"doctor_id"}, "CREATE INDEX IF NOT EXISTS ix_opd_broadcasts_doctor_id ON opd_broadcasts (doctor_id)"),
             ("notification_logs", {"meta_message_id"}, "CREATE INDEX IF NOT EXISTS ix_notification_logs_meta_message_id ON notification_logs (meta_message_id)"),
         ]
         for tbl_name, req_cols, ddl in index_specs:

@@ -20,9 +20,11 @@ import {
   Coffee,
   X,
   Calendar,
-  KeyRound
+  KeyRound,
+  Megaphone
 } from 'lucide-react';
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
+import { OPDBroadcastModal } from '../components/OPDBroadcastModal';
 import {
   getDoctorCurrent,
   callNext,
@@ -73,6 +75,7 @@ export function DoctorConsole() {
   const [clinicalNotes, setClinicalNotes] = useState('');
   const [selectedLabPatient, setSelectedLabPatient] = useState(null);
   const [consoleError, setConsoleError] = useState('');
+  const [showBroadcastModal, setShowBroadcastModal] = useState(false);
 
   useEffect(() => {
     if (user?.role === 'admin') {
@@ -409,6 +412,16 @@ export function DoctorConsole() {
             <span className="text-[10px] text-blue-200 block uppercase font-bold tracking-wider">Queue</span>
             <span className="text-xl font-black text-cyan-300">{waitingCount} waiting</span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setShowBroadcastModal(true)}
+            className="inline-flex items-center space-x-1.5 px-3.5 py-2.5 bg-amber-400 hover:bg-amber-300 text-amber-950 rounded-xl font-extrabold text-xs transition cursor-pointer"
+            title="Announce OPD delay or status update to waiting patients"
+          >
+            <Megaphone className="w-4 h-4" />
+            <span>Announce Delay</span>
+          </button>
 
           <button
             type="button"
@@ -922,6 +935,12 @@ export function DoctorConsole() {
           </div>
         </div>
       )}
+      <OPDBroadcastModal
+        isOpen={showBroadcastModal}
+        onClose={() => setShowBroadcastModal(false)}
+        userRole={user?.role || 'doctor'}
+        ownDoctor={doctor || null}
+      />
     </div>
   );
 }
