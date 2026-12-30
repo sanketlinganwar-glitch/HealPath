@@ -1,26 +1,43 @@
-from datetime import datetime
+from datetime import date, datetime, timedelta
+import json
 from typing import Optional, List
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from backend.config import get_hospital_now, get_hospital_today
 from backend.db import get_db
-from backend.models import Patient, FamilyMember, Token, Appointment, Prescription
+from backend.models import Patient, FamilyMember, Token, Appointment, Prescription, MedicineReminder
 from backend.schemas import (
     FamilyMemberCreate,
     FamilyMemberResponse,
     FamilyMemberUpdate,
+    FromPrescriptionRemindersResponse,
     GoogleAuthRequest,
     LogoutRequest,
+    MedicineReminderCreate,
+    MedicineReminderResponse,
+    MedicineReminderTakenRequest,
+    MedicineReminderUpdate,
     PatientOTPRequest,
     PatientOTPVerifyRequest,
     PatientLoginRequest,
     PatientLoginResponse,
     PatientProfileUpdateRequest,
+    PatientRemindersBundleResponse,
     PatientResponse,
     PatientWalletResponse,
     TokenResponse,
     AppointmentResponse,
+)
+from backend.services.reminders import (
+    is_reminder_due_on_date,
+    normalize_custom_times,
+    normalize_slots,
+    parse_duration_days,
+    parse_frequency_to_slots,
+    parse_json_dict,
+    parse_json_list,
+    prune_taken_log,
 )
 from backend.auth import (
     build_signed_uhid_checkin_path,
@@ -848,3 +865,525 @@ def delete_family_member(
         ip_address=get_client_ip(request),
     )
     return {"status": "deleted", "id": member.id}
+
+
+# --- Medicine Reminders & Follow-Up Alerts ---
+
+MAX_MEDICINE_REMINDERS_PER_ACCOUNT = 50
+
+
+def _parse_iso_date_field(raw: Optional[str], field_label: str) -> Optional[date]:
+    if raw is None or not str(raw).strip():
+        return None
+    try:
+        return date.fromisoformat(str(raw).strip())
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Invalid {field_label} format. Use YYYY-MM-DD.",
+        )
+
+
+def _format_medicine_reminder(reminder: MedicineReminder, ref_date: date) -> dict:
+    slots = normalize_slots(parse_json_list(reminder.times_of_day))
+    custom_times = normalize_custom_times(parse_json_dict(reminder.custom_times), slots)
+    taken_log = parse_json_dict(reminder.taken_log_json)
+    today_key = ref_date.isoformat()
+    raw_today = taken_log.get(today_key, [])
+    taken_today = [s for s in normalize_slots([str(v) for v in raw_today]) if s in slots] if isinstance(raw_today, list) else []
+    is_due = is_reminder_due_on_date(
+        is_active=bool(reminder.is_active),
+        start_date=reminder.start_date,
+        end_date=reminder.end_date,
+        target_date=ref_date,
+    )
+    rx_num = None
+    if reminder.prescription is not None:
+        rx_num = reminder.prescription.prescription_number or f"RX-{reminder.prescription.id:04d}"
+    return {
+        "id": reminder.id,
+        "patient_id": reminder.patient_id,
+        "prescription_id": reminder.prescription_id,
+        "prescription_number": rx_num,
+        "medicine_name": reminder.medicine_name,
+        "dosage": reminder.dosage,
+        "frequency_label": reminder.frequency_label,
+        "times_of_day": slots,
+        "custom_times": custom_times,
+        "start_date": reminder.start_date.isoformat(),
+        "end_date": reminder.end_date.isoformat() if reminder.end_date else None,
+        "instructions": reminder.instructions,
+        "channel": reminder.channel,
+        "is_active": bool(reminder.is_active),
+        "is_due_today": is_due,
+        "taken_today_slots": taken_today,
+        "last_taken_at": reminder.last_taken_at.isoformat() if reminder.last_taken_at else None,
+        "created_at": reminder.created_at.isoformat() if reminder.created_at else "",
+    }
+
+
+def _collect_followup_alerts(db: Session, patient_id: int, ref_date: date) -> List[dict]:
+    rx_rows = (
+        db.query(Prescription)
+        .filter(
+            Prescription.patient_id == patient_id,
+            Prescription.follow_up_date.isnot(None),
+            Prescription.follow_up_date >= ref_date,
+        )
+        .order_by(Prescription.follow_up_date.asc())
+        .all()
+    )
+    alerts: List[dict] = []
+    for rx in rx_rows:
+        days_rem = (rx.follow_up_date - ref_date).days
+        urgency = "today" if days_rem == 0 else ("soon" if days_rem <= 3 else "upcoming")
+        alerts.append(
+            {
+                "prescription_id": rx.id,
+                "prescription_number": rx.prescription_number or f"RX-{rx.id:04d}",
+                "doctor_name": rx.doctor.name if rx.doctor else "Hospital Doctor",
+                "department_name": (
+                    rx.doctor.department.name
+                    if rx.doctor and rx.doctor.department
+                    else "Outpatient"
+                ),
+                "diagnosis": rx.diagnosis,
+                "follow_up_date": rx.follow_up_date.isoformat(),
+                "days_remaining": int(days_rem),
+                "urgency": urgency,
+            }
+        )
+    return alerts
+
+
+@router.get("/reminders", response_model=PatientRemindersBundleResponse)
+def list_patient_reminders(
+    include_inactive: bool = Query(True),
+    current_patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """List medicine reminders and upcoming follow-up alerts strictly for the logged-in patient."""
+    today = get_hospital_today()
+    q = db.query(MedicineReminder).filter(MedicineReminder.patient_id == current_patient.id)
+    if not include_inactive:
+        q = q.filter(MedicineReminder.is_active.is_(True))
+    rows = q.order_by(MedicineReminder.is_active.desc(), MedicineReminder.created_at.desc()).all()
+
+    formatted = [_format_medicine_reminder(r, today) for r in rows]
+    follow_ups = _collect_followup_alerts(db, current_patient.id, today)
+
+    total_due_today = sum(len(r["times_of_day"]) for r in formatted if r["is_due_today"])
+    taken_today = sum(len(r["taken_today_slots"]) for r in formatted if r["is_due_today"])
+    due_soon_followups = sum(1 for f in follow_ups if f["days_remaining"] <= 3)
+
+    return {
+        "today_date": today.isoformat(),
+        "reminders": formatted,
+        "follow_ups": follow_ups,
+        "stats": {
+            "active_reminders": sum(1 for r in formatted if r["is_active"]),
+            "total_reminders": len(formatted),
+            "due_today_doses": total_due_today,
+            "taken_today_doses": taken_today,
+            "pending_today_doses": max(0, total_due_today - taken_today),
+            "upcoming_follow_ups": len(follow_ups),
+            "due_soon_follow_ups": due_soon_followups,
+        },
+    }
+
+
+@router.post("/reminders", response_model=MedicineReminderResponse, status_code=status.HTTP_201_CREATED)
+def create_medicine_reminder(
+    payload: MedicineReminderCreate,
+    request: Request,
+    current_patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """Create a custom or prescription-linked medicine reminder scoped to the authenticated patient."""
+    active_count = (
+        db.query(MedicineReminder)
+        .filter(
+            MedicineReminder.patient_id == current_patient.id,
+            MedicineReminder.is_active.is_(True),
+        )
+        .count()
+    )
+    if active_count >= MAX_MEDICINE_REMINDERS_PER_ACCOUNT:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Maximum {MAX_MEDICINE_REMINDERS_PER_ACCOUNT} active medicine reminders allowed per account.",
+        )
+
+    if payload.prescription_id is not None:
+        owned_rx = (
+            db.query(Prescription.id)
+            .filter(
+                Prescription.id == payload.prescription_id,
+                Prescription.patient_id == current_patient.id,
+            )
+            .first()
+        )
+        if not owned_rx:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Prescription not found.")
+
+    today = get_hospital_today()
+    start_dt = _parse_iso_date_field(payload.start_date, "start_date") or today
+    end_dt = _parse_iso_date_field(payload.end_date, "end_date")
+    if end_dt is not None and end_dt < start_dt:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="end_date cannot be earlier than start_date.",
+        )
+
+    slots = normalize_slots(payload.times_of_day)
+    if not slots:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Select at least one valid dose slot (morning, afternoon, evening, or night).",
+        )
+    custom_times = normalize_custom_times(payload.custom_times, slots)
+
+    reminder = MedicineReminder(
+        patient_id=current_patient.id,
+        prescription_id=payload.prescription_id,
+        medicine_name=payload.medicine_name.strip(),
+        dosage=payload.dosage.strip() if payload.dosage else None,
+        frequency_label=payload.frequency_label.strip() if payload.frequency_label else None,
+        times_of_day=json.dumps(slots),
+        custom_times=json.dumps(custom_times),
+        start_date=start_dt,
+        end_date=end_dt,
+        instructions=payload.instructions.strip() if payload.instructions else None,
+        channel=payload.channel,
+        is_active=True,
+        taken_log_json="{}",
+        created_at=get_hospital_now(),
+    )
+    db.add(reminder)
+    db.commit()
+    db.refresh(reminder)
+
+    log_security_audit(
+        db,
+        actor_type="patient",
+        actor_id=current_patient.id,
+        action="create_medicine_reminder",
+        resource_type="medicine_reminder",
+        resource_id=str(reminder.id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    return _format_medicine_reminder(reminder, today)
+
+
+@router.post("/reminders/from-prescription/{rx_id}", response_model=FromPrescriptionRemindersResponse)
+def create_reminders_from_prescription(
+    rx_id: int,
+    request: Request,
+    current_patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """Auto-generate medicine reminders from an owned prescription without mutating the prescription."""
+    rx = (
+        db.query(Prescription)
+        .filter(
+            Prescription.id == rx_id,
+            Prescription.patient_id == current_patient.id,
+        )
+        .first()
+    )
+    if not rx:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Prescription not found.")
+
+    try:
+        meds = json.loads(rx.medicines) if isinstance(rx.medicines, str) else (rx.medicines or [])
+    except Exception:
+        meds = []
+    if not isinstance(meds, list):
+        meds = []
+
+    today = get_hospital_today()
+    existing_active_names = {
+        r.medicine_name.strip().lower()
+        for r in db.query(MedicineReminder)
+        .filter(
+            MedicineReminder.patient_id == current_patient.id,
+            MedicineReminder.prescription_id == rx.id,
+            MedicineReminder.is_active.is_(True),
+        )
+        .all()
+    }
+    active_total = (
+        db.query(MedicineReminder)
+        .filter(
+            MedicineReminder.patient_id == current_patient.id,
+            MedicineReminder.is_active.is_(True),
+        )
+        .count()
+    )
+
+    created_rows: List[MedicineReminder] = []
+    skipped_duplicates = 0
+    skipped_sos = 0
+    needs_review_count = 0
+    sos_medicines: List[str] = []
+
+    for med in meds:
+        if not isinstance(med, dict):
+            continue
+        med_name = str(med.get("name") or "").strip()
+        if len(med_name) < 2:
+            continue
+        if med_name.lower() in existing_active_names:
+            skipped_duplicates += 1
+            continue
+
+        freq_text = str(med.get("frequency") or "").strip()
+        slots, is_sos, needs_review = parse_frequency_to_slots(freq_text)
+        if is_sos or not slots:
+            skipped_sos += 1
+            sos_medicines.append(med_name)
+            continue
+
+        if active_total + len(created_rows) >= MAX_MEDICINE_REMINDERS_PER_ACCOUNT:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Maximum {MAX_MEDICINE_REMINDERS_PER_ACCOUNT} active medicine reminders allowed per account.",
+            )
+
+        if needs_review:
+            needs_review_count += 1
+
+        duration_days = parse_duration_days(str(med.get("duration") or ""))
+        end_dt = (today + timedelta(days=duration_days - 1)) if duration_days else None
+        dosage_text = str(med.get("dosage") or "").strip()[:60] or None
+        inst_text = str(med.get("instructions") or "").strip()[:240] or None
+        if needs_review:
+            note = "Verify dose timing against printed prescription."
+            inst_text = f"{inst_text} ({note})"[:240] if inst_text else note
+
+        reminder = MedicineReminder(
+            patient_id=current_patient.id,
+            prescription_id=rx.id,
+            medicine_name=med_name[:120],
+            dosage=dosage_text,
+            frequency_label=freq_text[:60] or None,
+            times_of_day=json.dumps(slots),
+            custom_times=json.dumps(normalize_custom_times(None, slots)),
+            start_date=today,
+            end_date=end_dt,
+            instructions=inst_text,
+            channel="in_app",
+            is_active=True,
+            taken_log_json="{}",
+            created_at=get_hospital_now(),
+        )
+        db.add(reminder)
+        created_rows.append(reminder)
+        existing_active_names.add(med_name.lower())
+
+    if created_rows:
+        db.commit()
+        for row in created_rows:
+            db.refresh(row)
+
+    log_security_audit(
+        db,
+        actor_type="patient",
+        actor_id=current_patient.id,
+        action="create_reminders_from_prescription",
+        resource_type="prescription",
+        resource_id=str(rx.id),
+        outcome="success",
+        detail=f"created={len(created_rows)} dup={skipped_duplicates} sos={skipped_sos}",
+        ip_address=get_client_ip(request),
+    )
+    return {
+        "created": len(created_rows),
+        "skipped_duplicates": skipped_duplicates,
+        "skipped_sos": skipped_sos,
+        "needs_review_count": needs_review_count,
+        "sos_medicines": sos_medicines,
+        "reminders": [_format_medicine_reminder(r, today) for r in created_rows],
+    }
+
+
+@router.put("/reminders/{reminder_id}", response_model=MedicineReminderResponse)
+def update_medicine_reminder(
+    reminder_id: int,
+    payload: MedicineReminderUpdate,
+    request: Request,
+    current_patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """Update a medicine reminder strictly owned by the authenticated patient."""
+    reminder = (
+        db.query(MedicineReminder)
+        .filter(
+            MedicineReminder.id == reminder_id,
+            MedicineReminder.patient_id == current_patient.id,
+        )
+        .first()
+    )
+    if not reminder:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicine reminder not found.")
+
+    today = get_hospital_today()
+    current_slots = normalize_slots(parse_json_list(reminder.times_of_day))
+    current_custom = parse_json_dict(reminder.custom_times)
+
+    if payload.medicine_name is not None:
+        reminder.medicine_name = payload.medicine_name.strip()
+    if payload.dosage is not None:
+        reminder.dosage = payload.dosage.strip() or None
+    if payload.frequency_label is not None:
+        reminder.frequency_label = payload.frequency_label.strip() or None
+    if payload.times_of_day is not None:
+        next_slots = normalize_slots(payload.times_of_day)
+        if not next_slots:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Select at least one valid dose slot.",
+            )
+        current_slots = next_slots
+        reminder.times_of_day = json.dumps(current_slots)
+    if payload.custom_times is not None or payload.times_of_day is not None:
+        merged_custom = {**current_custom, **(payload.custom_times or {})}
+        reminder.custom_times = json.dumps(normalize_custom_times(merged_custom, current_slots))
+
+    next_start = _parse_iso_date_field(payload.start_date, "start_date") if payload.start_date is not None else reminder.start_date
+    next_end = reminder.end_date
+    if payload.end_date is not None:
+        next_end = _parse_iso_date_field(payload.end_date, "end_date")
+    if next_end is not None and next_start is not None and next_end < next_start:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="end_date cannot be earlier than start_date.",
+        )
+    if next_start is not None:
+        reminder.start_date = next_start
+    reminder.end_date = next_end
+
+    if payload.instructions is not None:
+        reminder.instructions = payload.instructions.strip() or None
+    if payload.channel is not None:
+        reminder.channel = payload.channel
+    if payload.is_active is not None:
+        reminder.is_active = bool(payload.is_active)
+
+    db.commit()
+    db.refresh(reminder)
+
+    log_security_audit(
+        db,
+        actor_type="patient",
+        actor_id=current_patient.id,
+        action="update_medicine_reminder",
+        resource_type="medicine_reminder",
+        resource_id=str(reminder.id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    return _format_medicine_reminder(reminder, today)
+
+
+@router.patch("/reminders/{reminder_id}/taken", response_model=MedicineReminderResponse)
+def mark_medicine_reminder_taken(
+    reminder_id: int,
+    payload: MedicineReminderTakenRequest,
+    request: Request,
+    current_patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """Toggle a daily dose slot as taken/pending for an owned medicine reminder."""
+    reminder = (
+        db.query(MedicineReminder)
+        .filter(
+            MedicineReminder.id == reminder_id,
+            MedicineReminder.patient_id == current_patient.id,
+        )
+        .first()
+    )
+    if not reminder:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicine reminder not found.")
+
+    today = get_hospital_today()
+    target_date = _parse_iso_date_field(payload.date, "date") or today
+    if target_date > today or target_date < (today - timedelta(days=7)):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Dose logs can only be updated for today or the past 7 days.",
+        )
+
+    configured_slots = normalize_slots(parse_json_list(reminder.times_of_day))
+    if payload.slot not in configured_slots:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Slot '{payload.slot}' is not scheduled on this reminder.",
+        )
+
+    taken_log = prune_taken_log(parse_json_dict(reminder.taken_log_json), today)
+    date_key = target_date.isoformat()
+    day_slots = set(taken_log.get(date_key, []))
+    if payload.taken:
+        day_slots.add(payload.slot)
+        reminder.last_taken_at = get_hospital_now()
+    else:
+        day_slots.discard(payload.slot)
+
+    if day_slots:
+        taken_log[date_key] = normalize_slots(list(day_slots))
+    else:
+        taken_log.pop(date_key, None)
+
+    reminder.taken_log_json = json.dumps(taken_log)
+    db.commit()
+    db.refresh(reminder)
+
+    log_security_audit(
+        db,
+        actor_type="patient",
+        actor_id=current_patient.id,
+        action="mark_medicine_reminder_taken",
+        resource_type="medicine_reminder",
+        resource_id=str(reminder.id),
+        outcome="success",
+        detail=f"date={date_key} slot={payload.slot} taken={payload.taken}",
+        ip_address=get_client_ip(request),
+    )
+    return _format_medicine_reminder(reminder, today)
+
+
+@router.delete("/reminders/{reminder_id}")
+def delete_medicine_reminder(
+    reminder_id: int,
+    request: Request,
+    current_patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """Delete an owned medicine reminder (never touches the source prescription)."""
+    reminder = (
+        db.query(MedicineReminder)
+        .filter(
+            MedicineReminder.id == reminder_id,
+            MedicineReminder.patient_id == current_patient.id,
+        )
+        .first()
+    )
+    if not reminder:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicine reminder not found.")
+
+    db.delete(reminder)
+    db.commit()
+
+    log_security_audit(
+        db,
+        actor_type="patient",
+        actor_id=current_patient.id,
+        action="delete_medicine_reminder",
+        resource_type="medicine_reminder",
+        resource_id=str(reminder_id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    return {"status": "deleted", "id": reminder_id}

@@ -90,6 +90,7 @@ class Patient(Base):
     lab_reports = relationship("LabReport", back_populates="patient", order_by="LabReport.created_at.desc()")
     billing_invoices = relationship("BillingInvoice", back_populates="patient", order_by="BillingInvoice.created_at.desc()")
     family_members = relationship("FamilyMember", back_populates="owner_patient", order_by="FamilyMember.created_at.asc()")
+    medicine_reminders = relationship("MedicineReminder", back_populates="patient", order_by="MedicineReminder.created_at.desc()")
 
 
 class FamilyMember(Base):
@@ -490,3 +491,27 @@ class CommandAlertState(Base):
     acted_by_username = Column(String(60), nullable=True)
     acted_by_role = Column(String(20), nullable=True)
     acted_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+
+class MedicineReminder(Base):
+    __tablename__ = "medicine_reminders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    prescription_id = Column(Integer, ForeignKey("prescriptions.id"), nullable=True, index=True)
+    medicine_name = Column(String(120), nullable=False)
+    dosage = Column(String(60), nullable=True)
+    frequency_label = Column(String(60), nullable=True)
+    times_of_day = Column(Text, nullable=False, default='["morning"]')
+    custom_times = Column(Text, nullable=True)
+    start_date = Column(Date, nullable=False)
+    end_date = Column(Date, nullable=True)
+    instructions = Column(String(240), nullable=True)
+    channel = Column(String(20), default="in_app", nullable=False)  # "in_app" | "whatsapp"
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+    last_taken_at = Column(DateTime, nullable=True)
+    taken_log_json = Column(Text, nullable=False, default="{}")
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+    patient = relationship("Patient", back_populates="medicine_reminders")
+    prescription = relationship("Prescription")

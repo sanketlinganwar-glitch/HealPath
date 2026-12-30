@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from backend.config import get_hospital_now
 from backend.db import SessionLocal
-from backend.models import Appointment, NotificationLog, PatientOTP, RevokedToken, SecurityAuditLog
+from backend.models import Appointment, NotificationLog, PatientOTP, Prescription, RevokedToken, SecurityAuditLog
 from backend.services.notification import notification_service
 
 logger = logging.getLogger("healpath.scheduler")
@@ -29,6 +29,7 @@ _LAST_RUN_STATS: Dict[str, Any] = {
         "expired_holds_released": 0,
         "missed_appointments_marked": 0,
         "reminders_dispatched": 0,
+        "followup_reminders_dispatched": 0,
         "expired_otps_purged": 0,
         "expired_revoked_tokens_purged": 0,
         "aged_audit_logs_purged": 0,
@@ -170,6 +171,74 @@ def send_upcoming_appointment_reminders(db: Session, window_minutes: int = 60, n
     return dispatched
 
 
+def send_upcoming_followup_reminders(db: Session, days_ahead: int = 1, now=None) -> int:
+    """Dispatch idempotent follow-up reminders for prescriptions due within days_ahead."""
+    ref_now = now or get_hospital_now()
+    ref_date = ref_now.date()
+    upper_date = ref_date + timedelta(days=max(0, min(7, days_ahead)))
+    upcoming_rx = (
+        db.query(Prescription)
+        .filter(
+            Prescription.follow_up_date.isnot(None),
+            Prescription.follow_up_date >= ref_date,
+            Prescription.follow_up_date <= upper_date,
+        )
+        .all()
+    )
+    dispatched = 0
+    for rx in upcoming_rx:
+        patient = rx.patient
+        if not patient or not patient.phone:
+            continue
+        if not getattr(patient, "whatsapp_consent", True):
+            continue
+        if str(patient.phone).startswith("00") and len(str(patient.phone)) == 12:
+            continue
+        already_sent = (
+            db.query(NotificationLog.id)
+            .filter(
+                NotificationLog.reference_type == "prescription",
+                NotificationLog.reference_id == rx.id,
+                NotificationLog.event_type == "followup_reminder",
+                NotificationLog.status != "failed",
+            )
+            .first()
+        )
+        if already_sent:
+            continue
+
+        doc_name = rx.doctor.name if rx.doctor else "your doctor"
+        rx_num = rx.prescription_number or f"RX-{rx.id:04d}"
+        due_str = rx.follow_up_date.strftime("%d %b %Y")
+        body = (
+            f"Follow-Up Reminder: Sanjeevan Hospital recommends a follow-up visit with {doc_name} "
+            f"for prescription {rx_num} on {due_str}. Please book a convenient OPD slot in HealPath."
+        )
+        preferred_channel = (
+            "whatsapp"
+            if notification_service.is_live_whatsapp()
+            else ("sms" if notification_service.is_live_sms() else "whatsapp")
+        )
+        try:
+            with db.begin_nested():
+                log_entry = notification_service.dispatch(
+                    db,
+                    patient.phone,
+                    patient.name,
+                    preferred_channel,
+                    "followup_reminder",
+                    body,
+                    reference_type="prescription",
+                    reference_id=rx.id,
+                    auto_commit=False,
+                )
+            if log_entry is not None and log_entry.status not in ("failed", "skipped_optout"):
+                dispatched += 1
+        except Exception as exc:
+            logger.warning("Follow-up reminder dispatch failed (%s).", type(exc).__name__)
+    return dispatched
+
+
 def purge_expired_operational_records(
     db: Session,
     now=None,
@@ -229,6 +298,7 @@ def run_scheduler_cycle(db_session: Optional[Session] = None, now=None) -> Dict[
         "expired_holds_released": 0,
         "missed_appointments_marked": 0,
         "reminders_dispatched": 0,
+        "followup_reminders_dispatched": 0,
         "expired_otps_purged": 0,
         "expired_revoked_tokens_purged": 0,
         "aged_audit_logs_purged": 0,
@@ -238,6 +308,7 @@ def run_scheduler_cycle(db_session: Optional[Session] = None, now=None) -> Dict[
         counts["expired_holds_released"] = release_expired_slot_holds(db, now=ref_now)
         counts["missed_appointments_marked"] = process_missed_appointments(db, now=ref_now)
         counts["reminders_dispatched"] = send_upcoming_appointment_reminders(db, now=ref_now)
+        counts["followup_reminders_dispatched"] = send_upcoming_followup_reminders(db, now=ref_now)
         counts.update(purge_expired_operational_records(db, now=ref_now))
         db.commit()
     except Exception as exc:

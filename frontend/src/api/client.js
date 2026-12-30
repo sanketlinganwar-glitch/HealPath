@@ -318,6 +318,18 @@ export const getFamilyMembers = () => api.get('/api/patient/family').then(r => r
 export const createFamilyMember = (data) => api.post('/api/patient/family', data).then(r => r.data);
 export const updateFamilyMember = (id, data) => api.put(`/api/patient/family/${id}`, data).then(r => r.data);
 export const deleteFamilyMember = (id) => api.delete(`/api/patient/family/${id}`).then(r => r.data);
+export const getPatientReminders = (includeInactive = true) =>
+  api.get('/api/patient/reminders', { params: { include_inactive: includeInactive } }).then(r => r.data);
+export const createMedicineReminder = (data) =>
+  api.post('/api/patient/reminders', data).then(r => r.data);
+export const createRemindersFromPrescription = (rxId) =>
+  api.post(`/api/patient/reminders/from-prescription/${rxId}`).then(r => r.data);
+export const updateMedicineReminder = (id, data) =>
+  api.put(`/api/patient/reminders/${id}`, data).then(r => r.data);
+export const markReminderTaken = (id, slot, date = null, taken = true) =>
+  api.patch(`/api/patient/reminders/${id}/taken`, { slot, ...(date ? { date } : {}), taken }).then(r => r.data);
+export const deleteMedicineReminder = (id) =>
+  api.delete(`/api/patient/reminders/${id}`).then(r => r.data);
 export const getPatientWallet = () => api.get('/api/patient/wallet').then(r => r.data);
 export const getPatientTokens = () => api.get('/api/patient/tokens').then(r => r.data);
 export const getPatientAppointments = () => api.get('/api/patient/appointments').then(r => r.data);

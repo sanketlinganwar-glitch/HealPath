@@ -941,3 +941,94 @@ class CustomAlertCreateRequest(BaseModel):
     description: str = Field(..., min_length=3, max_length=350)
     severity: ALERT_SEVERITY_LITERAL = "high"
     category: ALERT_CATEGORY_LITERAL = "facility_stock"
+
+
+# --- Medicine Reminders & Follow-Up Alert Schemas ---
+REMINDER_SLOT_LITERAL = Literal["morning", "afternoon", "evening", "night"]
+REMINDER_CHANNEL_LITERAL = Literal["in_app", "whatsapp"]
+
+
+class MedicineReminderCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    medicine_name: str = Field(..., min_length=2, max_length=120)
+    dosage: Optional[str] = Field(default=None, max_length=60)
+    frequency_label: Optional[str] = Field(default=None, max_length=60)
+    times_of_day: List[REMINDER_SLOT_LITERAL] = Field(..., min_length=1, max_length=4)
+    custom_times: Optional[Dict[REMINDER_SLOT_LITERAL, str]] = None
+    start_date: Optional[str] = Field(default=None, description="YYYY-MM-DD")
+    end_date: Optional[str] = Field(default=None, description="YYYY-MM-DD")
+    instructions: Optional[str] = Field(default=None, max_length=240)
+    channel: REMINDER_CHANNEL_LITERAL = "in_app"
+    prescription_id: Optional[int] = Field(default=None, ge=1)
+
+
+class MedicineReminderUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    medicine_name: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    dosage: Optional[str] = Field(default=None, max_length=60)
+    frequency_label: Optional[str] = Field(default=None, max_length=60)
+    times_of_day: Optional[List[REMINDER_SLOT_LITERAL]] = Field(default=None, min_length=1, max_length=4)
+    custom_times: Optional[Dict[REMINDER_SLOT_LITERAL, str]] = None
+    start_date: Optional[str] = Field(default=None, description="YYYY-MM-DD")
+    end_date: Optional[str] = Field(default=None, description="YYYY-MM-DD")
+    instructions: Optional[str] = Field(default=None, max_length=240)
+    channel: Optional[REMINDER_CHANNEL_LITERAL] = None
+    is_active: Optional[bool] = None
+
+
+class MedicineReminderTakenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    slot: REMINDER_SLOT_LITERAL
+    date: Optional[str] = Field(default=None, description="YYYY-MM-DD")
+    taken: bool = True
+
+
+class MedicineReminderResponse(BaseModel):
+    id: int
+    patient_id: int
+    prescription_id: Optional[int] = None
+    prescription_number: Optional[str] = None
+    medicine_name: str
+    dosage: Optional[str] = None
+    frequency_label: Optional[str] = None
+    times_of_day: List[str] = Field(default_factory=list)
+    custom_times: Dict[str, str] = Field(default_factory=dict)
+    start_date: str
+    end_date: Optional[str] = None
+    instructions: Optional[str] = None
+    channel: str
+    is_active: bool
+    is_due_today: bool = False
+    taken_today_slots: List[str] = Field(default_factory=list)
+    last_taken_at: Optional[str] = None
+    created_at: str
+
+
+class FollowUpAlertResponse(BaseModel):
+    prescription_id: int
+    prescription_number: str
+    doctor_name: str
+    department_name: str
+    diagnosis: str
+    follow_up_date: str
+    days_remaining: int
+    urgency: Literal["today", "soon", "upcoming"]
+
+
+class PatientRemindersBundleResponse(BaseModel):
+    today_date: str
+    reminders: List[MedicineReminderResponse]
+    follow_ups: List[FollowUpAlertResponse]
+    stats: Dict[str, int]
+
+
+class FromPrescriptionRemindersResponse(BaseModel):
+    created: int
+    skipped_duplicates: int
+    skipped_sos: int
+    needs_review_count: int
+    sos_medicines: List[str] = Field(default_factory=list)
+    reminders: List[MedicineReminderResponse] = Field(default_factory=list)

@@ -318,6 +318,9 @@ def migrate_db(eng):
             ("appointments", {"razorpay_payment_id"}, "CREATE INDEX IF NOT EXISTS ix_appointments_razorpay_payment_id ON appointments (razorpay_payment_id)"),
             ("appointments", {"family_member_id"}, "CREATE INDEX IF NOT EXISTS ix_appointments_family_member_id ON appointments (family_member_id)"),
             ("family_members", {"owner_patient_id"}, "CREATE INDEX IF NOT EXISTS ix_family_members_owner_patient_id ON family_members (owner_patient_id)"),
+            ("medicine_reminders", {"patient_id"}, "CREATE INDEX IF NOT EXISTS ix_medicine_reminders_patient_id ON medicine_reminders (patient_id)"),
+            ("medicine_reminders", {"prescription_id"}, "CREATE INDEX IF NOT EXISTS ix_medicine_reminders_prescription_id ON medicine_reminders (prescription_id)"),
+            ("medicine_reminders", {"is_active"}, "CREATE INDEX IF NOT EXISTS ix_medicine_reminders_is_active ON medicine_reminders (is_active)"),
             ("notification_logs", {"meta_message_id"}, "CREATE INDEX IF NOT EXISTS ix_notification_logs_meta_message_id ON notification_logs (meta_message_id)"),
         ]
         for tbl_name, req_cols, ddl in index_specs:

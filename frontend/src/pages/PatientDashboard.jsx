@@ -2,7 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LabReportAnalyzerPanel } from '../components/LabReportAnalyzerPanel';
 import { FamilyProfilesPanel } from '../components/FamilyProfilesPanel';
-import { getMyLabReports, getMyBillingInvoices, getFamilyMembers } from '../api/client';
+import { MedicineRemindersPanel } from '../components/MedicineRemindersPanel';
+import {
+  getMyLabReports,
+  getMyBillingInvoices,
+  getFamilyMembers,
+  getPatientReminders,
+  createRemindersFromPrescription,
+} from '../api/client';
 import QRCode from 'qrcode';
 import {
   HeartPulse,
@@ -30,7 +37,9 @@ import {
   Check,
   Info,
   CalendarCheck,
-  Users
+  Users,
+  Pill,
+  CalendarClock
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -54,21 +63,29 @@ export function PatientDashboard() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const VALID_TABS = ['overview', 'prescriptions', 'history', 'appointments', 'reports', 'reminders', 'family', 'card'];
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
-    ['overview', 'prescriptions', 'history', 'appointments', 'reports', 'family', 'card'].includes(initialTab)
+    VALID_TABS.includes(initialTab)
       ? initialTab
       : 'overview'
-  ); // 'overview' | 'prescriptions' | 'history' | 'appointments' | 'reports' | 'family' | 'card'
+  ); // 'overview' | 'prescriptions' | 'history' | 'appointments' | 'reports' | 'reminders' | 'family' | 'card'
 
   useEffect(() => {
     const urlTab = searchParams.get('tab');
-    if (['overview', 'prescriptions', 'history', 'appointments', 'reports', 'family', 'card'].includes(urlTab)) {
+    if (VALID_TABS.includes(urlTab)) {
       setActiveTab(urlTab);
     }
   }, [searchParams]);
   const [labStats, setLabStats] = useState({ total: 0, flagged: 0 });
   const [familyCount, setFamilyCount] = useState(0);
+  const [remindersSummary, setRemindersSummary] = useState({
+    pendingToday: 0,
+    dueSoonFollowUps: 0,
+    upcomingFollowUps: [],
+  });
+  const [remindersRefreshKey, setRemindersRefreshKey] = useState(0);
+  const [creatingFromRxId, setCreatingFromRxId] = useState(null);
   const [myInvoices, setMyInvoices] = useState([]);
   const [showAllInvoices, setShowAllInvoices] = useState(false);
 
@@ -114,6 +131,17 @@ export function PatientDashboard() {
     getFamilyMembers()
       .then((famList) => {
         if (Array.isArray(famList)) setFamilyCount(famList.length);
+      })
+      .catch(() => { });
+    getPatientReminders(true)
+      .then((bundle) => {
+        if (bundle?.stats) {
+          setRemindersSummary({
+            pendingToday: bundle.stats.pending_today_doses || 0,
+            dueSoonFollowUps: bundle.stats.due_soon_follow_ups || 0,
+            upcomingFollowUps: Array.isArray(bundle.follow_ups) ? bundle.follow_ups : [],
+          });
+        }
       })
       .catch(() => { });
   }, [isAuthenticated, user?.role]);
@@ -306,6 +334,38 @@ export function PatientDashboard() {
     }
   };
 
+  const handleCreateRemindersFromRx = async (rx) => {
+    if (!rx?.id) return;
+    setCreatingFromRxId(rx.id);
+    try {
+      const res = await createRemindersFromPrescription(rx.id);
+      const parts = [];
+      if (res.created > 0) parts.push(`${res.created} reminder${res.created === 1 ? '' : 's'} created`);
+      if (res.skipped_duplicates > 0) parts.push(`${res.skipped_duplicates} already active`);
+      if (res.skipped_sos > 0) parts.push(`${res.skipped_sos} SOS/PRN skipped`);
+      const baseMsg = parts.length ? parts.join(' • ') : 'No scheduled medicines found on this prescription.';
+      const suffix = res.needs_review_count > 0 ? ' Please verify timings against your printed prescription.' : '';
+      showToast(baseMsg + suffix, res.created > 0 ? 'success' : 'info');
+      setRemindersRefreshKey((k) => k + 1);
+      const updated = await getPatientReminders(true).catch(() => null);
+      if (updated?.stats) {
+        setRemindersSummary({
+          pendingToday: updated.stats.pending_today_doses || 0,
+          dueSoonFollowUps: updated.stats.due_soon_follow_ups || 0,
+          upcomingFollowUps: Array.isArray(updated.follow_ups) ? updated.follow_ups : [],
+        });
+      }
+      if (res.created > 0) {
+        setSelectedRx(null);
+        switchTab('reminders');
+      }
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Could not create reminders from prescription.', 'error');
+    } finally {
+      setCreatingFromRxId(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center space-y-3">
@@ -452,21 +512,21 @@ export function PatientDashboard() {
       )}
 
       {/* 3. NAVIGATION TABS */}
-      <div className="flex items-center space-x-2 border-b border-slate-200 overflow-x-auto pb-1 text-sm font-bold scrollbar-none">
+      <div className="flex items-center space-x-1.5 border-b border-slate-200 overflow-x-auto pb-1 text-sm font-bold scrollbar-none">
         <button
           onClick={() => switchTab('overview')}
-          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'overview'
+          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'overview'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
         >
           <Activity className="w-4 h-4 text-teal-600" />
-          <span>Wallet Overview</span>
+          <span>Overview</span>
         </button>
 
         <button
           onClick={() => switchTab('prescriptions')}
-          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'prescriptions'
+          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'prescriptions'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
@@ -477,18 +537,18 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('history')}
-          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'history'
+          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'history'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
         >
           <Clock className="w-4 h-4 text-cyan-600" />
-          <span>Medical Timeline ({total_visits || 0})</span>
+          <span>Timeline ({total_visits || 0})</span>
         </button>
 
         <button
           onClick={() => switchTab('appointments')}
-          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'appointments'
+          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'appointments'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
@@ -499,7 +559,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('reports')}
-          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reports'
+          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reports'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
@@ -514,8 +574,24 @@ export function PatientDashboard() {
         </button>
 
         <button
+          onClick={() => switchTab('reminders')}
+          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reminders'
+            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+        >
+          <Pill className="w-4 h-4 text-amber-600" />
+          <span>Reminders</span>
+          {(remindersSummary.pendingToday > 0 || remindersSummary.dueSoonFollowUps > 0) && (
+            <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+              {remindersSummary.pendingToday + remindersSummary.dueSoonFollowUps}
+            </span>
+          )}
+        </button>
+
+        <button
           onClick={() => switchTab('family')}
-          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'family'
+          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'family'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
@@ -526,13 +602,13 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('card')}
-          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'card'
+          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'card'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
         >
           <QrCode className="w-4 h-4 text-purple-600" />
-          <span>Health ID Card</span>
+          <span>Health ID</span>
         </button>
       </div>
 
@@ -633,6 +709,39 @@ export function PatientDashboard() {
               </div>
             </div>
           </div>
+
+          {/* Upcoming Follow-Up Alert Banner */}
+          {remindersSummary.upcomingFollowUps.length > 0 && (
+            <div className="bg-amber-50 rounded-3xl border border-amber-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+              <div className="flex items-start space-x-3.5">
+                <div className="w-11 h-11 rounded-2xl bg-amber-600 text-white flex items-center justify-center shrink-0">
+                  <CalendarClock className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                    Upcoming Follow-Up: {remindersSummary.upcomingFollowUps[0].doctor_name}
+                  </h3>
+                  <p className="text-xs text-slate-700 mt-0.5">
+                    {remindersSummary.upcomingFollowUps[0].prescription_number} &bull; Due{' '}
+                    <strong>
+                      {new Date(`${remindersSummary.upcomingFollowUps[0].follow_up_date}T00:00:00`).toLocaleDateString([], { dateStyle: 'medium' })}
+                    </strong>
+                    {remindersSummary.upcomingFollowUps.length > 1
+                      ? ` (+${remindersSummary.upcomingFollowUps.length - 1} more)`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => switchTab('reminders')}
+                className="px-4 py-2.5 rounded-xl bg-[#003B4D] hover:bg-[#002633] text-white text-xs font-extrabold inline-flex items-center justify-center space-x-1.5 shrink-0 touch-target"
+              >
+                <span>Open Reminders</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
 
           {/* AI Lab Report Analyzer Highlight Banner */}
           <div className="bg-gradient-to-r from-cyan-50 via-teal-50 to-white rounded-3xl border border-cyan-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
@@ -883,20 +992,31 @@ export function PatientDashboard() {
                     </p>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                     <button
                       onClick={() => setSelectedRx(rx)}
-                      className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
+                      className="px-3 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
                     >
                       View Medicines ({rx.medicines?.length || 0})
                     </button>
-                    <button
-                      onClick={() => handleDownloadPdf(rx.id, rx.prescription_number)}
-                      className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-sm flex items-center space-x-1.5 transition"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download PDF</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={creatingFromRxId === rx.id}
+                        onClick={() => handleCreateRemindersFromRx(rx)}
+                        className="px-3 py-2 rounded-xl text-xs font-bold text-[#003B4D] bg-[#EEF5F8] hover:bg-[#DCECF2] border border-[#CFE1E8] flex items-center space-x-1 transition disabled:opacity-50"
+                      >
+                        <Pill className="w-3.5 h-3.5 text-[#0B6E87]" />
+                        <span>{creatingFromRxId === rx.id ? 'Creating...' : 'Set Reminders'}</span>
+                      </button>
+                      <button
+                        onClick={() => handleDownloadPdf(rx.id, rx.prescription_number)}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-sm flex items-center space-x-1.5 transition"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>PDF</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1080,6 +1200,22 @@ export function PatientDashboard() {
       )}
 
       {/* --- TAB 5: DIGITAL HEALTH ID CARD --- */}
+      {activeTab === 'reminders' && (
+        <MedicineRemindersPanel
+          refreshKey={remindersRefreshKey}
+          onBundleChange={(bundle) => {
+            if (bundle?.stats) {
+              setRemindersSummary({
+                pendingToday: bundle.stats.pending_today_doses || 0,
+                dueSoonFollowUps: bundle.stats.due_soon_follow_ups || 0,
+                upcomingFollowUps: Array.isArray(bundle.follow_ups) ? bundle.follow_ups : [],
+              });
+            }
+          }}
+          onOpenPrescriptions={() => switchTab('prescriptions')}
+        />
+      )}
+
       {activeTab === 'family' && (
         <FamilyProfilesPanel
           primaryPatient={walletData?.patient}
@@ -1377,14 +1513,25 @@ export function PatientDashboard() {
               )}
             </div>
 
-            <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
-              <button
-                onClick={() => handleDownloadPdf(selectedRx.id, selectedRx.prescription_number)}
-                className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center space-x-1.5"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download Official PDF</span>
-              </button>
+            <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => handleDownloadPdf(selectedRx.id, selectedRx.prescription_number)}
+                  className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center space-x-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download Official PDF</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={creatingFromRxId === selectedRx.id}
+                  onClick={() => handleCreateRemindersFromRx(selectedRx)}
+                  className="px-4 py-2 bg-[#EEF5F8] hover:bg-[#DCECF2] text-[#003B4D] border border-[#CFE1E8] text-xs font-bold rounded-xl flex items-center space-x-1.5 disabled:opacity-50"
+                >
+                  <Pill className="w-3.5 h-3.5 text-[#0B6E87]" />
+                  <span>{creatingFromRxId === selectedRx.id ? 'Creating...' : 'Set Medicine Reminders'}</span>
+                </button>
+              </div>
               <button
                 onClick={() => setSelectedRx(null)}
                 className="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl"
