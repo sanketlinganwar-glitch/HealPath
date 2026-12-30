@@ -378,12 +378,16 @@ export function DoctorsInfoPage() {
                       <span className="font-bold text-slate-800">{doc.registration_number || (statusCfg.isVerified ? 'MMC Verified' : 'Verification Pending')}</span>
                     </div>
 
-                    <div className="flex items-center justify-between text-slate-600">
+                    <div className="flex items-center justify-between text-slate-600 gap-2">
                       <span className="text-[11px] font-medium text-slate-400">{t('docRoom')}</span>
-                      <span className="font-bold text-teal-700 flex items-center space-x-1">
-                        <MapPin className="w-3.5 h-3.5" />
+                      <Link
+                        to={`/floor-map?room=${encodeURIComponent(doc.room || '')}`}
+                        className="font-bold text-teal-700 hover:text-[#003B4D] hover:underline flex items-center space-x-1 text-right"
+                        title="Open room on Hospital Floor Map"
+                      >
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
                         <span>{doc.room}</span>
-                      </span>
+                      </Link>
                     </div>
 
                     <div className="flex items-center justify-between text-slate-600">
@@ -478,9 +482,16 @@ export function DoctorsInfoPage() {
                 <span className="text-slate-400">Hospital Facility:</span>
                 <span className="font-bold">Sanjeevan Multispecialty Hospital, Yavatmal</span>
               </div>
-              <div className="flex items-center justify-between text-slate-700">
+              <div className="flex items-center justify-between text-slate-700 gap-2">
                 <span className="text-slate-400">Consultation Room:</span>
-                <span className="font-bold text-teal-700">{selectedDoctorProfile.room}</span>
+                <Link
+                  to={`/floor-map?room=${encodeURIComponent(selectedDoctorProfile.room || '')}`}
+                  onClick={() => setSelectedDoctorProfile(null)}
+                  className="font-bold text-teal-700 hover:underline inline-flex items-center gap-1"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>{selectedDoctorProfile.room}</span>
+                </Link>
               </div>
               <div className="flex items-center justify-between text-slate-700">
                 <span className="text-slate-400">OPD Shift Hours:</span>

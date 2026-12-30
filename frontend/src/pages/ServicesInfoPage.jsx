@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Stethoscope, Users, Clock, Calendar, ArrowRight, RefreshCw } from 'lucide-react';
+import { Stethoscope, Users, Clock, Calendar, ArrowRight, RefreshCw, MapPin } from 'lucide-react';
 import { getDepartments, getDoctors } from '../api/client';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -31,13 +31,22 @@ export function ServicesInfoPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
-      <div className="space-y-2">
-        <span className="inline-flex items-center space-x-1.5 text-xs font-extrabold uppercase tracking-wider text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1 rounded-full">
-          <Stethoscope className="w-3.5 h-3.5" />
-          <span>{t('publicInfoBadge')}</span>
-        </span>
-        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">{t('servicesPageTitle')}</h1>
-        <p className="text-sm text-slate-600 max-w-2xl">{t('servicesPageLead')}</p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-2">
+          <span className="inline-flex items-center space-x-1.5 text-xs font-extrabold uppercase tracking-wider text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1 rounded-full">
+            <Stethoscope className="w-3.5 h-3.5" />
+            <span>{t('publicInfoBadge')}</span>
+          </span>
+          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">{t('servicesPageTitle')}</h1>
+          <p className="text-sm text-slate-600 max-w-2xl">{t('servicesPageLead')}</p>
+        </div>
+        <Link
+          to="/floor-map"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#003B4D] hover:bg-[#002633] text-white text-xs font-bold shadow-sm transition shrink-0 self-start"
+        >
+          <MapPin className="w-4 h-4 text-[#FDB931]" />
+          <span>Interactive Floor Map</span>
+        </Link>
       </div>
 
       {loading ? (

@@ -307,6 +307,7 @@ export function Navbar({ onMobileMenuChange }) {
               { path: '/patient', label: t('patientModule') || 'OPD Token Registration', icon: Activity, iconColor: 'text-teal-600' },
               { path: '/voice', label: t('voiceAssistantTitle') || 'Voice Assistant', icon: Mic, iconColor: 'text-purple-600', activeClass: 'bg-purple-50 text-purple-800 font-bold' },
               { path: '/queue-tv-nordic', label: t('displayBoard') || 'Queue Board', icon: Monitor, iconColor: 'text-slate-500' },
+              { path: '/floor-map', label: 'Floor Map & Rooms', icon: MapPin, iconColor: 'text-[#0B6E87]' },
               { path: '/checkin', label: 'QR Self Check-In', icon: QrCode, iconColor: 'text-purple-600', activeClass: 'bg-purple-50 text-purple-800 font-bold' },
             ].map((item) => {
               const Icon = item.icon;

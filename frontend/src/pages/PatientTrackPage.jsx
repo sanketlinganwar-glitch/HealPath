@@ -279,9 +279,18 @@ export function PatientTrackPage() {
             {tokenData.token_number}
           </div>
           {tokenData.room && (
-            <div className="inline-flex items-center space-x-2 px-4 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-sm font-bold mt-2 animate-bounce">
-              <MapPin className="w-4 h-4 text-emerald-300" />
-              <span>Proceed to {tokenData.room} ({tokenData.doctor_name})</span>
+            <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+              <div className="inline-flex items-center space-x-2 px-4 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-sm font-bold animate-bounce">
+                <MapPin className="w-4 h-4 text-emerald-300" />
+                <span>Proceed to {tokenData.room} ({tokenData.doctor_name})</span>
+              </div>
+              <Link
+                to={`/floor-map?room=${encodeURIComponent(tokenData.room)}`}
+                className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold transition"
+              >
+                <MapPin className="w-3.5 h-3.5 text-[#FDB931]" />
+                <span>Room Map</span>
+              </Link>
             </div>
           )}
         </div>

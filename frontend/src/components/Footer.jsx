@@ -139,6 +139,12 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/floor-map" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Hospital Floor Map &amp; Rooms</span>
+                </Link>
+              </li>
+              <li>
                 <Link to="/voice" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#FDB931]" />
                   <span>Multilingual Care Assistant (MR / HI / EN)</span>
