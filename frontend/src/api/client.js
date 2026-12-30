@@ -314,6 +314,10 @@ export const verifyPatientOtp = (phone, otp, name = null) =>
 export const patientLogin = (phone, otp) => api.post('/api/patient/auth/login', { phone, otp }).then(r => r.data);
 export const getPatientProfile = () => api.get('/api/patient/profile').then(r => r.data);
 export const updatePatientProfile = (data) => api.put('/api/patient/profile', data).then(r => r.data);
+export const getFamilyMembers = () => api.get('/api/patient/family').then(r => r.data);
+export const createFamilyMember = (data) => api.post('/api/patient/family', data).then(r => r.data);
+export const updateFamilyMember = (id, data) => api.put(`/api/patient/family/${id}`, data).then(r => r.data);
+export const deleteFamilyMember = (id) => api.delete(`/api/patient/family/${id}`).then(r => r.data);
 export const getPatientWallet = () => api.get('/api/patient/wallet').then(r => r.data);
 export const getPatientTokens = () => api.get('/api/patient/tokens').then(r => r.data);
 export const getPatientAppointments = () => api.get('/api/patient/appointments').then(r => r.data);

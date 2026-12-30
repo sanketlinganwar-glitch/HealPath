@@ -5,8 +5,11 @@ from sqlalchemy.orm import Session
 
 from backend.config import get_hospital_now, get_hospital_today
 from backend.db import get_db
-from backend.models import Patient, Token, Appointment, Prescription
+from backend.models import Patient, FamilyMember, Token, Appointment, Prescription
 from backend.schemas import (
+    FamilyMemberCreate,
+    FamilyMemberResponse,
+    FamilyMemberUpdate,
     GoogleAuthRequest,
     LogoutRequest,
     PatientOTPRequest,
@@ -666,3 +669,182 @@ def get_patient_digital_wallet(
         "tokens_history": tokens_serialized,
         "medical_history_summary": medical_timeline,
     }
+
+
+MAX_FAMILY_MEMBERS_PER_ACCOUNT = 10
+
+
+def _format_family_member(member: FamilyMember) -> dict:
+    return {
+        "id": member.id,
+        "owner_patient_id": member.owner_patient_id,
+        "name": member.name,
+        "relation": member.relation,
+        "age": member.age,
+        "gender": member.gender,
+        "uhid": member.uhid,
+        "blood_group": member.blood_group,
+        "allergies": member.allergies,
+        "medical_history": member.medical_history,
+        "is_active": bool(member.is_active),
+        "created_at": member.created_at.isoformat() if member.created_at else "",
+    }
+
+
+@router.get("/family", response_model=List[FamilyMemberResponse])
+def list_family_members(
+    current_patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """List active dependent family profiles strictly scoped to the logged-in patient."""
+    members = (
+        db.query(FamilyMember)
+        .filter(
+            FamilyMember.owner_patient_id == current_patient.id,
+            FamilyMember.is_active.is_(True),
+        )
+        .order_by(FamilyMember.created_at.asc())
+        .all()
+    )
+    return [_format_family_member(m) for m in members]
+
+
+@router.post("/family", response_model=FamilyMemberResponse, status_code=status.HTTP_201_CREATED)
+def create_family_member(
+    payload: FamilyMemberCreate,
+    request: Request,
+    current_patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """Add a dependent family profile under the authenticated patient's single login."""
+    active_count = (
+        db.query(FamilyMember)
+        .filter(
+            FamilyMember.owner_patient_id == current_patient.id,
+            FamilyMember.is_active.is_(True),
+        )
+        .count()
+    )
+    if active_count >= MAX_FAMILY_MEMBERS_PER_ACCOUNT:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Maximum {MAX_FAMILY_MEMBERS_PER_ACCOUNT} active family profiles allowed per account.",
+        )
+
+    member = FamilyMember(
+        owner_patient_id=current_patient.id,
+        name=payload.name.strip(),
+        relation=payload.relation,
+        age=payload.age,
+        gender=payload.gender,
+        blood_group=payload.blood_group,
+        allergies=payload.allergies.strip() if payload.allergies else None,
+        medical_history=payload.medical_history.strip() if payload.medical_history else None,
+        is_active=True,
+        created_at=get_hospital_now(),
+    )
+    db.add(member)
+    db.flush()
+    member.uhid = f"SH-445001-F{member.id:04d}"
+    db.commit()
+    db.refresh(member)
+
+    log_security_audit(
+        db,
+        actor_type="patient",
+        actor_id=current_patient.id,
+        action="create_family_member",
+        resource_type="family_member",
+        resource_id=str(member.id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    return _format_family_member(member)
+
+
+@router.put("/family/{member_id}", response_model=FamilyMemberResponse)
+def update_family_member(
+    member_id: int,
+    payload: FamilyMemberUpdate,
+    request: Request,
+    current_patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """Update a dependent family profile owned strictly by the authenticated patient."""
+    member = (
+        db.query(FamilyMember)
+        .filter(
+            FamilyMember.id == member_id,
+            FamilyMember.owner_patient_id == current_patient.id,
+            FamilyMember.is_active.is_(True),
+        )
+        .first()
+    )
+    if not member:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family member not found.")
+
+    if payload.name is not None:
+        member.name = payload.name.strip()
+    if payload.relation is not None:
+        member.relation = payload.relation
+    if payload.age is not None:
+        member.age = payload.age
+    if payload.gender is not None:
+        member.gender = payload.gender
+    if payload.blood_group is not None:
+        member.blood_group = payload.blood_group
+    if payload.allergies is not None:
+        member.allergies = payload.allergies.strip() or None
+    if payload.medical_history is not None:
+        member.medical_history = payload.medical_history.strip() or None
+
+    db.commit()
+    db.refresh(member)
+
+    log_security_audit(
+        db,
+        actor_type="patient",
+        actor_id=current_patient.id,
+        action="update_family_member",
+        resource_type="family_member",
+        resource_id=str(member.id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    return _format_family_member(member)
+
+
+@router.delete("/family/{member_id}")
+def delete_family_member(
+    member_id: int,
+    request: Request,
+    current_patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """Soft-delete a dependent profile so historical appointments remain intact."""
+    member = (
+        db.query(FamilyMember)
+        .filter(
+            FamilyMember.id == member_id,
+            FamilyMember.owner_patient_id == current_patient.id,
+            FamilyMember.is_active.is_(True),
+        )
+        .first()
+    )
+    if not member:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Family member not found.")
+
+    member.is_active = False
+    db.commit()
+
+    log_security_audit(
+        db,
+        actor_type="patient",
+        actor_id=current_patient.id,
+        action="delete_family_member",
+        resource_type="family_member",
+        resource_id=str(member.id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    return {"status": "deleted", "id": member.id}

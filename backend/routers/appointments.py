@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from backend.config import get_app_timezone, get_hospital_now, get_hospital_today
 from backend.db import get_db
-from backend.models import Department, Doctor, Patient, Appointment, Token, Message, User
+from backend.models import Department, Doctor, Patient, FamilyMember, Appointment, Token, Message, User
 from backend.schemas import (
     AppointmentSlot,
     AppointmentBookRequest,
@@ -366,7 +366,38 @@ def book_appointment(
                     "age": 0,
                     "gender": "other",
                 }
+                resp["family_member_id"] = None
+                resp["family_member_name"] = None
+                resp["family_member_relation"] = None
             return resp
+
+    # 1b. Validate optional Family Member dependent ownership (strict IDOR guard)
+    selected_family_member: Optional[FamilyMember] = None
+    if payload.family_member_id is not None:
+        if not actor or actor["type"] != "patient":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Please sign in to book an appointment for a saved family member.",
+            )
+        selected_family_member = (
+            db.query(FamilyMember)
+            .filter(
+                FamilyMember.id == payload.family_member_id,
+                FamilyMember.owner_patient_id == actor["patient"].id,
+                FamilyMember.is_active.is_(True),
+            )
+            .first()
+        )
+        if not selected_family_member:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Selected family profile was not found in your account.",
+            )
+        if payload.phone != actor["patient"].phone:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Appointments for a saved family profile must use your verified account phone number.",
+            )
 
     # 2. Prevent double booking & honor/validate TTL slot holds (#16)
     now = get_hospital_now()
@@ -406,16 +437,23 @@ def book_appointment(
             detail=f"This time slot ({slot_dt.strftime('%d %b %I:%M %p')}) is already booked or temporarily held. Please select another slot."
         )
 
-    # 3. Prevent duplicate active booking by same patient on same doctor & date (mask details unless authorized)
+    # 3. Prevent duplicate active booking by same person (Self or same family member) on same doctor & date
     start_of_day = datetime(slot_dt.year, slot_dt.month, slot_dt.day, 0, 0, 0)
     end_of_day = datetime(slot_dt.year, slot_dt.month, slot_dt.day, 23, 59, 59)
-    patient_conflict = db.query(Appointment).join(Patient).filter(
+    patient_conflict_q = db.query(Appointment).join(Patient).filter(
         Patient.phone == payload.phone,
         Appointment.doctor_id == doctor.id,
         Appointment.slot_time >= start_of_day,
         Appointment.slot_time <= end_of_day,
-        Appointment.status.in_(["booked", "checked_in"])
-    ).first()
+        Appointment.status.in_(["booked", "checked_in"]),
+    )
+    if selected_family_member is not None:
+        patient_conflict_q = patient_conflict_q.filter(
+            Appointment.family_member_id == selected_family_member.id
+        )
+    else:
+        patient_conflict_q = patient_conflict_q.filter(Appointment.family_member_id.is_(None))
+    patient_conflict = patient_conflict_q.first()
 
     if patient_conflict:
         conflict_detail = (
@@ -425,7 +463,7 @@ def book_appointment(
         )
         raise HTTPException(status_code=409, detail=conflict_detail)
 
-    # 4. Find or create patient (never overwrite existing demographics unauthenticated)
+    # 4. Find or create patient (never overwrite primary demographics unauthenticated or when booking for a dependent)
     patient = db.query(Patient).filter(Patient.phone == payload.phone).first()
     matched_existing_patient = bool(patient)
     can_update_patient = bool(
@@ -441,7 +479,7 @@ def book_appointment(
         )
         db.add(patient)
         db.flush()
-    elif can_update_patient:
+    elif can_update_patient and selected_family_member is None:
         patient.name = payload.name
         patient.age = payload.age
         patient.gender = payload.gender
@@ -450,6 +488,7 @@ def book_appointment(
     if matched_hold:
         appointment = matched_hold
         appointment.patient_id = patient.id
+        appointment.family_member_id = selected_family_member.id if selected_family_member else None
         appointment.status = "booked"
         appointment.notes = payload.notes
         appointment.source = payload.source or "online"
@@ -461,6 +500,7 @@ def book_appointment(
         appt_code = f"APT-{dept.code}-{secrets.token_hex(6).upper()}"
         appointment = Appointment(
             patient_id=patient.id,
+            family_member_id=selected_family_member.id if selected_family_member else None,
             department_id=dept.id,
             doctor_id=doctor.id,
             slot_time=slot_dt,
@@ -913,5 +953,8 @@ def format_appointment_response(appt: Appointment) -> dict:
         "razorpay_order_id": appt.razorpay_order_id,
         "razorpay_payment_id": appt.razorpay_payment_id,
         "created_at": appt.created_at.isoformat() if appt.created_at else "",
-        "qr_tracking_url": f"#/patient/track/{appt.id}?type=appointment"
+        "qr_tracking_url": f"#/patient/track/{appt.id}?type=appointment",
+        "family_member_id": appt.family_member_id,
+        "family_member_name": appt.family_member.name if appt.family_member else None,
+        "family_member_relation": appt.family_member.relation if appt.family_member else None,
     }

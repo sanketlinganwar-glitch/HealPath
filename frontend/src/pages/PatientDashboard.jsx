@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LabReportAnalyzerPanel } from '../components/LabReportAnalyzerPanel';
-import { getMyLabReports, getMyBillingInvoices } from '../api/client';
+import { FamilyProfilesPanel } from '../components/FamilyProfilesPanel';
+import { getMyLabReports, getMyBillingInvoices, getFamilyMembers } from '../api/client';
 import QRCode from 'qrcode';
 import {
   HeartPulse,
@@ -28,7 +29,8 @@ import {
   Bell,
   Check,
   Info,
-  CalendarCheck
+  CalendarCheck,
+  Users
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -54,18 +56,19 @@ export function PatientDashboard() {
 
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
-    ['overview', 'prescriptions', 'history', 'appointments', 'reports', 'card'].includes(initialTab)
+    ['overview', 'prescriptions', 'history', 'appointments', 'reports', 'family', 'card'].includes(initialTab)
       ? initialTab
       : 'overview'
-  ); // 'overview' | 'prescriptions' | 'history' | 'appointments' | 'reports' | 'card'
+  ); // 'overview' | 'prescriptions' | 'history' | 'appointments' | 'reports' | 'family' | 'card'
 
   useEffect(() => {
     const urlTab = searchParams.get('tab');
-    if (['overview', 'prescriptions', 'history', 'appointments', 'reports', 'card'].includes(urlTab)) {
+    if (['overview', 'prescriptions', 'history', 'appointments', 'reports', 'family', 'card'].includes(urlTab)) {
       setActiveTab(urlTab);
     }
   }, [searchParams]);
   const [labStats, setLabStats] = useState({ total: 0, flagged: 0 });
+  const [familyCount, setFamilyCount] = useState(0);
   const [myInvoices, setMyInvoices] = useState([]);
   const [showAllInvoices, setShowAllInvoices] = useState(false);
 
@@ -106,6 +109,11 @@ export function PatientDashboard() {
     getMyBillingInvoices()
       .then((invList) => {
         if (Array.isArray(invList)) setMyInvoices(invList);
+      })
+      .catch(() => { });
+    getFamilyMembers()
+      .then((famList) => {
+        if (Array.isArray(famList)) setFamilyCount(famList.length);
       })
       .catch(() => { });
   }, [isAuthenticated, user?.role]);
@@ -506,14 +514,25 @@ export function PatientDashboard() {
         </button>
 
         <button
+          onClick={() => switchTab('family')}
+          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'family'
+            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+        >
+          <Users className="w-4 h-4 text-[#0B6E87]" />
+          <span>Family ({familyCount})</span>
+        </button>
+
+        <button
           onClick={() => switchTab('card')}
-          className={`shrink-0 px-4 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'card'
+          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 whitespace-nowrap touch-target ${activeTab === 'card'
             ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
         >
           <QrCode className="w-4 h-4 text-purple-600" />
-          <span>Digital Health ID Card</span>
+          <span>Health ID Card</span>
         </button>
       </div>
 
@@ -989,6 +1008,12 @@ export function PatientDashboard() {
                   <div>
                     <h4 className="text-sm font-bold text-slate-900">{appt.doctor_name}</h4>
                     <p className="text-xs text-teal-700 font-medium">{appt.department_name} • {appt.room}</p>
+                    {appt.family_member_name && (
+                      <p className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded bg-[#EEF5F8] border border-[#CFE1E8] text-[11px] font-bold text-[#0B6E87]">
+                        <Users className="w-3 h-3" />
+                        <span>For: {appt.family_member_name} ({appt.family_member_relation || 'Family'})</span>
+                      </p>
+                    )}
                     <p className="text-xs text-slate-600 font-semibold mt-1">
                       Slot: {new Date(appt.slot_time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
                     </p>
@@ -1055,6 +1080,13 @@ export function PatientDashboard() {
       )}
 
       {/* --- TAB 5: DIGITAL HEALTH ID CARD --- */}
+      {activeTab === 'family' && (
+        <FamilyProfilesPanel
+          primaryPatient={walletData?.patient}
+          onCountChange={setFamilyCount}
+        />
+      )}
+
       {activeTab === 'card' && (
         <div className="max-w-md mx-auto space-y-4">
           <div className="bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-teal-800/40 relative overflow-hidden space-y-6">

@@ -28,11 +28,13 @@ import {
   holdAppointmentSlot,
   releaseAppointmentSlotHold,
   bookAppointment,
+  getFamilyMembers,
   getPaymentConfig,
   createPaymentOrder,
   verifyPayment,
   showToast
 } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { FALLBACK_DEPARTMENTS, FALLBACK_DOCTORS } from '../data/staticHospitalData';
 import { useLanguage } from '../context/LanguageContext';
 import { QRCodeCard } from '../components/QRCodeCard';
@@ -62,8 +64,14 @@ function isSlotOpen(slot) {
 
 export function AppointmentBookingPage() {
   const { t } = useLanguage();
+  const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const isPatientLoggedIn = Boolean(isAuthenticated && user?.role === 'patient');
+
+  // Family / Dependent Profile Selection (authenticated patients only)
+  const [familyMembers, setFamilyMembers] = useState([]);
+  const [selectedFamilyMemberId, setSelectedFamilyMemberId] = useState(null);
 
   // Multi-Step Stepper State (Steps 1 to 4)
   const [currentStep, setCurrentStep] = useState(1);
@@ -126,6 +134,51 @@ export function AppointmentBookingPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!isPatientLoggedIn) {
+      setFamilyMembers([]);
+      setSelectedFamilyMemberId(null);
+      return;
+    }
+    const qp = new URLSearchParams(location.search);
+    const requestedFamId = qp.get('family_member_id');
+    if (user?.phone && !phone) {
+      setPhone(String(user.phone).replace(/\D/g, '').slice(-10));
+    }
+    getFamilyMembers()
+      .then((list) => {
+        const safe = Array.isArray(list) ? list : [];
+        setFamilyMembers(safe);
+        if (requestedFamId) {
+          const found = safe.find((m) => String(m.id) === String(requestedFamId));
+          if (found) {
+            setSelectedFamilyMemberId(found.id);
+            setName(found.name || '');
+            setAge(found.age != null ? String(found.age) : '');
+            setGender(found.gender || 'male');
+            if (user?.phone) setPhone(String(user.phone).replace(/\D/g, '').slice(-10));
+            setPaymentMethod('hospital');
+          }
+        }
+      })
+      .catch(() => {});
+  }, [isPatientLoggedIn, user?.patient_id, location.search]);
+
+  const handleSelectBookingFor = (memberOrNull) => {
+    if (!memberOrNull) {
+      setSelectedFamilyMemberId(null);
+      setName(user?.name || '');
+      if (user?.phone) setPhone(String(user.phone).replace(/\D/g, '').slice(-10));
+      return;
+    }
+    setSelectedFamilyMemberId(memberOrNull.id);
+    setName(memberOrNull.name || '');
+    setAge(memberOrNull.age != null ? String(memberOrNull.age) : '');
+    setGender(memberOrNull.gender || 'male');
+    if (user?.phone) setPhone(String(user.phone).replace(/\D/g, '').slice(-10));
+    setPaymentMethod('hospital');
+  };
 
   useEffect(() => {
     if (!holdExpiresAt) {
@@ -384,6 +437,7 @@ export function AppointmentBookingPage() {
         notes: notes.trim() || undefined,
         idempotency_key: idempotencyKey,
         hold_token: holdToken || undefined,
+        family_member_id: selectedFamilyMemberId || undefined,
       });
 
       setHoldToken(null);
@@ -422,7 +476,7 @@ export function AppointmentBookingPage() {
           value={buildAppHashUrl(`/checkin?code=${encodeURIComponent(bookedAppt.appointment_code)}`)}
           appointmentCode={bookedAppt.appointment_code}
           tokenNumber={bookedAppt.appointment_code}
-          patientName={bookedAppt.patient.name}
+          patientName={bookedAppt.family_member_name || bookedAppt.patient.name}
           departmentName={currentDept?.name || 'Hospital Department'}
           doctorName={bookedAppt.doctor_name}
           room={bookedAppt.room}
@@ -777,6 +831,55 @@ export function AppointmentBookingPage() {
             <span>Step 3: Enter Patient Information</span>
           </div>
 
+          {/* Family / Dependent Selector (logged-in patients only) */}
+          {isPatientLoggedIn && (
+            <div className="p-4 rounded-2xl bg-[#F4F7F9] border border-[#DCE5EA] space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#072633]">
+                  Who is this appointment for?
+                </span>
+                <Link
+                  to="/patient/dashboard?tab=family"
+                  className="text-[11px] font-bold text-[#0B6E87] hover:underline"
+                >
+                  + Manage Family Profiles
+                </Link>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSelectBookingFor(null)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    selectedFamilyMemberId === null
+                      ? 'bg-[#072633] text-white border-[#072633]'
+                      : 'bg-white text-slate-700 border-[#DCE5EA] hover:border-[#0B6E87]'
+                  }`}
+                >
+                  Self ({user?.name || 'Account'})
+                </button>
+                {familyMembers.map((member) => (
+                  <button
+                    key={member.id}
+                    type="button"
+                    onClick={() => handleSelectBookingFor(member)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      selectedFamilyMemberId === member.id
+                        ? 'bg-[#072633] text-white border-[#072633]'
+                        : 'bg-white text-slate-700 border-[#DCE5EA] hover:border-[#0B6E87]'
+                    }`}
+                  >
+                    {member.name} ({member.relation})
+                  </button>
+                ))}
+              </div>
+              {selectedFamilyMemberId !== null && (
+                <p className="text-[11px] text-[#0B6E87] font-medium">
+                  Booking under your verified account phone. Online payment applies to primary Self bookings; please pay at hospital desk for dependent profiles.
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Full Name */}
             <div className="space-y-1.5 sm:col-span-2">
@@ -949,10 +1052,10 @@ export function AppointmentBookingPage() {
               </button>
               <button
                 type="button"
-                disabled={!paymentConfig.enabled}
-                onClick={() => paymentConfig.enabled && setPaymentMethod('online')}
+                disabled={!paymentConfig.enabled || selectedFamilyMemberId !== null}
+                onClick={() => paymentConfig.enabled && selectedFamilyMemberId === null && setPaymentMethod('online')}
                 className={`p-3.5 rounded-2xl border text-left transition ${
-                  !paymentConfig.enabled
+                  !paymentConfig.enabled || selectedFamilyMemberId !== null
                     ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
                     : paymentMethod === 'online'
                     ? 'border-teal-600 bg-teal-50 text-teal-900 ring-2 ring-teal-500/20'
@@ -963,7 +1066,9 @@ export function AppointmentBookingPage() {
                   Online Payment (Razorpay {paymentConfig.enabled ? paymentConfig.mode.toUpperCase() : 'Unavailable'})
                 </p>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  {paymentConfig.enabled
+                  {selectedFamilyMemberId !== null
+                    ? 'Pay at hospital desk for dependent family profiles'
+                    : paymentConfig.enabled
                     ? `UPI / Card / NetBanking • INR ${selectedDoctor?.consultation_fee || 500}`
                     : 'Gateway credentials not configured on server'}
                 </p>

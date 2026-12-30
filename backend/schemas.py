@@ -413,6 +413,7 @@ class AppointmentBookRequest(PatientBase):
     source: Optional[Literal["online", "walk_in", "appointment", "voice"]] = "online"
     idempotency_key: Optional[str] = Field(None, max_length=64)
     hold_token: Optional[str] = Field(None, max_length=64)
+    family_member_id: Optional[int] = Field(None, ge=1)
 
 
 class SlotHoldRequest(BaseModel):
@@ -468,6 +469,9 @@ class AppointmentResponse(BaseModel):
     razorpay_payment_id: Optional[str] = None
     created_at: str
     qr_tracking_url: Optional[str] = None
+    family_member_id: Optional[int] = None
+    family_member_name: Optional[str] = None
+    family_member_relation: Optional[str] = None
 
 class AppointmentRescheduleRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -658,6 +662,45 @@ class PatientProfileUpdateRequest(BaseModel):
     name: Optional[str] = Field(default=None, min_length=2, max_length=100)
     blood_group: Optional[Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]] = None
     allergies: Optional[str] = Field(default=None, max_length=200)
+
+
+class FamilyMemberCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=2, max_length=60)
+    relation: Literal["spouse", "child", "parent", "sibling", "other"]
+    age: int = Field(..., ge=0, le=120)
+    gender: Literal["male", "female", "other"]
+    blood_group: Optional[Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]] = None
+    allergies: Optional[str] = Field(default=None, max_length=200)
+    medical_history: Optional[str] = Field(default=None, max_length=500)
+
+
+class FamilyMemberUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = Field(default=None, min_length=2, max_length=60)
+    relation: Optional[Literal["spouse", "child", "parent", "sibling", "other"]] = None
+    age: Optional[int] = Field(default=None, ge=0, le=120)
+    gender: Optional[Literal["male", "female", "other"]] = None
+    blood_group: Optional[Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]] = None
+    allergies: Optional[str] = Field(default=None, max_length=200)
+    medical_history: Optional[str] = Field(default=None, max_length=500)
+
+
+class FamilyMemberResponse(BaseModel):
+    id: int
+    owner_patient_id: int
+    name: str
+    relation: str
+    age: int
+    gender: str
+    uhid: Optional[str] = None
+    blood_group: Optional[str] = None
+    allergies: Optional[str] = None
+    medical_history: Optional[str] = None
+    is_active: bool = True
+    created_at: str
 
 class PrescriptionVerificationResponse(BaseModel):
     valid: bool

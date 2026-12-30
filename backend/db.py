@@ -249,6 +249,16 @@ def migrate_db(eng):
         _ensure_additive_columns(
             conn,
             dialect,
+            "appointments",
+            _cols("appointments"),
+            [
+                ("family_member_id", "family_member_id INTEGER", "IF NOT EXISTS family_member_id INTEGER"),
+            ],
+        )
+
+        _ensure_additive_columns(
+            conn,
+            dialect,
             "billing_invoices",
             _cols("billing_invoices"),
             [
@@ -306,6 +316,8 @@ def migrate_db(eng):
             ("appointments", {"hold_expires_at"}, "CREATE INDEX IF NOT EXISTS ix_appointments_hold_expires_at ON appointments (hold_expires_at)"),
             ("appointments", {"razorpay_order_id"}, "CREATE INDEX IF NOT EXISTS ix_appointments_razorpay_order_id ON appointments (razorpay_order_id)"),
             ("appointments", {"razorpay_payment_id"}, "CREATE INDEX IF NOT EXISTS ix_appointments_razorpay_payment_id ON appointments (razorpay_payment_id)"),
+            ("appointments", {"family_member_id"}, "CREATE INDEX IF NOT EXISTS ix_appointments_family_member_id ON appointments (family_member_id)"),
+            ("family_members", {"owner_patient_id"}, "CREATE INDEX IF NOT EXISTS ix_family_members_owner_patient_id ON family_members (owner_patient_id)"),
             ("notification_logs", {"meta_message_id"}, "CREATE INDEX IF NOT EXISTS ix_notification_logs_meta_message_id ON notification_logs (meta_message_id)"),
         ]
         for tbl_name, req_cols, ddl in index_specs:

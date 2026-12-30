@@ -89,6 +89,27 @@ class Patient(Base):
     feedbacks = relationship("Feedback", back_populates="patient")
     lab_reports = relationship("LabReport", back_populates="patient", order_by="LabReport.created_at.desc()")
     billing_invoices = relationship("BillingInvoice", back_populates="patient", order_by="BillingInvoice.created_at.desc()")
+    family_members = relationship("FamilyMember", back_populates="owner_patient", order_by="FamilyMember.created_at.asc()")
+
+
+class FamilyMember(Base):
+    __tablename__ = "family_members"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    name = Column(String(100), nullable=False)
+    relation = Column(String(30), nullable=False)  # "spouse" | "child" | "parent" | "sibling" | "other"
+    age = Column(Integer, nullable=False)
+    gender = Column(String(20), nullable=False)  # "male" | "female" | "other"
+    uhid = Column(String(30), unique=True, index=True, nullable=True)  # e.g. "SH-445001-F0001"
+    blood_group = Column(String(10), nullable=True)
+    allergies = Column(String(200), nullable=True)
+    medical_history = Column(Text, nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+    owner_patient = relationship("Patient", back_populates="family_members")
+    appointments = relationship("Appointment", back_populates="family_member")
 
 
 class Token(Base):
@@ -166,6 +187,8 @@ class Appointment(Base):
     razorpay_payment_id = Column(String(80), nullable=True, index=True)
     payment_amount = Column(Numeric(12, 2, asdecimal=False), nullable=True)
     paid_at = Column(DateTime, nullable=True)
+    # Family / Dependent Profile link (NULL means appointment is for primary account holder / Self)
+    family_member_id = Column(Integer, ForeignKey("family_members.id"), nullable=True, index=True)
 
     __table_args__ = (
         Index("ix_appointments_doctor_slot", "doctor_id", "slot_time"),
@@ -180,6 +203,7 @@ class Appointment(Base):
     )
 
     patient = relationship("Patient", back_populates="appointments")
+    family_member = relationship("FamilyMember", back_populates="appointments")
     department = relationship("Department", back_populates="appointments")
     doctor = relationship("Doctor", back_populates="appointments")
     tokens = relationship("Token", back_populates="appointment")
@@ -422,6 +446,8 @@ class BillingInvoice(Base):
     notes = Column(String(300), nullable=True)
     collected_by_username = Column(String(60), nullable=True)
     paid_at = Column(DateTime, nullable=True)
+    # Family / Dependent Profile link (NULL means appointment is for primary account holder / Self)
+    family_member_id = Column(Integer, ForeignKey("family_members.id"), nullable=True, index=True)
     created_at = Column(DateTime, default=get_hospital_now, nullable=False, index=True)
 
     patient = relationship("Patient", back_populates="billing_invoices")
