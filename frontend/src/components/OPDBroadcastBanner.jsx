@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Info, Megaphone, X } from 'lucide-react';
 import { fetchActiveBroadcasts } from '../api/client';
+import { useQueueEvents } from '../hooks/useQueueEvents';
 
 const DISMISS_KEY = 'healpath_dismissed_broadcasts';
 
@@ -59,6 +60,11 @@ export function OPDBroadcastBanner({ inline = false, departmentId = null, doctor
     const list = await fetchActiveBroadcasts({ departmentId, doctorId });
     setItems(list);
   }, [departmentId, doctorId]);
+
+  useQueueEvents({
+    onBroadcastUpdate: load,
+    enabled: !inline, // Global navbar banner subscribes once & dispatches window event for inline copies
+  });
 
   useEffect(() => {
     load();

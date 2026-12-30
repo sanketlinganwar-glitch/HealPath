@@ -22,6 +22,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { usePolling } from '../hooks/usePolling';
+import { useQueueEvents } from '../hooks/useQueueEvents';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchActiveBroadcasts } from '../api/client';
 
@@ -482,7 +483,13 @@ export function DisplayBoard() {
     }
   }, [processQueue, triggerHighlightForTokens]);
 
-  usePolling(() => fetchDisplay(false), POLL_INTERVAL_MS);
+  const sseState = useQueueEvents({
+    onQueueUpdate: () => fetchDisplay(false),
+    enabled: true,
+  });
+
+  // Safety-net polling: 15s reconciliation when SSE push is live, 5s fallback otherwise
+  usePolling(() => fetchDisplay(false), sseState === 'connected' ? 15000 : POLL_INTERVAL_MS);
 
   // Audio unlock & toggle
   const toggleAudio = () => {

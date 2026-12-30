@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, WifiOff, AlertCircle } from 'lucide-react';
 import { usePolling } from '../hooks/usePolling';
+import { useQueueEvents } from '../hooks/useQueueEvents';
 import { useLanguage } from '../context/LanguageContext';
 import { NordicTvHeader } from '../components/nordic-tv/NordicTvHeader';
 import { NordicHeroServing } from '../components/nordic-tv/NordicHeroServing';
@@ -221,7 +222,16 @@ export function NordicQueueTV() {
     [drainSpeechQueue, markCalledTokens]
   );
 
-  usePolling(() => loadQueue(false), NORDIC_POLL_INTERVAL_MS);
+  const sseState = useQueueEvents({
+    onQueueUpdate: () => loadQueue(false),
+    enabled: isOnline,
+  });
+
+  // Safety-net polling: 15s reconciliation when SSE push is live, 5s fallback otherwise
+  usePolling(
+    () => loadQueue(false),
+    sseState === 'connected' ? 15000 : NORDIC_POLL_INTERVAL_MS
+  );
 
   const snapshot = useMemo(
     () => buildNordicQueueSnapshot(departments, calledTokensSet),

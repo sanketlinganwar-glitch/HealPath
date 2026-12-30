@@ -15,6 +15,7 @@ from backend.db import get_db
 from backend.models import Department, Doctor, OPDBroadcast, User
 from backend.rate_limit import get_client_ip, rate_limit
 from backend.schemas import OPDBroadcastCreate, OPDBroadcastResponse
+from backend.services.realtime import publish_broadcast_event
 
 router = APIRouter(prefix="/api/broadcasts", tags=["broadcasts"])
 
@@ -196,6 +197,7 @@ def create_broadcast(
     db.add(row)
     db.commit()
     db.refresh(row)
+    publish_broadcast_event("created")
 
     log_security_audit(
         db,
@@ -233,6 +235,7 @@ def clear_broadcast(
     row.is_active = False
     db.commit()
     db.refresh(row)
+    publish_broadcast_event("cleared")
 
     log_security_audit(
         db,
@@ -260,6 +263,7 @@ def delete_broadcast(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Broadcast not found.")
     db.delete(row)
     db.commit()
+    publish_broadcast_event("deleted")
     log_security_audit(
         db,
         actor_type="admin",

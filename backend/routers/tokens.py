@@ -25,6 +25,7 @@ from backend.services.queue import (
     dispatch_deferred_notifications,
 )
 from backend.services.notification import notification_service
+from backend.services.realtime import publish_queue_event
 
 router = APIRouter(prefix="/api/tokens", tags=["tokens"])
 
@@ -256,6 +257,7 @@ def create_token(
     deferred_near_turn = trigger_near_turn_notifications(db, department.id, defer_dispatch=True)
     db.commit()
     db.refresh(token)
+    publish_queue_event(department.id, "token_created")
 
     dispatch_deferred_notifications(db, deferred_near_turn)
 

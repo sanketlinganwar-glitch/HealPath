@@ -1,7 +1,9 @@
+import asyncio
+import time
 from datetime import date
 from typing import Optional, List
-from fastapi import APIRouter, Depends, Query
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from backend.config import get_hospital_today
@@ -9,6 +11,7 @@ from backend.db import check_db_connection, get_db
 from backend.rate_limit import rate_limiter
 from backend.models import Department, Doctor, Token
 from backend.schemas import DepartmentResponse, DoctorResponse, DisplayResponse, DisplayDepartment, DisplayServing
+from backend.services.realtime import event_bus
 from backend.services.queue import (
     get_avg_consult_minutes,
     get_active_doctors_count,
@@ -208,3 +211,48 @@ def get_display_board(
             "avg_wait_min": avg_wait_overall,
         },
     }
+
+
+@router.get("/events/display")
+async def stream_display_events(
+    request: Request,
+    max_seconds: int = Query(110, ge=5, le=300),
+):
+    """Server-Sent Events (SSE) stream pushing non-PII queue & broadcast invalidation signals."""
+    sub = event_bus.subscribe()
+    if sub is None:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Real-time stream capacity reached; use polling fallback."},
+        )
+    _, queue = sub
+
+    async def event_generator():
+        started = time.monotonic()
+        try:
+            yield "retry: 3000\nevent: ready\ndata: {\"ok\":true}\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                elapsed = time.monotonic() - started
+                if elapsed >= max_seconds:
+                    yield "event: rotate\ndata: {\"reconnect\":true}\n\n"
+                    break
+                wait_slice = min(15.0, max(0.5, max_seconds - elapsed))
+                try:
+                    event_name, encoded = await asyncio.wait_for(queue.get(), timeout=wait_slice)
+                    yield f"event: {event_name}\ndata: {encoded}\n\n"
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+        finally:
+            event_bus.unsubscribe(sub)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )

@@ -47,6 +47,7 @@ from backend.services.queue import (
     get_active_doctors_count
 )
 from backend.services.notification import notification_service
+from backend.services.realtime import publish_queue_event
 from backend.services.finance_service import sanitize_csv_cell
 from backend.services.otp_service import mask_phone
 from backend.auth import (
@@ -404,6 +405,7 @@ def call_next_patient(
         }
 
     # Dispatch deferred near-turn and doctor-called alerts strictly post-commit
+    publish_queue_event(doctor.department_id if doctor else None, "call_next")
     dispatch_deferred_notifications(db, deferred_near_turn)
     try:
         if token.patient:
@@ -472,6 +474,7 @@ def complete_consultation(
     trigger_near_turn_notifications(db, token.department_id)
     db.commit()
     db.refresh(token)
+    publish_queue_event(token.department_id, "completed")
     log_security_audit(
         db,
         actor_type=current_user.role,
@@ -534,6 +537,7 @@ def skip_patient(
     trigger_near_turn_notifications(db, token.department_id)
     db.commit()
     db.refresh(token)
+    publish_queue_event(token.department_id, "skipped")
     log_security_audit(
         db,
         actor_type=current_user.role,
@@ -591,6 +595,7 @@ def requeue_patient(
     trigger_near_turn_notifications(db, token.department_id)
     db.commit()
     db.refresh(token)
+    publish_queue_event(token.department_id, "requeued")
     log_security_audit(
         db,
         actor_type=current_user.role,
@@ -661,6 +666,7 @@ def update_token_priority(
     trigger_near_turn_notifications(db, token.department_id)
     db.commit()
     db.refresh(token)
+    publish_queue_event(token.department_id, "priority_changed")
 
     return serialize_token(token, db)
 
@@ -724,6 +730,7 @@ def flag_emergency_patient(
     trigger_near_turn_notifications(db, token.department_id)
     db.commit()
     db.refresh(token)
+    publish_queue_event(token.department_id, "priority_changed")
 
     return serialize_token(token, db)
 
@@ -789,6 +796,7 @@ def verify_emergency_patient(
     trigger_near_turn_notifications(db, token.department_id)
     db.commit()
     db.refresh(token)
+    publish_queue_event(token.department_id, "priority_changed")
 
     return serialize_token(token, db)
 
@@ -921,6 +929,8 @@ def reassign_doctor_queue(
         ))
 
     db.commit()
+    if waiting_tokens:
+        publish_queue_event(source_doc.department_id, "reassigned")
     log_security_audit(
         db,
         actor_type=current_user.role,
