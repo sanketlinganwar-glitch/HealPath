@@ -953,9 +953,17 @@ export function PatientDashboard() {
                 className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition"
               />
             </div>
-            <p className="text-xs text-slate-500 font-semibold">
-              Showing {filteredPrescriptions.length} of {prescriptions?.length || 0} prescriptions
-            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <p className="text-xs text-slate-500 font-semibold">
+                Showing {filteredPrescriptions.length} of {prescriptions?.length || 0} prescriptions
+              </p>
+              <Link
+                to="/pharmacy"
+                className="inline-flex items-center px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition whitespace-nowrap"
+              >
+                Send to Pharmacy &rarr;
+              </Link>
+            </div>
           </div>
 
           {filteredPrescriptions.length === 0 ? (

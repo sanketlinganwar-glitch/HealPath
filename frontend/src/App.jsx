@@ -40,6 +40,7 @@ const ServicesInfoPage = lazyPage(() => import('./pages/ServicesInfoPage'), 'Ser
 const FloorMapPage = lazyPage(() => import('./pages/FloorMapPage'), 'FloorMapPage');
 const BedAvailabilityPage = lazyPage(() => import('./pages/BedAvailabilityPage'), 'BedAvailabilityPage');
 const LabBookingPage = lazyPage(() => import('./pages/LabBookingPage'), 'LabBookingPage');
+const PharmacyQueuePage = lazyPage(() => import('./pages/PharmacyQueuePage'), 'PharmacyQueuePage');
 const ContactPage = lazyPage(() => import('./pages/ContactPage'), 'ContactPage');
 const LegalInfoPage = lazyPage(() => import('./pages/LegalInfoPage'), 'LegalInfoPage');
 
@@ -197,6 +198,7 @@ function AppLayout() {
           <Route path="/floor-map" element={<FloorMapPage />} />
           <Route path="/beds" element={<BedAvailabilityPage />} />
           <Route path="/book-lab" element={<LabBookingPage />} />
+          <Route path="/pharmacy" element={<PharmacyQueuePage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/privacy" element={<LegalInfoPage mode="privacy" />} />
           <Route path="/terms" element={<LegalInfoPage mode="terms" />} />

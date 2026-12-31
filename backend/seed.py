@@ -13,7 +13,7 @@ import backend.config as app_config
 from backend.models import (
     Department, Doctor, User, Patient, Token, Appointment, OTSchedule, Message,
     EmergencyAuditLog, NotificationLog, Prescription, PrescriptionVerificationLog, Feedback, LabReport,
-    BillingInvoice, HospitalExpense, HardwareDevice, CommandAlertState, HospitalWard, LabBooking
+    BillingInvoice, HospitalExpense, HardwareDevice, CommandAlertState, HospitalWard, LabBooking, PharmacyToken
 )
 from backend.routers.beds import seed_default_wards
 from backend.routers.labs import seed_default_lab_tests
@@ -107,6 +107,7 @@ def _seed_database_impl(db: Session, force_reset: bool = False):
         db.query(HardwareDevice).delete()
         db.query(HospitalWard).delete()
         db.query(LabBooking).delete()
+        db.query(PharmacyToken).delete()
         db.query(BillingInvoice).delete()
         db.query(HospitalExpense).delete()
         db.query(LabReport).delete()

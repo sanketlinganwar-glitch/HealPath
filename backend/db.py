@@ -336,6 +336,10 @@ def migrate_db(eng):
             ("lab_bookings", {"family_member_id"}, "CREATE INDEX IF NOT EXISTS ix_lab_bookings_family_member_id ON lab_bookings (family_member_id)"),
             ("lab_bookings", {"preferred_date"}, "CREATE INDEX IF NOT EXISTS ix_lab_bookings_preferred_date ON lab_bookings (preferred_date)"),
             ("lab_bookings", {"status"}, "CREATE INDEX IF NOT EXISTS ix_lab_bookings_status ON lab_bookings (status)"),
+            ("pharmacy_tokens", {"token_date"}, "CREATE INDEX IF NOT EXISTS ix_pharmacy_tokens_token_date ON pharmacy_tokens (token_date)"),
+            ("pharmacy_tokens", {"patient_id"}, "CREATE INDEX IF NOT EXISTS ix_pharmacy_tokens_patient_id ON pharmacy_tokens (patient_id)"),
+            ("pharmacy_tokens", {"prescription_id"}, "CREATE INDEX IF NOT EXISTS ix_pharmacy_tokens_prescription_id ON pharmacy_tokens (prescription_id)"),
+            ("pharmacy_tokens", {"status"}, "CREATE INDEX IF NOT EXISTS ix_pharmacy_tokens_status ON pharmacy_tokens (status)"),
             ("notification_logs", {"meta_message_id"}, "CREATE INDEX IF NOT EXISTS ix_notification_logs_meta_message_id ON notification_logs (meta_message_id)"),
         ]
         for tbl_name, req_cols, ddl in index_specs:

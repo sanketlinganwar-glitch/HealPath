@@ -29,6 +29,7 @@ TABLES_MIGRATION_ORDER = [
     "tokens",
     "ot_schedule",
     "prescriptions",
+    "pharmacy_tokens",
     "rx_templates",
     "medicine_reminders",
     "messages",

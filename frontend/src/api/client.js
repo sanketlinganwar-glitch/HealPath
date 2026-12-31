@@ -520,4 +520,34 @@ export const getAllLabBookings = (params = {}) =>
 export const updateLabBookingStatus = (id, status, notes = undefined) =>
   api.patch(`/api/labs/bookings/${id}/status`, { status, ...(notes !== undefined ? { notes } : {}) }).then(r => r.data);
 
+// --- In-House Pharmacy Queue APIs ---
+export const fetchPharmacyDisplay = async ({ timeoutMs = 8000 } = {}) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE}/api/pharmacy/display`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    return { ok: true, data: await res.json() };
+  } catch (err) {
+    return { ok: false, error: err?.name === 'AbortError' ? 'Request timed out' : 'Network unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+};
+export const createPharmacyToken = (data) =>
+  api.post('/api/pharmacy/tokens', data).then(r => r.data);
+export const getMyPharmacyTokens = () =>
+  api.get('/api/pharmacy/tokens/my').then(r => r.data);
+export const getAllPharmacyTokens = (params = {}) =>
+  api.get('/api/pharmacy/tokens', { params }).then(r => r.data);
+export const updatePharmacyTokenStatus = (id, data) =>
+  api.patch(`/api/pharmacy/tokens/${id}/status`, data).then(r => r.data);
+export const cancelPharmacyToken = (id) =>
+  api.patch(`/api/pharmacy/tokens/${id}/cancel`).then(r => r.data);
+
 export default api;

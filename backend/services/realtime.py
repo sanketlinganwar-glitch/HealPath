@@ -110,3 +110,14 @@ def publish_beds_event(ward_id: Optional[int] = None, action: str = "update") ->
         return event_bus.publish("beds_updated", data)
     except Exception:
         return 0
+
+
+def publish_pharmacy_event(token_number: Optional[str] = None, action: str = "update") -> int:
+    """Signal pharmacy queue boards that non-PII pickup state changed."""
+    data: Dict = {"action": action}
+    if token_number:
+        data["token_number"] = token_number
+    try:
+        return event_bus.publish("pharmacy_updated", data)
+    except Exception:
+        return 0

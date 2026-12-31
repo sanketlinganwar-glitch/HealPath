@@ -1248,3 +1248,65 @@ class LabBookingResponse(BaseModel):
     updated_by_role: str
     created_at: str
     updated_at: str
+
+
+# --- Pharmacy Queue Schemas ---
+PHARMACY_PRIORITY_LITERAL = Literal["normal", "senior", "urgent"]
+PHARMACY_STATUS_LITERAL = Literal["waiting", "preparing", "ready", "dispensed", "cancelled"]
+PHARMACY_COUNTER_LITERAL = Literal["Counter 1", "Counter 2", "Fast Track"]
+
+
+class PharmacyTokenCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prescription_id: Optional[int] = Field(default=None, ge=1)
+    priority: PHARMACY_PRIORITY_LITERAL = "normal"
+    notes: Optional[str] = Field(default=None, max_length=200)
+
+
+class PharmacyTokenStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: PHARMACY_STATUS_LITERAL
+    counter_number: Optional[PHARMACY_COUNTER_LITERAL] = None
+    notes: Optional[str] = Field(default=None, max_length=200)
+
+
+class PharmacyPublicTokenOut(BaseModel):
+    token_number: str
+    counter_number: str
+    priority: str
+    status: str
+    items_count: int
+
+
+class PharmacyDisplayResponse(BaseModel):
+    token_date: str
+    ready_now: List[PharmacyPublicTokenOut]
+    preparing: List[PharmacyPublicTokenOut]
+    waiting: List[PharmacyPublicTokenOut]
+    waiting_count: int
+    preparing_count: int
+    ready_count: int
+    dispensed_today_count: int
+    avg_wait_min: Optional[int] = None
+
+
+class PharmacyTokenResponse(BaseModel):
+    id: int
+    token_date: str
+    token_number: str
+    patient_id: int
+    patient_name: Optional[str] = None
+    prescription_id: Optional[int] = None
+    prescription_number: Optional[str] = None
+    counter_number: str
+    items_count: int
+    priority: str
+    status: str
+    notes: Optional[str] = None
+    ready_at: Optional[str] = None
+    dispensed_at: Optional[str] = None
+    updated_by_role: str
+    created_at: str
+    updated_at: str

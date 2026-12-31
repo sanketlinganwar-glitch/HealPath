@@ -37,6 +37,7 @@ import { AdminFinancePanel } from '../components/AdminFinancePanel';
 import { CommandCriticalAlertsPanel } from '../components/CommandCriticalAlertsPanel';
 import { BedsManagementPanel } from '../components/BedsManagementPanel';
 import { LabBookingsDeskPanel } from '../components/LabBookingsDeskPanel';
+import { PharmacyDeskPanel } from '../components/PharmacyDeskPanel';
 import {
   getStats,
   getDoctors,
@@ -616,6 +617,16 @@ export function AdminDashboard() {
           }`}
         >
           Lab Bookings
+        </button>
+        <button
+          onClick={() => setActiveTab('pharmacy')}
+          className={`pb-3 border-b-2 transition whitespace-nowrap flex-shrink-0 ${
+            activeTab === 'pharmacy'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Pharmacy
         </button>
       </div>
 
@@ -1696,6 +1707,13 @@ export function AdminDashboard() {
       {activeTab === 'labs' && (
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm">
           <LabBookingsDeskPanel />
+        </div>
+      )}
+
+      {/* Tab: Pharmacy Counter Queue */}
+      {activeTab === 'pharmacy' && (
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm">
+          <PharmacyDeskPanel />
         </div>
       )}
     </div>

@@ -17,7 +17,8 @@ import {
   Search,
   Users,
   BedDouble,
-  FlaskConical
+  FlaskConical,
+  Pill
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -156,6 +157,12 @@ export function Footer() {
                 <Link to="/book-lab" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <FlaskConical className="w-3.5 h-3.5 text-cyan-400" />
                   <span>Book Lab Tests &amp; Scans</span>
+                </Link>
+              </li>
+              <li>
+                <Link to="/pharmacy" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
+                  <Pill className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Live Pharmacy Queue</span>
                 </Link>
               </li>
               <li>

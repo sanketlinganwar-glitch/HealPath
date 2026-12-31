@@ -625,3 +625,30 @@ class LabBooking(Base):
 
     patient = relationship("Patient")
     family_member = relationship("FamilyMember")
+
+
+class PharmacyToken(Base):
+    __tablename__ = "pharmacy_tokens"
+    __table_args__ = (
+        UniqueConstraint("token_date", "seq", name="uq_pharmacy_tokens_date_seq"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    token_date = Column(Date, nullable=False, index=True)
+    seq = Column(Integer, nullable=False)
+    token_number = Column(String(20), nullable=False)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    prescription_id = Column(Integer, ForeignKey("prescriptions.id"), nullable=True, index=True)
+    counter_number = Column(String(20), nullable=False, default="Counter 1")
+    items_count = Column(Integer, nullable=False, default=0)
+    priority = Column(String(16), nullable=False, default="normal")
+    status = Column(String(20), nullable=False, default="waiting", index=True)
+    notes = Column(String(200), nullable=True)
+    ready_at = Column(DateTime, nullable=True)
+    dispensed_at = Column(DateTime, nullable=True)
+    updated_by_role = Column(String(20), nullable=False, default="patient")
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
+    updated_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+    patient = relationship("Patient")
+    prescription = relationship("Prescription")
