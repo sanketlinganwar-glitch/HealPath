@@ -36,6 +36,7 @@ import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import { AdminFinancePanel } from '../components/AdminFinancePanel';
 import { CommandCriticalAlertsPanel } from '../components/CommandCriticalAlertsPanel';
 import { BedsManagementPanel } from '../components/BedsManagementPanel';
+import { LabBookingsDeskPanel } from '../components/LabBookingsDeskPanel';
 import {
   getStats,
   getDoctors,
@@ -605,6 +606,16 @@ export function AdminDashboard() {
           }`}
         >
           Beds &amp; ICU
+        </button>
+        <button
+          onClick={() => setActiveTab('labs')}
+          className={`pb-3 border-b-2 transition whitespace-nowrap flex-shrink-0 ${
+            activeTab === 'labs'
+              ? 'border-cyan-600 text-cyan-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Lab Bookings
         </button>
       </div>
 
@@ -1678,6 +1689,13 @@ export function AdminDashboard() {
       {activeTab === 'beds' && (
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm">
           <BedsManagementPanel />
+        </div>
+      )}
+
+      {/* Tab: Lab Bookings Desk */}
+      {activeTab === 'labs' && (
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm">
+          <LabBookingsDeskPanel />
         </div>
       )}
     </div>

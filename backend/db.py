@@ -330,6 +330,12 @@ def migrate_db(eng):
             ("hospital_wards", {"ward_type"}, "CREATE INDEX IF NOT EXISTS ix_hospital_wards_ward_type ON hospital_wards (ward_type)"),
             ("hospital_wards", {"floor_level"}, "CREATE INDEX IF NOT EXISTS ix_hospital_wards_floor_level ON hospital_wards (floor_level)"),
             ("hospital_wards", {"is_active"}, "CREATE INDEX IF NOT EXISTS ix_hospital_wards_is_active ON hospital_wards (is_active)"),
+            ("lab_test_catalog", {"category"}, "CREATE INDEX IF NOT EXISTS ix_lab_test_catalog_category ON lab_test_catalog (category)"),
+            ("lab_test_catalog", {"is_active"}, "CREATE INDEX IF NOT EXISTS ix_lab_test_catalog_is_active ON lab_test_catalog (is_active)"),
+            ("lab_bookings", {"patient_id"}, "CREATE INDEX IF NOT EXISTS ix_lab_bookings_patient_id ON lab_bookings (patient_id)"),
+            ("lab_bookings", {"family_member_id"}, "CREATE INDEX IF NOT EXISTS ix_lab_bookings_family_member_id ON lab_bookings (family_member_id)"),
+            ("lab_bookings", {"preferred_date"}, "CREATE INDEX IF NOT EXISTS ix_lab_bookings_preferred_date ON lab_bookings (preferred_date)"),
+            ("lab_bookings", {"status"}, "CREATE INDEX IF NOT EXISTS ix_lab_bookings_status ON lab_bookings (status)"),
             ("notification_logs", {"meta_message_id"}, "CREATE INDEX IF NOT EXISTS ix_notification_logs_meta_message_id ON notification_logs (meta_message_id)"),
         ]
         for tbl_name, req_cols, ddl in index_specs:

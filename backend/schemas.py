@@ -1176,3 +1176,75 @@ class HospitalBedsSummaryResponse(BaseModel):
     wards: List[HospitalWardResponse]
     last_updated: Optional[str] = None
     has_desk_update: bool = False
+
+
+# --- Lab Test Booking Schemas ---
+LAB_CATEGORY_LITERAL = Literal["pathology", "radiology", "cardiac"]
+LAB_COLLECTION_LITERAL = Literal["walk_in", "home_sample"]
+LAB_SLOT_LITERAL = Literal["07:00-09:00", "09:00-11:00", "11:00-13:00", "14:00-16:00", "16:00-18:00"]
+LAB_STATUS_LITERAL = Literal["booked", "sample_collected", "processing", "report_ready", "cancelled"]
+
+
+class LabTestCatalogResponse(BaseModel):
+    id: int
+    test_code: str
+    name: str
+    category: str
+    fee: float
+    fasting_required: bool
+    turnaround_label: str
+    sample_type: str
+    location_label: str
+    is_active: bool = True
+
+
+class LabBookingItemOut(BaseModel):
+    test_code: str
+    name: str
+    category: str
+    fee: float
+    fasting_required: bool
+
+
+class LabBookingCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    test_codes: List[str] = Field(..., min_length=1, max_length=12)
+    family_member_id: Optional[int] = Field(default=None, ge=1)
+    collection_type: LAB_COLLECTION_LITERAL = "walk_in"
+    preferred_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    slot_window: LAB_SLOT_LITERAL = "09:00-11:00"
+    contact_address: Optional[str] = Field(default=None, max_length=240)
+    notes: Optional[str] = Field(default=None, max_length=240)
+
+
+class LabBookingStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: LAB_STATUS_LITERAL
+    notes: Optional[str] = Field(default=None, max_length=240)
+
+
+class LabBookingResponse(BaseModel):
+    id: int
+    booking_code: str
+    patient_id: int
+    patient_name: Optional[str] = None
+    patient_phone: Optional[str] = None
+    family_member_id: Optional[int] = None
+    family_member_name: Optional[str] = None
+    family_member_relation: Optional[str] = None
+    collection_type: str
+    preferred_date: str
+    slot_window: str
+    items: List[LabBookingItemOut] = Field(default_factory=list)
+    total_amount: float
+    fasting_required: bool
+    status: str
+    contact_address: Optional[str] = None
+    notes: Optional[str] = None
+    sample_collected_at: Optional[str] = None
+    report_ready_at: Optional[str] = None
+    updated_by_role: str
+    created_at: str
+    updated_at: str

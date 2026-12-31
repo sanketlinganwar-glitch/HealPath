@@ -43,6 +43,13 @@ export function LabAnalyzerPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to="/book-lab"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#003B4D] hover:bg-[#002633] text-white text-xs sm:text-sm font-extrabold shadow-sm transition"
+          >
+            <FlaskConical className="w-4 h-4 text-[#FDB931]" />
+            <span>Book Lab Tests</span>
+          </Link>
           {isPatient ? (
             <Link
               to="/patient/dashboard?tab=reports"

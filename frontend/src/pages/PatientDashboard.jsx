@@ -1288,15 +1288,29 @@ export function PatientDashboard() {
 
       {/* --- TAB 6: AI MEDICAL REPORT ANALYZER --- */}
       {activeTab === 'reports' && (
-        <LabReportAnalyzerPanel
-          activeTokenId={active_token?.id || null}
-          onReportsUpdated={(list) =>
-            setLabStats({
-              total: list.length,
-              flagged: list.filter((r) => r.flagged_for_doctor).length,
-            })
-          }
-        />
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-teal-50 border border-teal-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-teal-950">Need a Blood Test, X-Ray, or ECG?</h3>
+              <p className="text-xs text-teal-800">Book pathology walk-in or home sample collection at Sanjeevan Central Lab.</p>
+            </div>
+            <Link
+              to="/book-lab"
+              className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold transition shrink-0"
+            >
+              Book Lab Tests &rarr;
+            </Link>
+          </div>
+          <LabReportAnalyzerPanel
+            activeTokenId={active_token?.id || null}
+            onReportsUpdated={(list) =>
+              setLabStats({
+                total: list.length,
+                flagged: list.filter((r) => r.flagged_for_doctor).length,
+              })
+            }
+          />
+        </div>
       )}
 
       {/* MODAL: EDIT HEALTH PROFILE */}

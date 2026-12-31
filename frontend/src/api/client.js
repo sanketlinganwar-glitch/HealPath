@@ -485,4 +485,39 @@ export const updateHospitalWard = (wardId, data) =>
 export const performWardBedAction = (wardId, action, note = null) =>
   api.post(`/api/beds/${wardId}/action`, { action, ...(note !== null ? { note } : {}) }).then(r => r.data);
 
+// --- Diagnostic Lab Test Booking APIs ---
+export const fetchLabTests = async ({ category = null, q = null, timeoutMs = 8000 } = {}) => {
+  const qs = new URLSearchParams();
+  if (category) qs.set('category', String(category));
+  if (q && q.trim()) qs.set('q', q.trim());
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE}/api/labs/tests${suffix}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    const data = await res.json();
+    return { ok: true, data: Array.isArray(data) ? data : [] };
+  } catch (err) {
+    return { ok: false, error: err?.name === 'AbortError' ? 'Request timed out' : 'Network unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+};
+export const createLabBooking = (data) =>
+  api.post('/api/labs/bookings', data).then(r => r.data);
+export const getMyLabBookings = () =>
+  api.get('/api/labs/bookings/my').then(r => r.data);
+export const cancelLabBooking = (id) =>
+  api.patch(`/api/labs/bookings/${id}/cancel`).then(r => r.data);
+export const getAllLabBookings = (params = {}) =>
+  api.get('/api/labs/bookings', { params }).then(r => r.data);
+export const updateLabBookingStatus = (id, status, notes = undefined) =>
+  api.patch(`/api/labs/bookings/${id}/status`, { status, ...(notes !== undefined ? { notes } : {}) }).then(r => r.data);
+
 export default api;

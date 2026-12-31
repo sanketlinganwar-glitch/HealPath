@@ -578,3 +578,50 @@ class HospitalWard(Base):
     updated_by_username = Column(String(60), nullable=False, default="system_init")
     updated_by_role = Column(String(20), nullable=False, default="system")
     updated_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+
+class LabTestCatalog(Base):
+    __tablename__ = "lab_test_catalog"
+    __table_args__ = (
+        UniqueConstraint("test_code", name="uq_lab_test_catalog_test_code"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    test_code = Column(String(24), nullable=False)
+    name = Column(String(120), nullable=False)
+    category = Column(String(24), nullable=False, index=True)  # "pathology" | "radiology" | "cardiac"
+    fee = Column(Numeric(12, 2), nullable=False)
+    fasting_required = Column(Boolean, default=False, nullable=False)
+    turnaround_label = Column(String(60), nullable=False)
+    sample_type = Column(String(60), nullable=False)
+    location_label = Column(String(80), nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+
+
+class LabBooking(Base):
+    __tablename__ = "lab_bookings"
+    __table_args__ = (
+        UniqueConstraint("booking_code", name="uq_lab_bookings_booking_code"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    booking_code = Column(String(24), nullable=False)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    family_member_id = Column(Integer, ForeignKey("family_members.id"), nullable=True, index=True)
+    collection_type = Column(String(20), nullable=False, default="walk_in")  # "walk_in" | "home_sample"
+    preferred_date = Column(Date, nullable=False, index=True)
+    slot_window = Column(String(20), nullable=False)
+    items_json = Column(Text, nullable=False, default="[]")
+    total_amount = Column(Numeric(12, 2), nullable=False, default=0)
+    fasting_required = Column(Boolean, default=False, nullable=False)
+    status = Column(String(24), nullable=False, default="booked", index=True)
+    contact_address = Column(String(240), nullable=True)
+    notes = Column(String(240), nullable=True)
+    sample_collected_at = Column(DateTime, nullable=True)
+    report_ready_at = Column(DateTime, nullable=True)
+    updated_by_role = Column(String(20), nullable=False, default="patient")
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
+    updated_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+    patient = relationship("Patient")
+    family_member = relationship("FamilyMember")
