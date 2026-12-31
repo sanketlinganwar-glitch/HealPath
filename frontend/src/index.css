@@ -118,45 +118,51 @@
   transform: translateY(-2px);
 }
 
-/* Animated AI Assistant Orb Logo */
-@keyframes aiOrbDrift1 {
-  0%, 100% { transform: translate(0%, 0%) scale(1); }
-  25% { transform: translate(16%, 10%) scale(1.07); }
-  50% { transform: translate(6%, 22%) scale(0.95); }
-  75% { transform: translate(-12%, 12%) scale(1.03); }
+/* Animated AI Assistant Orb Logo — synchronized converge/bullseye -> bloom choreography */
+@keyframes aiOrbSky {
+  0%, 100% { transform: translate(-80%, -56%) scale(1); }
+  26%, 40% { transform: translate(-50%, -50%) scale(1.06); }
+  66%, 80% { transform: translate(-96%, -44%) scale(1.05); }
 }
 
-@keyframes aiOrbDrift2 {
-  0%, 100% { transform: translate(0%, 0%) scale(1); }
-  25% { transform: translate(-15%, -10%) scale(0.96); }
-  50% { transform: translate(-22%, 8%) scale(1.06); }
-  75% { transform: translate(-8%, -16%) scale(1.02); }
+@keyframes aiOrbCerulean {
+  0%, 100% { transform: translate(-58%, -82%) scale(1); }
+  26%, 40% { transform: translate(-50%, -50%) scale(0.95); }
+  66%, 80% { transform: translate(-72%, -104%) scale(0.88); }
 }
 
-@keyframes aiOrbDrift3 {
-  0%, 100% { transform: translate(0%, 0%) scale(1); }
-  33% { transform: translate(18%, -14%) scale(1.08); }
-  66% { transform: translate(-8%, -20%) scale(0.94); }
+@keyframes aiOrbDeep {
+  0%, 100% { transform: translate(-24%, -30%) scale(1); }
+  26%, 40% { transform: translate(-50%, -50%) scale(1.04); }
+  66%, 80% { transform: translate(-12%, -10%) scale(1.08); }
 }
 
-@keyframes aiOrbDrift4 {
-  0%, 100% { transform: translate(0%, 0%) scale(1); }
-  25% { transform: translate(-24%, -20%) scale(1.14); }
-  50% { transform: translate(-10%, 24%) scale(0.92); }
-  75% { transform: translate(14%, -10%) scale(1.06); }
+@keyframes aiOrbCore {
+  0%, 100% { transform: translate(-28%, -50%) scale(0.96); }
+  26%, 40% { transform: translate(-44%, -46%) scale(1.12); }
+  66%, 80% { transform: translate(102%, -120%) scale(0.90); }
 }
 
-@keyframes aiOrbSlowSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
+.ai-orb-idle .ai-orb-sky { animation: aiOrbSky 6.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+.ai-orb-idle .ai-orb-cerulean { animation: aiOrbCerulean 6.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+.ai-orb-idle .ai-orb-deep { animation: aiOrbDeep 6.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+.ai-orb-idle .ai-orb-core { animation: aiOrbCore 6.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
 
-.ai-orb-spin { animation: aiOrbSlowSpin 16s linear infinite; }
-.ai-orb-spin-active { animation: aiOrbSlowSpin 6s linear infinite; }
-.ai-orb-1 { animation: aiOrbDrift1 4.8s ease-in-out infinite; }
-.ai-orb-2 { animation: aiOrbDrift2 6.0s ease-in-out infinite; }
-.ai-orb-3 { animation: aiOrbDrift3 5.4s ease-in-out infinite; }
-.ai-orb-4 { animation: aiOrbDrift4 4.2s ease-in-out infinite; }
+.ai-orb-active .ai-orb-sky { animation: aiOrbSky 3.1s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+.ai-orb-active .ai-orb-cerulean { animation: aiOrbCerulean 3.1s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+.ai-orb-active .ai-orb-deep { animation: aiOrbDeep 3.1s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+.ai-orb-active .ai-orb-core { animation: aiOrbCore 3.1s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb-idle .ai-orb-sky,
+  .ai-orb-active .ai-orb-sky { animation: none; transform: translate(-80%, -56%) scale(1); }
+  .ai-orb-idle .ai-orb-cerulean,
+  .ai-orb-active .ai-orb-cerulean { animation: none; transform: translate(-58%, -82%) scale(1); }
+  .ai-orb-idle .ai-orb-deep,
+  .ai-orb-active .ai-orb-deep { animation: none; transform: translate(-24%, -30%) scale(1); }
+  .ai-orb-idle .ai-orb-core,
+  .ai-orb-active .ai-orb-core { animation: none; transform: translate(-28%, -50%) scale(1); }
+}
 
 @keyframes fadeInSlide {
   from { opacity: 0; transform: translateY(-4px); }
