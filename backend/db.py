@@ -325,6 +325,8 @@ def migrate_db(eng):
             ("opd_broadcasts", {"expires_at"}, "CREATE INDEX IF NOT EXISTS ix_opd_broadcasts_expires_at ON opd_broadcasts (expires_at)"),
             ("opd_broadcasts", {"department_id"}, "CREATE INDEX IF NOT EXISTS ix_opd_broadcasts_department_id ON opd_broadcasts (department_id)"),
             ("opd_broadcasts", {"doctor_id"}, "CREATE INDEX IF NOT EXISTS ix_opd_broadcasts_doctor_id ON opd_broadcasts (doctor_id)"),
+            ("rx_templates", {"doctor_id"}, "CREATE INDEX IF NOT EXISTS ix_rx_templates_doctor_id ON rx_templates (doctor_id)"),
+            ("rx_templates", {"is_active"}, "CREATE INDEX IF NOT EXISTS ix_rx_templates_is_active ON rx_templates (is_active)"),
             ("notification_logs", {"meta_message_id"}, "CREATE INDEX IF NOT EXISTS ix_notification_logs_meta_message_id ON notification_logs (meta_message_id)"),
         ]
         for tbl_name, req_cols, ddl in index_specs:

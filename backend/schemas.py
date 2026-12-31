@@ -1068,3 +1068,29 @@ class OPDBroadcastResponse(BaseModel):
     created_by_username: str
     created_by_role: str
     created_at: str
+
+
+# --- Doctor Rx Templates & Quick Macros Schemas ---
+class RxTemplateCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doctor_id: Optional[int] = Field(default=None, ge=1)
+    name: str = Field(..., min_length=2, max_length=100)
+    diagnosis: str = Field(..., min_length=2, max_length=200)
+    medicines: List[MedicineItem] = Field(default_factory=list, max_length=20)
+    tests_recommended: Optional[str] = Field(default=None, max_length=300)
+    clinical_notes: Optional[str] = Field(default=None, max_length=2000)
+    follow_up_days: Optional[int] = Field(default=None, ge=1, le=90)
+
+
+class RxTemplateResponse(BaseModel):
+    id: int
+    doctor_id: int
+    name: str
+    diagnosis: str
+    medicines: List[MedicineItem] = Field(default_factory=list)
+    tests_recommended: Optional[str] = None
+    clinical_notes: Optional[str] = None
+    follow_up_days: Optional[int] = None
+    is_active: bool = True
+    created_at: str

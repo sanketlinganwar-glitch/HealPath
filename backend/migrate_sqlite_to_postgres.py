@@ -26,6 +26,7 @@ TABLES_MIGRATION_ORDER = [
     "tokens",
     "ot_schedule",
     "prescriptions",
+    "rx_templates",
     "medicine_reminders",
     "messages",
     "emergency_audit_logs",

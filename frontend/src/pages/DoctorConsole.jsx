@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import { OPDBroadcastModal } from '../components/OPDBroadcastModal';
+import { RxTemplatesBar } from '../components/RxTemplatesBar';
 import {
   getDoctorCurrent,
   callNext,
@@ -728,9 +729,9 @@ export function DoctorConsole() {
 
       {/* Digital Prescription Modal */}
       {showPrescriptionModal && (
-        <div role="dialog" aria-modal="true" aria-label="Digital Prescription Pad" className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6 my-8">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+        <div role="dialog" aria-modal="true" aria-label="Digital Prescription Pad" className="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-1 rounded-md">
                   HealPath OPD Prescription Pad
@@ -740,8 +741,10 @@ export function DoctorConsole() {
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="Close prescription pad"
                 onClick={() => setShowPrescriptionModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -768,6 +771,13 @@ export function DoctorConsole() {
             </div>
 
             <form onSubmit={handleSavePrescription} className="space-y-4">
+              <RxTemplatesBar
+                doctorId={doctor?.id || doctorId}
+                userRole={user?.role || 'doctor'}
+                prescriptionForm={prescriptionForm}
+                setPrescriptionForm={setPrescriptionForm}
+                patientAllergies={currentToken?.patient?.allergies || null}
+              />
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Diagnosis <span className="text-rose-500">*</span>

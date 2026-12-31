@@ -11,13 +11,15 @@ from sqlalchemy.orm import Session
 import backend.config as app_config
 from backend.config import get_hospital_now
 from backend.db import get_db
-from backend.models import Prescription, Doctor, Patient, Token, Appointment, User, PrescriptionVerificationLog
+from backend.models import Prescription, Doctor, Patient, Token, Appointment, User, PrescriptionVerificationLog, RxTemplate
 from backend.schemas import (
     PrescriptionCreate,
     PrescriptionResponse,
     PrescriptionVerificationResponse,
+    RxTemplateCreate,
+    RxTemplateResponse,
 )
-from backend.auth import require_staff, get_current_actor, log_security_audit
+from backend.auth import require_staff, require_clinical_staff, get_current_actor, log_security_audit
 from backend.rate_limit import rate_limit, get_client_ip
 from backend.services.otp_service import OTPError, normalize_patient_phone_or_key
 from backend.services.prescription_pdf import generate_prescription_pdf
@@ -502,6 +504,162 @@ def verify_prescription_qr(
         "signature_hash": displayed_sig,
         "integrity_status": "Clinically verified & cryptographically authentic" if integrity_ok else "Signature mismatch or revoked prescription",
     }
+
+
+MAX_RX_TEMPLATES_PER_DOCTOR = 30
+
+
+def _format_rx_template(row: RxTemplate) -> dict:
+    try:
+        meds = json.loads(row.medicines_json) if row.medicines_json else []
+    except Exception:
+        meds = []
+    if not isinstance(meds, list):
+        meds = []
+    return {
+        "id": row.id,
+        "doctor_id": row.doctor_id,
+        "name": row.name,
+        "diagnosis": row.diagnosis,
+        "medicines": meds,
+        "tests_recommended": row.tests_recommended,
+        "clinical_notes": row.clinical_notes,
+        "follow_up_days": row.follow_up_days,
+        "is_active": bool(row.is_active),
+        "created_at": row.created_at.isoformat() if row.created_at else "",
+    }
+
+
+@router.get("/templates", response_model=List[RxTemplateResponse])
+def list_rx_templates(
+    doctor_id: Optional[int] = Query(None, ge=1),
+    current_user: User = Depends(require_clinical_staff),
+    db: Session = Depends(get_db),
+):
+    """List reusable prescription templates scoped strictly to the doctor (admin may inspect any)."""
+    if current_user.role == "doctor":
+        if not current_user.doctor_id:
+            return []
+        if doctor_id is not None and doctor_id != current_user.doctor_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Doctors may only view their own prescription templates.",
+            )
+        target_doctor_id = current_user.doctor_id
+    else:
+        target_doctor_id = doctor_id
+
+    q = db.query(RxTemplate).filter(RxTemplate.is_active.is_(True))
+    if target_doctor_id is not None:
+        q = q.filter(RxTemplate.doctor_id == target_doctor_id)
+    rows = q.order_by(RxTemplate.created_at.desc()).limit(MAX_RX_TEMPLATES_PER_DOCTOR * 2).all()
+    return [_format_rx_template(r) for r in rows]
+
+
+@router.post("/templates", response_model=RxTemplateResponse, status_code=status.HTTP_201_CREATED)
+def create_rx_template(
+    payload: RxTemplateCreate,
+    request: Request,
+    current_user: User = Depends(require_clinical_staff),
+    db: Session = Depends(get_db),
+):
+    """Save a doctor-owned reusable Rx protocol template (always editable before signing)."""
+    if current_user.role == "doctor":
+        if not current_user.doctor_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Doctor account is not linked to a clinician profile.",
+            )
+        if payload.doctor_id is not None and payload.doctor_id != current_user.doctor_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Doctors may only create templates for their own profile.",
+            )
+        target_doctor_id = current_user.doctor_id
+    else:
+        target_doctor_id = payload.doctor_id
+        if not target_doctor_id:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="doctor_id is required when creating a template as admin.",
+            )
+
+    doc = db.query(Doctor).filter(Doctor.id == target_doctor_id).first()
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found.")
+
+    active_count = (
+        db.query(RxTemplate)
+        .filter(RxTemplate.doctor_id == target_doctor_id, RxTemplate.is_active.is_(True))
+        .count()
+    )
+    if active_count >= MAX_RX_TEMPLATES_PER_DOCTOR:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Maximum {MAX_RX_TEMPLATES_PER_DOCTOR} active Rx templates allowed per doctor.",
+        )
+
+    meds_serialized = [m.model_dump() for m in payload.medicines]
+    row = RxTemplate(
+        doctor_id=target_doctor_id,
+        name=payload.name.strip(),
+        diagnosis=payload.diagnosis.strip(),
+        medicines_json=json.dumps(meds_serialized),
+        tests_recommended=payload.tests_recommended.strip() if payload.tests_recommended else None,
+        clinical_notes=payload.clinical_notes.strip() if payload.clinical_notes else None,
+        follow_up_days=payload.follow_up_days,
+        is_active=True,
+        created_at=get_hospital_now(),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+
+    log_security_audit(
+        db,
+        actor_type=current_user.role,
+        actor_id=current_user.id,
+        action="create_rx_template",
+        resource_type="rx_template",
+        resource_id=str(row.id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    return _format_rx_template(row)
+
+
+@router.delete("/templates/{template_id}")
+def delete_rx_template(
+    template_id: int,
+    request: Request,
+    current_user: User = Depends(require_clinical_staff),
+    db: Session = Depends(get_db),
+):
+    """Delete a saved Rx template strictly owned by the doctor (or admin)."""
+    row = db.query(RxTemplate).filter(RxTemplate.id == template_id, RxTemplate.is_active.is_(True)).first()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rx template not found.")
+
+    if current_user.role == "doctor" and row.doctor_id != current_user.doctor_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Doctors may only delete their own prescription templates.",
+        )
+
+    row.is_active = False
+    db.commit()
+
+    log_security_audit(
+        db,
+        actor_type=current_user.role,
+        actor_id=current_user.id,
+        action="delete_rx_template",
+        resource_type="rx_template",
+        resource_id=str(template_id),
+        outcome="success",
+        ip_address=get_client_ip(request),
+    )
+    return {"status": "deleted", "id": template_id}
 
 
 @router.get("/{id}", response_model=PrescriptionResponse)

@@ -534,3 +534,20 @@ class OPDBroadcast(Base):
 
     department = relationship("Department")
     doctor = relationship("Doctor")
+
+
+class RxTemplate(Base):
+    __tablename__ = "rx_templates"
+
+    id = Column(Integer, primary_key=True, index=True)
+    doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=False, index=True)
+    name = Column(String(100), nullable=False)
+    diagnosis = Column(String(200), nullable=False)
+    medicines_json = Column(Text, nullable=False, default="[]")
+    tests_recommended = Column(String(300), nullable=True)
+    clinical_notes = Column(Text, nullable=True)
+    follow_up_days = Column(Integer, nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+    doctor = relationship("Doctor")

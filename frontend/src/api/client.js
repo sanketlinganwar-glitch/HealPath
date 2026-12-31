@@ -335,6 +335,12 @@ export const getPatientTokens = () => api.get('/api/patient/tokens').then(r => r
 export const getPatientAppointments = () => api.get('/api/patient/appointments').then(r => r.data);
 export const getMyPrescriptions = (phone = null) =>
   api.get('/api/prescriptions/patient/my', { params: phone ? { phone } : {} }).then(r => r.data);
+export const getRxTemplates = (doctorId = null) =>
+  api.get('/api/prescriptions/templates', { params: doctorId ? { doctor_id: doctorId } : {} }).then(r => r.data);
+export const createRxTemplate = (data) =>
+  api.post('/api/prescriptions/templates', data).then(r => r.data);
+export const deleteRxTemplate = (id) =>
+  api.delete(`/api/prescriptions/templates/${id}`).then(r => r.data);
 export const downloadPrescriptionPdf = async (id, rxNumber = null) => {
   const response = await api.get(`/api/prescriptions/${id}/pdf`, { responseType: 'blob' });
   const blob = new Blob([response.data], { type: 'application/pdf' });
