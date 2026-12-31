@@ -42,6 +42,7 @@ const BedAvailabilityPage = lazyPage(() => import('./pages/BedAvailabilityPage')
 const LabBookingPage = lazyPage(() => import('./pages/LabBookingPage'), 'LabBookingPage');
 const PharmacyQueuePage = lazyPage(() => import('./pages/PharmacyQueuePage'), 'PharmacyQueuePage');
 const InsurancePreAuthPage = lazyPage(() => import('./pages/InsurancePreAuthPage'), 'InsurancePreAuthPage');
+const AmbulanceDispatchPage = lazyPage(() => import('./pages/AmbulanceDispatchPage'), 'AmbulanceDispatchPage');
 const ContactPage = lazyPage(() => import('./pages/ContactPage'), 'ContactPage');
 const LegalInfoPage = lazyPage(() => import('./pages/LegalInfoPage'), 'LegalInfoPage');
 
@@ -201,6 +202,7 @@ function AppLayout() {
           <Route path="/book-lab" element={<LabBookingPage />} />
           <Route path="/pharmacy" element={<PharmacyQueuePage />} />
           <Route path="/insurance" element={<InsurancePreAuthPage />} />
+          <Route path="/ambulance" element={<AmbulanceDispatchPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/privacy" element={<LegalInfoPage mode="privacy" />} />
           <Route path="/terms" element={<LegalInfoPage mode="terms" />} />

@@ -344,6 +344,12 @@ def migrate_db(eng):
             ("insurance_preauth_requests", {"family_member_id"}, "CREATE INDEX IF NOT EXISTS ix_insurance_preauth_requests_family_member_id ON insurance_preauth_requests (family_member_id)"),
             ("insurance_preauth_requests", {"preferred_admission_date"}, "CREATE INDEX IF NOT EXISTS ix_insurance_preauth_requests_preferred_admission_date ON insurance_preauth_requests (preferred_admission_date)"),
             ("insurance_preauth_requests", {"status"}, "CREATE INDEX IF NOT EXISTS ix_insurance_preauth_requests_status ON insurance_preauth_requests (status)"),
+            ("ambulances", {"vehicle_type"}, "CREATE INDEX IF NOT EXISTS ix_ambulances_vehicle_type ON ambulances (vehicle_type)"),
+            ("ambulances", {"status"}, "CREATE INDEX IF NOT EXISTS ix_ambulances_status ON ambulances (status)"),
+            ("ambulances", {"is_active"}, "CREATE INDEX IF NOT EXISTS ix_ambulances_is_active ON ambulances (is_active)"),
+            ("ambulance_dispatches", {"patient_id"}, "CREATE INDEX IF NOT EXISTS ix_ambulance_dispatches_patient_id ON ambulance_dispatches (patient_id)"),
+            ("ambulance_dispatches", {"assigned_ambulance_id"}, "CREATE INDEX IF NOT EXISTS ix_ambulance_dispatches_assigned_ambulance_id ON ambulance_dispatches (assigned_ambulance_id)"),
+            ("ambulance_dispatches", {"status"}, "CREATE INDEX IF NOT EXISTS ix_ambulance_dispatches_status ON ambulance_dispatches (status)"),
             ("notification_logs", {"meta_message_id"}, "CREATE INDEX IF NOT EXISTS ix_notification_logs_meta_message_id ON notification_logs (meta_message_id)"),
         ]
         for tbl_name, req_cols, ddl in index_specs:

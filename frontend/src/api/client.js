@@ -562,4 +562,52 @@ export const reviewInsurancePreAuth = (id, data) =>
 export const cancelInsurancePreAuth = (id) =>
   api.patch(`/api/insurance/preauth/${id}/cancel`).then(r => r.data);
 
+// --- Smart Ambulance Dispatch APIs ---
+export const fetchAmbulanceFleet = async ({ timeoutMs = 8000 } = {}) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE}/api/ambulance/fleet`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    const data = await res.json();
+    return { ok: true, data: Array.isArray(data) ? data : [] };
+  } catch (err) {
+    return { ok: false, error: err?.name === 'AbortError' ? 'Request timed out' : 'Network unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+};
+export const requestAmbulanceDispatch = (data) =>
+  api.post('/api/ambulance/requests', data).then(r => r.data);
+export const trackAmbulanceDispatch = async (dispatchCode, token, timeoutMs = 8000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const qs = new URLSearchParams({ token: String(token || '') });
+    const res = await fetch(`${API_BASE}/api/ambulance/track/${encodeURIComponent(dispatchCode)}?${qs}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) return { ok: false, error: res.status === 404 ? 'Invalid dispatch code or tracking token.' : `HTTP ${res.status}` };
+    return { ok: true, data: await res.json() };
+  } catch (err) {
+    return { ok: false, error: err?.name === 'AbortError' ? 'Request timed out' : 'Network unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+};
+export const getAllAmbulanceRequests = (params = {}) =>
+  api.get('/api/ambulance/requests', { params }).then(r => r.data);
+export const updateAmbulanceDispatch = (id, data) =>
+  api.patch(`/api/ambulance/requests/${id}/dispatch`, data).then(r => r.data);
+export const updateAmbulanceUnitStatus = (id, status) =>
+  api.patch(`/api/ambulance/fleet/${id}`, { status }).then(r => r.data);
+
 export default api;

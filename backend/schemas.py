@@ -1360,3 +1360,85 @@ class InsurancePreAuthResponse(BaseModel):
     updated_by_role: str
     created_at: str
     updated_at: str
+
+
+# --- Smart Ambulance Dispatch Schemas ---
+AMBULANCE_TYPE_LITERAL = Literal["bls", "als", "icu"]
+AMBULANCE_UNIT_STATUS_LITERAL = Literal["available", "on_duty", "maintenance"]
+AMBULANCE_EMERGENCY_LITERAL = Literal["cardiac", "trauma", "stroke", "maternity", "respiratory", "transfer", "other"]
+AMBULANCE_SEVERITY_LITERAL = Literal["critical", "urgent", "planned"]
+AMBULANCE_DISPATCH_STATUS_LITERAL = Literal[
+    "requested",
+    "dispatched",
+    "arrived_pickup",
+    "en_route_hospital",
+    "completed",
+    "cancelled",
+]
+
+
+class AmbulanceFleetResponse(BaseModel):
+    id: int
+    vehicle_code: str
+    registration_number: str
+    vehicle_type: str
+    status: str
+    equipment_summary: str
+    is_active: bool = True
+    updated_at: str
+
+
+class AmbulanceFleetStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: AMBULANCE_UNIT_STATUS_LITERAL
+
+
+class AmbulanceDispatchCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    caller_name: str = Field(..., min_length=2, max_length=100)
+    caller_phone: str = Field(..., min_length=10, max_length=16)
+    pickup_address: str = Field(..., min_length=8, max_length=240)
+    landmark: Optional[str] = Field(default=None, max_length=120)
+    emergency_type: AMBULANCE_EMERGENCY_LITERAL = "other"
+    severity: AMBULANCE_SEVERITY_LITERAL = "urgent"
+    ambulance_type_requested: AMBULANCE_TYPE_LITERAL = "bls"
+    desk_notes: Optional[str] = Field(default=None, max_length=240)
+
+
+class AmbulanceDispatchUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: AMBULANCE_DISPATCH_STATUS_LITERAL
+    assigned_ambulance_id: Optional[int] = Field(default=None, ge=1)
+    eta_minutes: Optional[int] = Field(default=None, ge=1, le=180)
+    desk_notes: Optional[str] = Field(default=None, max_length=240)
+
+
+class AmbulanceTrackResponse(BaseModel):
+    dispatch_code: str
+    status: str
+    emergency_type: str
+    severity: str
+    ambulance_type_requested: str
+    assigned_vehicle_code: Optional[str] = None
+    assigned_vehicle_type: Optional[str] = None
+    eta_minutes: Optional[int] = None
+    desk_notes: Optional[str] = None
+    created_at: str
+    updated_at: str
+
+
+class AmbulanceDispatchCreatedResponse(AmbulanceTrackResponse):
+    tracking_token: str
+
+
+class AmbulanceDispatchStaffResponse(AmbulanceTrackResponse):
+    id: int
+    caller_name: str
+    caller_phone: str
+    pickup_address: str
+    landmark: Optional[str] = None
+    assigned_ambulance_id: Optional[int] = None
+    updated_by_role: str

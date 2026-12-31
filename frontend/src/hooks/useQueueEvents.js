@@ -8,16 +8,18 @@ const LIVE_API_BASE =
  * and broadcast push invalidations, falling back silently to polling whenever
  * EventSource is unsupported, offline, or disconnected.
  */
-export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, onBedsUpdate, onPharmacyUpdate, enabled = true } = {}) {
+export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, onBedsUpdate, onPharmacyUpdate, onAmbulanceUpdate, enabled = true } = {}) {
   const [streamState, setStreamState] = useState('fallback'); // 'connecting' | 'connected' | 'fallback'
   const queueCbRef = useRef(onQueueUpdate);
   const bcCbRef = useRef(onBroadcastUpdate);
   const bedsCbRef = useRef(onBedsUpdate);
   const pharmCbRef = useRef(onPharmacyUpdate);
+  const ambCbRef = useRef(onAmbulanceUpdate);
   queueCbRef.current = onQueueUpdate;
   bcCbRef.current = onBroadcastUpdate;
   bedsCbRef.current = onBedsUpdate;
   pharmCbRef.current = onPharmacyUpdate;
+  ambCbRef.current = onAmbulanceUpdate;
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined' || typeof window.EventSource !== 'function') {
@@ -30,6 +32,7 @@ export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, onBedsUpdate,
     let debounceBc = null;
     let debounceBeds = null;
     let debouncePharm = null;
+    let debounceAmb = null;
     let closed = false;
 
     const triggerQueue = () => {
@@ -64,6 +67,14 @@ export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, onBedsUpdate,
       }, 250);
     };
 
+    const triggerAmb = () => {
+      if (!ambCbRef.current) return;
+      clearTimeout(debounceAmb);
+      debounceAmb = setTimeout(() => {
+        if (!closed) ambCbRef.current?.();
+      }, 250);
+    };
+
     const connect = () => {
       if (closed || (typeof document !== 'undefined' && document.hidden)) return;
       setStreamState('connecting');
@@ -79,6 +90,7 @@ export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, onBedsUpdate,
         });
         es.addEventListener('beds_updated', triggerBeds);
         es.addEventListener('pharmacy_updated', triggerPharm);
+        es.addEventListener('ambulance_updated', triggerAmb);
         es.onerror = () => {
           if (!closed) setStreamState('fallback');
         };
@@ -105,6 +117,7 @@ export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, onBedsUpdate,
       clearTimeout(debounceBc);
       clearTimeout(debounceBeds);
       clearTimeout(debouncePharm);
+      clearTimeout(debounceAmb);
       document.removeEventListener('visibilitychange', onVisibility);
       es?.close();
     };

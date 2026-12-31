@@ -27,6 +27,7 @@ import {
   FlaskConical,
   Pill,
   ShieldCheck,
+  Ambulance,
 } from 'lucide-react';
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import { BillingInvoiceModal } from '../components/BillingInvoiceModal';
@@ -35,6 +36,7 @@ import { BedsManagementPanel } from '../components/BedsManagementPanel';
 import { LabBookingsDeskPanel } from '../components/LabBookingsDeskPanel';
 import { PharmacyDeskPanel } from '../components/PharmacyDeskPanel';
 import { InsuranceDeskPanel } from '../components/InsuranceDeskPanel';
+import { AmbulanceDeskPanel } from '../components/AmbulanceDeskPanel';
 import { useLanguage } from '../context/LanguageContext';
 import {
   getDepartments,
@@ -106,6 +108,7 @@ export function ReceptionDashboard() {
   const [showLabDeskModal, setShowLabDeskModal] = useState(false);
   const [showPharmacyModal, setShowPharmacyModal] = useState(false);
   const [showTpaModal, setShowTpaModal] = useState(false);
+  const [showAmbulanceModal, setShowAmbulanceModal] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -436,6 +439,16 @@ export function ReceptionDashboard() {
           >
             <ShieldCheck className="w-3.5 h-3.5 text-sky-700" />
             <span>TPA Desk</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAmbulanceModal(true)}
+            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-900 font-bold text-xs rounded-xl border border-rose-200 transition"
+            title="Manage emergency ambulance fleet & dispatch requests"
+          >
+            <Ambulance className="w-3.5 h-3.5 text-rose-600" />
+            <span>Ambulance</span>
           </button>
 
           <button
@@ -1407,6 +1420,21 @@ export function ReceptionDashboard() {
               </button>
             </div>
             <InsuranceDeskPanel />
+          </div>
+        </div>
+      )}
+
+      {/* AMBULANCE DISPATCH DESK MODAL */}
+      {showAmbulanceModal && (
+        <div role="dialog" aria-modal="true" aria-label="Ambulance Dispatch Desk" className="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-slate-50 rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+              <h2 className="text-base font-black text-slate-900">Ambulance Dispatch Desk</h2>
+              <button type="button" aria-label="Close ambulance modal" onClick={() => setShowAmbulanceModal(false)} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200 transition">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <AmbulanceDeskPanel />
           </div>
         </div>
       )}

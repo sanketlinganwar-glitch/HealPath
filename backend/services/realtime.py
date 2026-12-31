@@ -121,3 +121,14 @@ def publish_pharmacy_event(token_number: Optional[str] = None, action: str = "up
         return event_bus.publish("pharmacy_updated", data)
     except Exception:
         return 0
+
+
+def publish_ambulance_event(dispatch_code: Optional[str] = None, action: str = "update") -> int:
+    """Signal ambulance fleet & desk boards that non-PII dispatch state changed."""
+    data: Dict = {"action": action}
+    if dispatch_code:
+        data["dispatch_code"] = dispatch_code
+    try:
+        return event_bus.publish("ambulance_updated", data)
+    except Exception:
+        return 0

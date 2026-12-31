@@ -39,6 +39,7 @@ import { BedsManagementPanel } from '../components/BedsManagementPanel';
 import { LabBookingsDeskPanel } from '../components/LabBookingsDeskPanel';
 import { PharmacyDeskPanel } from '../components/PharmacyDeskPanel';
 import { InsuranceDeskPanel } from '../components/InsuranceDeskPanel';
+import { AmbulanceDeskPanel } from '../components/AmbulanceDeskPanel';
 import {
   getStats,
   getDoctors,
@@ -638,6 +639,16 @@ export function AdminDashboard() {
           }`}
         >
           TPA Pre-Auth
+        </button>
+        <button
+          onClick={() => setActiveTab('ambulance')}
+          className={`pb-3 border-b-2 transition whitespace-nowrap flex-shrink-0 ${
+            activeTab === 'ambulance'
+              ? 'border-rose-600 text-rose-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Ambulance
         </button>
       </div>
 
@@ -1732,6 +1743,13 @@ export function AdminDashboard() {
       {activeTab === 'insurance' && (
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm">
           <InsuranceDeskPanel />
+        </div>
+      )}
+
+      {/* Tab: Smart Ambulance Fleet & Dispatch */}
+      {activeTab === 'ambulance' && (
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm">
+          <AmbulanceDeskPanel />
         </div>
       )}
     </div>

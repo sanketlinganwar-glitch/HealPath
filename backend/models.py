@@ -680,3 +680,50 @@ class InsurancePreAuthRequest(Base):
 
     patient = relationship("Patient")
     family_member = relationship("FamilyMember")
+
+
+class Ambulance(Base):
+    __tablename__ = "ambulances"
+    __table_args__ = (
+        UniqueConstraint("vehicle_code", name="uq_ambulances_vehicle_code"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    vehicle_code = Column(String(20), nullable=False)
+    registration_number = Column(String(30), nullable=False)
+    vehicle_type = Column(String(16), nullable=False, index=True)  # "bls" | "als" | "icu"
+    status = Column(String(20), nullable=False, default="available", index=True)  # "available" | "on_duty" | "maintenance"
+    equipment_summary = Column(String(160), nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+    updated_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+
+class AmbulanceDispatch(Base):
+    __tablename__ = "ambulance_dispatches"
+    __table_args__ = (
+        UniqueConstraint("dispatch_code", name="uq_ambulance_dispatches_dispatch_code"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    dispatch_code = Column(String(24), nullable=False)
+    tracking_token = Column(String(64), nullable=False)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=True, index=True)
+    assigned_ambulance_id = Column(Integer, ForeignKey("ambulances.id"), nullable=True, index=True)
+    caller_name = Column(String(100), nullable=False)
+    caller_phone = Column(String(20), nullable=False)
+    pickup_address = Column(String(240), nullable=False)
+    landmark = Column(String(120), nullable=True)
+    emergency_type = Column(String(24), nullable=False)
+    severity = Column(String(16), nullable=False, default="urgent")
+    ambulance_type_requested = Column(String(16), nullable=False, default="bls")
+    status = Column(String(24), nullable=False, default="requested", index=True)
+    eta_minutes = Column(Integer, nullable=True)
+    desk_notes = Column(String(240), nullable=True)
+    dispatched_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    updated_by_role = Column(String(20), nullable=False, default="public")
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
+    updated_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+    assigned_ambulance = relationship("Ambulance")
+    patient = relationship("Patient")

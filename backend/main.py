@@ -36,6 +36,7 @@ from backend.routers import (
     labs,
     pharmacy,
     insurance,
+    ambulance,
     payments,
     scheduler,
 )
@@ -298,6 +299,7 @@ app.include_router(beds.router)
 app.include_router(labs.router)
 app.include_router(pharmacy.router)
 app.include_router(insurance.router)
+app.include_router(ambulance.router)
 app.include_router(payments.router)
 app.include_router(scheduler.router)
 

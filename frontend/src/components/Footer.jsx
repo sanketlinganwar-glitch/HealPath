@@ -19,7 +19,8 @@ import {
   BedDouble,
   FlaskConical,
   Pill,
-  ShieldCheck
+  ShieldCheck,
+  Ambulance
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -170,6 +171,12 @@ export function Footer() {
                 <Link to="/insurance" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />
                   <span>Cashless &amp; TPA Pre-Auth</span>
+                </Link>
+              </li>
+              <li>
+                <Link to="/ambulance" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
+                  <Ambulance className="w-3.5 h-3.5 text-rose-400" />
+                  <span>24/7 Ambulance Dispatch</span>
                 </Link>
               </li>
               <li>
