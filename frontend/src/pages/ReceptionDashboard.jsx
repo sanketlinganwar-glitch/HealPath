@@ -26,6 +26,7 @@ import {
   BedDouble,
   FlaskConical,
   Pill,
+  ShieldCheck,
 } from 'lucide-react';
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import { BillingInvoiceModal } from '../components/BillingInvoiceModal';
@@ -33,6 +34,7 @@ import { OPDBroadcastModal } from '../components/OPDBroadcastModal';
 import { BedsManagementPanel } from '../components/BedsManagementPanel';
 import { LabBookingsDeskPanel } from '../components/LabBookingsDeskPanel';
 import { PharmacyDeskPanel } from '../components/PharmacyDeskPanel';
+import { InsuranceDeskPanel } from '../components/InsuranceDeskPanel';
 import { useLanguage } from '../context/LanguageContext';
 import {
   getDepartments,
@@ -103,6 +105,7 @@ export function ReceptionDashboard() {
   const [showBedsModal, setShowBedsModal] = useState(false);
   const [showLabDeskModal, setShowLabDeskModal] = useState(false);
   const [showPharmacyModal, setShowPharmacyModal] = useState(false);
+  const [showTpaModal, setShowTpaModal] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -423,6 +426,16 @@ export function ReceptionDashboard() {
           >
             <Pill className="w-3.5 h-3.5 text-emerald-700" />
             <span>Pharmacy</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowTpaModal(true)}
+            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-sky-50 hover:bg-sky-100 text-sky-900 font-bold text-xs rounded-xl border border-sky-200 transition"
+            title="Manage cashless insurance & TPA pre-authorizations"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-sky-700" />
+            <span>TPA Desk</span>
           </button>
 
           <button
@@ -1374,6 +1387,26 @@ export function ReceptionDashboard() {
               </button>
             </div>
             <PharmacyDeskPanel />
+          </div>
+        </div>
+      )}
+
+      {/* TPA PRE-AUTHORIZATION DESK MODAL */}
+      {showTpaModal && (
+        <div role="dialog" aria-modal="true" aria-label="TPA Pre-Authorization Desk" className="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-slate-50 rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+              <h2 className="text-base font-black text-slate-900">TPA Pre-Authorization Desk</h2>
+              <button
+                type="button"
+                aria-label="Close TPA modal"
+                onClick={() => setShowTpaModal(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <InsuranceDeskPanel />
           </div>
         </div>
       )}

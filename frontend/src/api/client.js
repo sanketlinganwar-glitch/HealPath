@@ -550,4 +550,16 @@ export const updatePharmacyTokenStatus = (id, data) =>
 export const cancelPharmacyToken = (id) =>
   api.patch(`/api/pharmacy/tokens/${id}/cancel`).then(r => r.data);
 
+// --- Insurance / TPA Pre-Authorization APIs ---
+export const submitInsurancePreAuth = (data) =>
+  api.post('/api/insurance/preauth', data).then(r => r.data);
+export const getMyInsurancePreAuths = () =>
+  api.get('/api/insurance/preauth/my').then(r => r.data);
+export const getAllInsurancePreAuths = (params = {}) =>
+  api.get('/api/insurance/preauth', { params }).then(r => r.data);
+export const reviewInsurancePreAuth = (id, data) =>
+  api.patch(`/api/insurance/preauth/${id}/review`, data).then(r => r.data);
+export const cancelInsurancePreAuth = (id) =>
+  api.patch(`/api/insurance/preauth/${id}/cancel`).then(r => r.data);
+
 export default api;

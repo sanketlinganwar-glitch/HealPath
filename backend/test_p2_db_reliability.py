@@ -261,13 +261,13 @@ class TestP2DatabaseReliability(unittest.TestCase):
                 eng.dispose()
 
     def test_06_migration_order_rollback_sequences_and_backup_integrity(self):
-        """Verify 29-table FK topological order, rollback recovery, PG sequence SQL, and backup/restore parity."""
+        """Verify 30-table FK topological order, rollback recovery, PG sequence SQL, and backup/restore parity."""
         import sqlite3
         from sqlalchemy.orm import sessionmaker
 
-        # 1. Exact 29 ORM tables & strict parent-before-child topological ordering
+        # 1. Exact 30 ORM tables & strict parent-before-child topological ordering
         orm_tables = set(Base.metadata.tables.keys())
-        self.assertEqual(len(orm_tables), 29)
+        self.assertEqual(len(orm_tables), 30)
         self.assertEqual(set(TABLES_MIGRATION_ORDER), orm_tables)
         order_index = {tbl: idx for idx, tbl in enumerate(TABLES_MIGRATION_ORDER)}
         for tbl in Base.metadata.sorted_tables:
@@ -317,7 +317,7 @@ class TestP2DatabaseReliability(unittest.TestCase):
                 finally:
                     db.close()
 
-                # Online backup & restore integrity check across all 29 tables
+                # Online backup & restore integrity check across all 30 tables
                 src_conn = sqlite3.connect(src_path)
                 bak_conn = sqlite3.connect(bak_path)
                 try:
@@ -357,7 +357,7 @@ class TestP2DatabaseReliability(unittest.TestCase):
             eng = create_engine(f"sqlite:///{fresh_db}", connect_args={"check_same_thread": False})
             try:
                 insp = inspect(eng)
-                self.assertEqual(len(set(insp.get_table_names()) & set(TABLES_MIGRATION_ORDER)), 29)
+                self.assertEqual(len(set(insp.get_table_names()) & set(TABLES_MIGRATION_ORDER)), 30)
                 self.assertIn("alembic_version", insp.get_table_names())
             finally:
                 eng.dispose()

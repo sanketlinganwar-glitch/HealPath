@@ -652,3 +652,31 @@ class PharmacyToken(Base):
 
     patient = relationship("Patient")
     prescription = relationship("Prescription")
+
+
+class InsurancePreAuthRequest(Base):
+    __tablename__ = "insurance_preauth_requests"
+    __table_args__ = (
+        UniqueConstraint("request_code", name="uq_insurance_preauth_request_code"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    request_code = Column(String(24), nullable=False)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    family_member_id = Column(Integer, ForeignKey("family_members.id"), nullable=True, index=True)
+    scheme_type = Column(String(24), nullable=False)  # "pmjay" | "mjpjay" | "private_tpa" | "corporate"
+    insurer_name = Column(String(100), nullable=False)
+    policy_number = Column(String(64), nullable=False)
+    tpa_member_id = Column(String(64), nullable=True)
+    planned_procedure = Column(String(160), nullable=False)
+    estimated_amount = Column(Numeric(12, 2), nullable=False)
+    approved_amount = Column(Numeric(12, 2), nullable=True)
+    preferred_admission_date = Column(Date, nullable=False, index=True)
+    status = Column(String(24), nullable=False, default="submitted", index=True)
+    desk_remarks = Column(String(300), nullable=True)
+    updated_by_role = Column(String(20), nullable=False, default="patient")
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
+    updated_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+    patient = relationship("Patient")
+    family_member = relationship("FamilyMember")

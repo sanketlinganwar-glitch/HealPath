@@ -18,7 +18,8 @@ import {
   Users,
   BedDouble,
   FlaskConical,
-  Pill
+  Pill,
+  ShieldCheck
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -163,6 +164,12 @@ export function Footer() {
                 <Link to="/pharmacy" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <Pill className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Live Pharmacy Queue</span>
+                </Link>
+              </li>
+              <li>
+                <Link to="/insurance" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Cashless &amp; TPA Pre-Auth</span>
                 </Link>
               </li>
               <li>

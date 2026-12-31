@@ -38,6 +38,7 @@ import { CommandCriticalAlertsPanel } from '../components/CommandCriticalAlertsP
 import { BedsManagementPanel } from '../components/BedsManagementPanel';
 import { LabBookingsDeskPanel } from '../components/LabBookingsDeskPanel';
 import { PharmacyDeskPanel } from '../components/PharmacyDeskPanel';
+import { InsuranceDeskPanel } from '../components/InsuranceDeskPanel';
 import {
   getStats,
   getDoctors,
@@ -627,6 +628,16 @@ export function AdminDashboard() {
           }`}
         >
           Pharmacy
+        </button>
+        <button
+          onClick={() => setActiveTab('insurance')}
+          className={`pb-3 border-b-2 transition whitespace-nowrap flex-shrink-0 ${
+            activeTab === 'insurance'
+              ? 'border-sky-600 text-sky-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          TPA Pre-Auth
         </button>
       </div>
 
@@ -1714,6 +1725,13 @@ export function AdminDashboard() {
       {activeTab === 'pharmacy' && (
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm">
           <PharmacyDeskPanel />
+        </div>
+      )}
+
+      {/* Tab: Cashless Insurance & TPA Pre-Auth Desk */}
+      {activeTab === 'insurance' && (
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm">
+          <InsuranceDeskPanel />
         </div>
       )}
     </div>

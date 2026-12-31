@@ -22,6 +22,7 @@ TABLES_MIGRATION_ORDER = [
     "lab_test_catalog",
     "patients",
     "family_members",
+    "insurance_preauth_requests",
     "lab_bookings",
     "users",
     "opd_broadcasts",

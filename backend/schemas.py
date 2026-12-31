@@ -1310,3 +1310,53 @@ class PharmacyTokenResponse(BaseModel):
     updated_by_role: str
     created_at: str
     updated_at: str
+
+
+# --- Insurance / TPA Pre-Authorization Schemas ---
+INSURANCE_SCHEME_LITERAL = Literal["pmjay", "mjpjay", "private_tpa", "corporate"]
+INSURANCE_STATUS_LITERAL = Literal["submitted", "under_review", "query_raised", "approved", "rejected", "cancelled"]
+
+
+class InsurancePreAuthCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    family_member_id: Optional[int] = Field(default=None, ge=1)
+    scheme_type: INSURANCE_SCHEME_LITERAL
+    insurer_name: str = Field(..., min_length=2, max_length=100)
+    policy_number: str = Field(..., min_length=4, max_length=64)
+    tpa_member_id: Optional[str] = Field(default=None, max_length=64)
+    planned_procedure: str = Field(..., min_length=3, max_length=160)
+    estimated_amount: float = Field(..., gt=0, le=5000000)
+    preferred_admission_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class InsurancePreAuthReview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: INSURANCE_STATUS_LITERAL
+    approved_amount: Optional[float] = Field(default=None, ge=0, le=5000000)
+    desk_remarks: Optional[str] = Field(default=None, max_length=300)
+
+
+class InsurancePreAuthResponse(BaseModel):
+    id: int
+    request_code: str
+    patient_id: int
+    patient_name: Optional[str] = None
+    family_member_id: Optional[int] = None
+    family_member_name: Optional[str] = None
+    family_member_relation: Optional[str] = None
+    scheme_type: str
+    insurer_name: str
+    policy_number_masked: str
+    policy_number: Optional[str] = None
+    tpa_member_id: Optional[str] = None
+    planned_procedure: str
+    estimated_amount: float
+    approved_amount: Optional[float] = None
+    preferred_admission_date: str
+    status: str
+    desk_remarks: Optional[str] = None
+    updated_by_role: str
+    created_at: str
+    updated_at: str

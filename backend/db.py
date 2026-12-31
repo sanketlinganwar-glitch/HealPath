@@ -340,6 +340,10 @@ def migrate_db(eng):
             ("pharmacy_tokens", {"patient_id"}, "CREATE INDEX IF NOT EXISTS ix_pharmacy_tokens_patient_id ON pharmacy_tokens (patient_id)"),
             ("pharmacy_tokens", {"prescription_id"}, "CREATE INDEX IF NOT EXISTS ix_pharmacy_tokens_prescription_id ON pharmacy_tokens (prescription_id)"),
             ("pharmacy_tokens", {"status"}, "CREATE INDEX IF NOT EXISTS ix_pharmacy_tokens_status ON pharmacy_tokens (status)"),
+            ("insurance_preauth_requests", {"patient_id"}, "CREATE INDEX IF NOT EXISTS ix_insurance_preauth_requests_patient_id ON insurance_preauth_requests (patient_id)"),
+            ("insurance_preauth_requests", {"family_member_id"}, "CREATE INDEX IF NOT EXISTS ix_insurance_preauth_requests_family_member_id ON insurance_preauth_requests (family_member_id)"),
+            ("insurance_preauth_requests", {"preferred_admission_date"}, "CREATE INDEX IF NOT EXISTS ix_insurance_preauth_requests_preferred_admission_date ON insurance_preauth_requests (preferred_admission_date)"),
+            ("insurance_preauth_requests", {"status"}, "CREATE INDEX IF NOT EXISTS ix_insurance_preauth_requests_status ON insurance_preauth_requests (status)"),
             ("notification_logs", {"meta_message_id"}, "CREATE INDEX IF NOT EXISTS ix_notification_logs_meta_message_id ON notification_logs (meta_message_id)"),
         ]
         for tbl_name, req_cols, ddl in index_specs:
