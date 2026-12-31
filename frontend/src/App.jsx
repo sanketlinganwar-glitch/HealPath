@@ -38,6 +38,7 @@ const QRCheckInPage = lazyPage(() => import('./pages/QRCheckInPage'), 'QRCheckIn
 const AboutHospitalPage = lazyPage(() => import('./pages/AboutHospitalPage'), 'AboutHospitalPage');
 const ServicesInfoPage = lazyPage(() => import('./pages/ServicesInfoPage'), 'ServicesInfoPage');
 const FloorMapPage = lazyPage(() => import('./pages/FloorMapPage'), 'FloorMapPage');
+const BedAvailabilityPage = lazyPage(() => import('./pages/BedAvailabilityPage'), 'BedAvailabilityPage');
 const ContactPage = lazyPage(() => import('./pages/ContactPage'), 'ContactPage');
 const LegalInfoPage = lazyPage(() => import('./pages/LegalInfoPage'), 'LegalInfoPage');
 
@@ -193,6 +194,7 @@ function AppLayout() {
           <Route path="/about" element={<AboutHospitalPage />} />
           <Route path="/services" element={<ServicesInfoPage />} />
           <Route path="/floor-map" element={<FloorMapPage />} />
+          <Route path="/beds" element={<BedAvailabilityPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/privacy" element={<LegalInfoPage mode="privacy" />} />
           <Route path="/terms" element={<LegalInfoPage mode="terms" />} />

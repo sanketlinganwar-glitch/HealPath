@@ -13,8 +13,9 @@ import backend.config as app_config
 from backend.models import (
     Department, Doctor, User, Patient, Token, Appointment, OTSchedule, Message,
     EmergencyAuditLog, NotificationLog, Prescription, PrescriptionVerificationLog, Feedback, LabReport,
-    BillingInvoice, HospitalExpense, HardwareDevice, CommandAlertState
+    BillingInvoice, HospitalExpense, HardwareDevice, CommandAlertState, HospitalWard
 )
+from backend.routers.beds import seed_default_wards
 from backend.auth import hash_password
 from backend.routers.prescriptions import compute_prescription_signature_hash
 from backend.services.finance_service import compute_invoice_totals, resolve_payment_state
@@ -103,6 +104,7 @@ def _seed_database_impl(db: Session, force_reset: bool = False):
         db.query(NotificationLog).delete()
         db.query(CommandAlertState).delete()
         db.query(HardwareDevice).delete()
+        db.query(HospitalWard).delete()
         db.query(BillingInvoice).delete()
         db.query(HospitalExpense).delete()
         db.query(LabReport).delete()
@@ -121,6 +123,7 @@ def _seed_database_impl(db: Session, force_reset: bool = False):
 
     dept_count = db.query(Department).count()
     if dept_count > 0 and not force_reset:
+        seed_default_wards(db)
         return
 
     # 1. Departments
@@ -735,3 +738,4 @@ def _seed_database_impl(db: Session, force_reset: bool = False):
         ))
 
     db.commit()
+    seed_default_wards(db)

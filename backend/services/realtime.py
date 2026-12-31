@@ -99,3 +99,14 @@ def publish_broadcast_event(action: str = "update") -> int:
         return event_bus.publish("broadcast_updated", {"action": action})
     except Exception:
         return 0
+
+
+def publish_beds_event(ward_id: Optional[int] = None, action: str = "update") -> int:
+    """Signal bed availability screens that non-PII ward counts changed."""
+    data: Dict = {"action": action}
+    if ward_id is not None:
+        data["ward_id"] = int(ward_id)
+    try:
+        return event_bus.publish("beds_updated", data)
+    except Exception:
+        return 0

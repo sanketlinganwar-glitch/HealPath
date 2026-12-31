@@ -551,3 +551,30 @@ class RxTemplate(Base):
     created_at = Column(DateTime, default=get_hospital_now, nullable=False)
 
     doctor = relationship("Doctor")
+
+
+class HospitalWard(Base):
+    __tablename__ = "hospital_wards"
+    __table_args__ = (
+        UniqueConstraint("ward_code", name="uq_hospital_wards_ward_code"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    ward_code = Column(String(24), nullable=False)
+    ward_name = Column(String(100), nullable=False)
+    ward_type = Column(String(24), nullable=False, index=True)
+    floor_level = Column(Integer, nullable=False, index=True)
+    wing = Column(String(60), nullable=False)
+    total_beds = Column(Integer, nullable=False, default=0)
+    occupied_beds = Column(Integer, nullable=False, default=0)
+    reserved_beds = Column(Integer, nullable=False, default=0)
+    maintenance_beds = Column(Integer, nullable=False, default=0)
+    ventilators_total = Column(Integer, nullable=False, default=0)
+    ventilators_available = Column(Integer, nullable=False, default=0)
+    oxygen_beds_total = Column(Integer, nullable=False, default=0)
+    oxygen_beds_available = Column(Integer, nullable=False, default=0)
+    note = Column(String(200), nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+    updated_by_username = Column(String(60), nullable=False, default="system_init")
+    updated_by_role = Column(String(20), nullable=False, default="system")
+    updated_at = Column(DateTime, default=get_hospital_now, nullable=False)

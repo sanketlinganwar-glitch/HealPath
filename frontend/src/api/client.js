@@ -452,4 +452,37 @@ export const clearBroadcast = (id) =>
 export const deleteBroadcast = (id) =>
   api.delete(`/api/broadcasts/${id}`).then(r => r.data);
 
+// --- IPD Bed & ICU Availability Tracker APIs ---
+export const fetchHospitalBeds = async ({ wardType = null, floorLevel = null, timeoutMs = 8000 } = {}) => {
+  const qs = new URLSearchParams();
+  if (wardType) qs.set('ward_type', String(wardType));
+  if (floorLevel !== null && floorLevel !== undefined && floorLevel !== '') {
+    qs.set('floor_level', String(floorLevel));
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE}/api/beds${suffix}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return { ok: false, error: `HTTP ${res.status}`, status: res.status };
+    }
+    const data = await res.json();
+    return { ok: true, data };
+  } catch (err) {
+    return { ok: false, error: err?.name === 'AbortError' ? 'Request timed out' : 'Network unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+};
+export const updateHospitalWard = (wardId, data) =>
+  api.patch(`/api/beds/${wardId}`, data).then(r => r.data);
+export const performWardBedAction = (wardId, action, note = null) =>
+  api.post(`/api/beds/${wardId}/action`, { action, ...(note !== null ? { note } : {}) }).then(r => r.data);
+
 export default api;

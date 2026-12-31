@@ -18,6 +18,7 @@ import backend.models  # noqa: F401 - Registers all ORM models
 TABLES_MIGRATION_ORDER = [
     "departments",
     "doctors",
+    "hospital_wards",
     "patients",
     "family_members",
     "users",

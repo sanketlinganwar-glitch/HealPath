@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Stethoscope, Users, Clock, Calendar, ArrowRight, RefreshCw, MapPin } from 'lucide-react';
+import { Stethoscope, Users, Clock, Calendar, ArrowRight, RefreshCw, MapPin, BedDouble } from 'lucide-react';
 import { getDepartments, getDoctors } from '../api/client';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -40,13 +40,22 @@ export function ServicesInfoPage() {
           <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">{t('servicesPageTitle')}</h1>
           <p className="text-sm text-slate-600 max-w-2xl">{t('servicesPageLead')}</p>
         </div>
-        <Link
-          to="/floor-map"
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#003B4D] hover:bg-[#002633] text-white text-xs font-bold shadow-sm transition shrink-0 self-start"
-        >
-          <MapPin className="w-4 h-4 text-[#FDB931]" />
-          <span>Interactive Floor Map</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+          <Link
+            to="/beds"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm transition shrink-0"
+          >
+            <BedDouble className="w-4 h-4 text-teal-100" />
+            <span>Beds &amp; ICU</span>
+          </Link>
+          <Link
+            to="/floor-map"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#003B4D] hover:bg-[#002633] text-white text-xs font-bold shadow-sm transition shrink-0"
+          >
+            <MapPin className="w-4 h-4 text-[#FDB931]" />
+            <span>Interactive Floor Map</span>
+          </Link>
+        </div>
       </div>
 
       {loading ? (

@@ -1094,3 +1094,85 @@ class RxTemplateResponse(BaseModel):
     follow_up_days: Optional[int] = None
     is_active: bool = True
     created_at: str
+
+
+# --- IPD Bed & ICU Availability Tracker Schemas ---
+WARD_TYPE_LITERAL = Literal["emergency", "icu", "ccu", "nicu", "general", "semi_private", "private"]
+WARD_BED_ACTION_LITERAL = Literal[
+    "admit",
+    "discharge",
+    "reserve",
+    "release_reserved",
+    "occupy_reserved",
+    "mark_maintenance",
+    "clear_maintenance",
+]
+
+
+class HospitalWardUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    total_beds: Optional[int] = Field(default=None, ge=0, le=200)
+    occupied_beds: Optional[int] = Field(default=None, ge=0, le=200)
+    reserved_beds: Optional[int] = Field(default=None, ge=0, le=200)
+    maintenance_beds: Optional[int] = Field(default=None, ge=0, le=200)
+    ventilators_total: Optional[int] = Field(default=None, ge=0, le=100)
+    ventilators_available: Optional[int] = Field(default=None, ge=0, le=100)
+    oxygen_beds_total: Optional[int] = Field(default=None, ge=0, le=200)
+    oxygen_beds_available: Optional[int] = Field(default=None, ge=0, le=200)
+    note: Optional[str] = Field(default=None, max_length=200)
+    is_active: Optional[bool] = None
+
+
+class HospitalWardActionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: WARD_BED_ACTION_LITERAL
+    note: Optional[str] = Field(default=None, max_length=200)
+
+
+class HospitalWardResponse(BaseModel):
+    id: int
+    ward_code: str
+    ward_name: str
+    ward_type: str
+    floor_level: int
+    wing: str
+    total_beds: int
+    available_beds: int
+    occupied_beds: int
+    reserved_beds: int
+    maintenance_beds: int
+    ventilators_total: int
+    ventilators_available: int
+    oxygen_beds_total: int
+    oxygen_beds_available: int
+    note: Optional[str] = None
+    is_active: bool = True
+    updated_by_role: str
+    is_baseline: bool = True
+    updated_at: str
+
+
+class HospitalBedsSummaryTotals(BaseModel):
+    total_beds: int
+    available_beds: int
+    occupied_beds: int
+    reserved_beds: int
+    maintenance_beds: int
+    icu_total: int
+    icu_available: int
+    emergency_total: int
+    emergency_available: int
+    ventilators_total: int
+    ventilators_available: int
+    oxygen_beds_total: int
+    oxygen_beds_available: int
+    active_wards: int
+
+
+class HospitalBedsSummaryResponse(BaseModel):
+    summary: HospitalBedsSummaryTotals
+    wards: List[HospitalWardResponse]
+    last_updated: Optional[str] = None
+    has_desk_update: bool = False

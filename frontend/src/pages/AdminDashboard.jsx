@@ -35,6 +35,7 @@ import {
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
 import { AdminFinancePanel } from '../components/AdminFinancePanel';
 import { CommandCriticalAlertsPanel } from '../components/CommandCriticalAlertsPanel';
+import { BedsManagementPanel } from '../components/BedsManagementPanel';
 import {
   getStats,
   getDoctors,
@@ -594,6 +595,16 @@ export function AdminDashboard() {
           }`}
         >
           {t('adminTabOt')} ({otSchedule.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('beds')}
+          className={`pb-3 border-b-2 transition whitespace-nowrap flex-shrink-0 ${
+            activeTab === 'beds'
+              ? 'border-teal-600 text-teal-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Beds &amp; ICU
         </button>
       </div>
 
@@ -1660,6 +1671,13 @@ export function AdminDashboard() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Tab: IPD Beds & ICU Availability Management */}
+      {activeTab === 'beds' && (
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm">
+          <BedsManagementPanel />
         </div>
       )}
     </div>

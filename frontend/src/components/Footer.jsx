@@ -15,7 +15,8 @@ import {
   CheckCircle2,
   Lock,
   Search,
-  Users
+  Users,
+  BedDouble
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -142,6 +143,12 @@ export function Footer() {
                 <Link to="/floor-map" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
                   <MapPin className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Hospital Floor Map &amp; Rooms</span>
+                </Link>
+              </li>
+              <li>
+                <Link to="/beds" className="hover:text-[#7AC3D9] transition flex items-center space-x-1.5">
+                  <BedDouble className="w-3.5 h-3.5 text-teal-400" />
+                  <span>IPD Beds &amp; ICU Availability</span>
                 </Link>
               </li>
               <li>

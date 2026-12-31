@@ -8,12 +8,14 @@ const LIVE_API_BASE =
  * and broadcast push invalidations, falling back silently to polling whenever
  * EventSource is unsupported, offline, or disconnected.
  */
-export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, enabled = true } = {}) {
+export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, onBedsUpdate, enabled = true } = {}) {
   const [streamState, setStreamState] = useState('fallback'); // 'connecting' | 'connected' | 'fallback'
   const queueCbRef = useRef(onQueueUpdate);
   const bcCbRef = useRef(onBroadcastUpdate);
+  const bedsCbRef = useRef(onBedsUpdate);
   queueCbRef.current = onQueueUpdate;
   bcCbRef.current = onBroadcastUpdate;
+  bedsCbRef.current = onBedsUpdate;
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined' || typeof window.EventSource !== 'function') {
@@ -24,6 +26,7 @@ export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, enabled = tru
     let es = null;
     let debounceQueue = null;
     let debounceBc = null;
+    let debounceBeds = null;
     let closed = false;
 
     const triggerQueue = () => {
@@ -42,6 +45,14 @@ export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, enabled = tru
       }, 250);
     };
 
+    const triggerBeds = () => {
+      if (!bedsCbRef.current) return;
+      clearTimeout(debounceBeds);
+      debounceBeds = setTimeout(() => {
+        if (!closed) bedsCbRef.current?.();
+      }, 250);
+    };
+
     const connect = () => {
       if (closed || (typeof document !== 'undefined' && document.hidden)) return;
       setStreamState('connecting');
@@ -55,6 +66,7 @@ export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, enabled = tru
           triggerBc();
           window.dispatchEvent(new CustomEvent('healpath-broadcasts-updated'));
         });
+        es.addEventListener('beds_updated', triggerBeds);
         es.onerror = () => {
           if (!closed) setStreamState('fallback');
         };
@@ -79,6 +91,7 @@ export function useQueueEvents({ onQueueUpdate, onBroadcastUpdate, enabled = tru
       closed = true;
       clearTimeout(debounceQueue);
       clearTimeout(debounceBc);
+      clearTimeout(debounceBeds);
       document.removeEventListener('visibilitychange', onVisibility);
       es?.close();
     };
