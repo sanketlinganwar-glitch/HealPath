@@ -147,7 +147,6 @@ function AIOrbLauncher({ onClick, loading = false }) {
     >
       <span className="relative inline-flex items-center justify-center scale-[0.86] sm:scale-100 origin-bottom-right transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
         <AIOrbLogo size={56} isActive={loading} />
-        <span className="absolute top-0.5 right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white shadow-sm" />
       </span>
     </button>
   );
