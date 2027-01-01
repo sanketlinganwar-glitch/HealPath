@@ -9,6 +9,7 @@ import { ToastContainer } from './components/Toast';
 import { AIOrbLogo } from './components/AIOrbLogo';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { PWAUpdateBanner } from './components/PWAUpdateBanner';
+import { MobileQuickBar } from './components/MobileQuickBar';
 import { LandingPage } from './pages/LandingPage';
 
 /** Lazily load secondary route modules from named exports to keep initial homepage JS small. */
@@ -138,12 +139,16 @@ function ProtectedRoute({ children, allowedRoles }) {
   return children;
 }
 
-function AIOrbLauncher({ onClick, loading = false }) {
+function AIOrbLauncher({ onClick, loading = false, offsetForMobileBar = false }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 [@media(max-height:680px)]:bottom-2.5 [@media(max-height:680px)]:right-3 z-40 group inline-flex items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-[#007C9E] focus:ring-offset-2"
+      className={`fixed right-4 lg:right-5 z-40 group inline-flex items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-[#007C9E] focus:ring-offset-2 transition-[bottom] duration-200 ${
+        offsetForMobileBar
+          ? 'bottom-[78px] lg:bottom-5 [@media(max-height:680px)]:lg:bottom-2.5'
+          : 'bottom-4 lg:bottom-5 [@media(max-height:680px)]:bottom-2.5 [@media(max-height:680px)]:right-3'
+      }`}
       aria-label="Open AI Health Assistant"
       title="AI Health Assistant"
     >
@@ -164,9 +169,17 @@ function AppLayout() {
     location.pathname.startsWith('/queue-tv-nordic');
   const isPatientTrack = location.pathname.startsWith('/patient/track');
   const isVoicePage = location.pathname.startsWith('/voice');
+  const isWorkspaceOrAuth =
+    location.pathname.startsWith('/reception') ||
+    location.pathname.startsWith('/doctor') ||
+    location.pathname.startsWith('/admin') ||
+    location.pathname.startsWith('/demo') ||
+    location.pathname.startsWith('/patient/dashboard') ||
+    location.pathname.startsWith('/login');
+  const showMobileQuickBar = !isDisplayBoard && !isVoicePage && !isWorkspaceOrAuth && !mobileMenuOpen;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7FAFC] text-[#1E2B2E]">
+    <div className={`min-h-screen flex flex-col bg-[#F7FAFC] text-[#1E2B2E] ${showMobileQuickBar ? 'pb-[72px] lg:pb-0' : ''}`}>
       {!isDisplayBoard && !isVoicePage && <Navbar onMobileMenuChange={setMobileMenuOpen} />}
       {!isDisplayBoard && !isVoicePage && <OPDBroadcastBanner />}
       
@@ -252,16 +265,17 @@ function AppLayout() {
       {!isDisplayBoard && !isVoicePage && <Footer />}
       {!isDisplayBoard && !isPatientTrack && !isVoicePage && !mobileMenuOpen && (
         aiMounted ? (
-          <Suspense fallback={<AIOrbLauncher loading={true} />}>
-            <AIHealthAssistant initialOpen={true} />
+          <Suspense fallback={<AIOrbLauncher loading={true} offsetForMobileBar={showMobileQuickBar} />}>
+            <AIHealthAssistant initialOpen={true} offsetForMobileBar={showMobileQuickBar} />
           </Suspense>
         ) : (
-          <AIOrbLauncher onClick={() => setAiMounted(true)} />
+          <AIOrbLauncher onClick={() => setAiMounted(true)} offsetForMobileBar={showMobileQuickBar} />
         )
       )}
+      {showMobileQuickBar && <MobileQuickBar />}
       <GlobalSearchModal />
-      <PWAUpdateBanner />
-      <ToastContainer />
+      <PWAUpdateBanner offsetForMobileBar={showMobileQuickBar} />
+      <ToastContainer offsetForMobileBar={showMobileQuickBar} />
     </div>
   );
 }

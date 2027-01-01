@@ -38,7 +38,7 @@ import {
   isSpeechSynthesisSupported
 } from '../utils/speech';
 
-export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectDepartment = null, initialOpen = false }) {
+export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectDepartment = null, initialOpen = false, offsetForMobileBar = false }) {
   const [isOpen, setIsOpen] = useState(initialOpen);
   const [speechRate, setSpeechRate] = useState(0.9); // 0.8x for elderly clarity
   const [conversationId, setConversationId] = useState(() => {
@@ -487,7 +487,11 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 [@media(max-height:680px)]:bottom-2.5 [@media(max-height:680px)]:right-3 z-40 group inline-flex items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-[#007C9E] focus:ring-offset-2"
+          className={`fixed right-4 lg:right-5 z-40 group inline-flex items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-[#007C9E] focus:ring-offset-2 transition-[bottom] duration-200 ${
+            offsetForMobileBar
+              ? 'bottom-[78px] lg:bottom-5 [@media(max-height:680px)]:lg:bottom-2.5'
+              : 'bottom-4 lg:bottom-5 [@media(max-height:680px)]:bottom-2.5 [@media(max-height:680px)]:right-3'
+          }`}
           aria-label="Open AI Health Assistant"
           title="AI Health Assistant"
         >

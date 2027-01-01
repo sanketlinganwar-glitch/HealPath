@@ -232,6 +232,9 @@ export const translations = {
     aiInputPlaceholder: "Or type your symptoms / question here...",
     aiSendBtn: "Send",
     aiCheckingHint: "Checking live hospital roster & queues...",
+    mobileQuickCallEr: "Call ER",
+    mobileQuickBookOpd: "Book OPD",
+    mobileQuickTrack: "Track Token",
     navPatientLogin: "Patient Login",
     navStaffLogin: "Staff",
 
@@ -738,6 +741,9 @@ export const translations = {
     aiInputPlaceholder: "या अपने लक्षण / सवाल यहाँ लिखें...",
     aiSendBtn: "भेजें",
     aiCheckingHint: "अस्पताल रोस्टर और लाइव कतार जांची जा रही है...",
+    mobileQuickCallEr: "इमरजेंसी",
+    mobileQuickBookOpd: "OPD बुक",
+    mobileQuickTrack: "टोकन ट्रैक",
     navPatientLogin: "मरीज लॉगिन",
     navStaffLogin: "स्टाफ",
 
@@ -1244,6 +1250,9 @@ export const translations = {
     aiInputPlaceholder: "किंवा तुमची लक्षणे / प्रश्न येथे लिहा...",
     aiSendBtn: "पाठवा",
     aiCheckingHint: "डॉक्टर यादी व थेट रांग तपासत आहे...",
+    mobileQuickCallEr: "इमर्जन्सी",
+    mobileQuickBookOpd: "OPD बुक",
+    mobileQuickTrack: "टोकन ट्रॅक",
     navPatientLogin: "रुग्ण लॉगिन",
     navStaffLogin: "कर्मचारी",
 

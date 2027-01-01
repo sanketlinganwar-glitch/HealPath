@@ -7,7 +7,7 @@ import { useLanguage } from '../context/LanguageContext';
  * Displays a compact non-intrusive prompt whenever a fresh production build is installed
  * by the service worker, so users get new updates in 1 click instead of Ctrl+Shift+R.
  */
-export function PWAUpdateBanner() {
+export function PWAUpdateBanner({ offsetForMobileBar = false }) {
   const { t } = useLanguage();
   const [dismissed, setDismissed] = useState(false);
 
@@ -35,7 +35,9 @@ export function PWAUpdateBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 left-4 z-[95] max-w-xs bg-[#062330] text-white border border-white/15 rounded-2xl shadow-2xl px-4 py-3 flex items-center gap-3 animate-slide-up"
+      className={`fixed left-4 z-[95] max-w-xs bg-[#062330] text-white border border-white/15 rounded-2xl shadow-2xl px-4 py-3 flex items-center gap-3 animate-slide-up ${
+        offsetForMobileBar ? 'bottom-[78px] lg:bottom-4' : 'bottom-4'
+      }`}
     >
       <div className="min-w-0 flex-1">
         <p className="text-xs font-bold leading-snug">

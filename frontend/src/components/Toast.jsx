@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { AlertCircle, CheckCircle, Info, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
-export function ToastContainer() {
+export function ToastContainer({ offsetForMobileBar = false }) {
   const { t } = useLanguage();
   const [toasts, setToasts] = useState([]);
   const timersRef = useRef(new Map());
@@ -43,7 +43,9 @@ export function ToastContainer() {
       role="status"
       aria-live="polite"
       aria-atomic="false"
-      className="fixed bottom-20 sm:bottom-24 right-4 z-[90] flex flex-col space-y-2 max-w-sm w-full px-3 pointer-events-none"
+      className={`fixed right-4 z-[90] flex flex-col space-y-2 max-w-sm w-full px-3 pointer-events-none ${
+        offsetForMobileBar ? 'bottom-[138px] lg:bottom-24' : 'bottom-20 sm:bottom-24'
+      }`}
     >
       {toasts.map((toast) => (
         <div
