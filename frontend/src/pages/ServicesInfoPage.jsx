@@ -91,7 +91,11 @@ export function ServicesInfoPage() {
                     </span>
                     <span className="text-xs font-semibold text-slate-500 inline-flex items-center space-x-1">
                       <Clock className="w-3.5 h-3.5 text-teal-600" />
-                      <span>~{dept.est_wait_min ?? dept.default_consult_min ?? 8} min</span>
+                      <span>
+                        {(dept.waiting_count ?? 0) === 0
+                          ? t('servicesNoWait') || 'No Wait'
+                          : `~${dept.est_wait_min ?? dept.default_consult_min ?? 8} min`}
+                      </span>
                     </span>
                   </div>
                   <h2 className="text-lg font-extrabold text-slate-900">{dept.name}</h2>

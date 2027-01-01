@@ -82,6 +82,19 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
   const chatBottomRef = useRef(null);
   const recognizerRef = useRef(null);
 
+  const renderMessageText = (m) =>
+    m.id === 'welcome' ? (t('aiWelcomeText') || m.text) : m.text;
+
+  const getMessageActions = (m) => {
+    if (m.id !== 'welcome') return m.actions;
+    return [
+      { label: `🎫 ${t('aiActionQueue') || 'Live Queue Status'}`, action: 'check_wait' },
+      { label: `👨‍⚕️ ${t('aiActionDoctors') || 'Available Doctors'}`, action: 'view_doctors' },
+      { label: `📅 ${t('aiActionBook') || 'Book Appointment'}`, action: 'book_appointment' },
+      { label: `🚨 ${t('aiActionEmergency') || 'Emergency Help'}`, action: 'emergency' },
+    ];
+  };
+
   // Pre-populated quick prompts
   const quickVoicePrompts = [
     {
@@ -491,10 +504,10 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
           role="dialog"
           aria-modal="true"
           aria-label="HealPath AI Health Assistant"
-          className="fixed bottom-2 left-2 right-2 sm:left-auto sm:bottom-6 sm:right-6 z-50 sm:w-[460px] h-[640px] max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] bg-white rounded-3xl shadow-2xl border border-[#B8DFEB] flex flex-col overflow-hidden animate-scale-up"
+          className="fixed bottom-2 left-2 right-2 sm:left-auto sm:bottom-6 [@media(max-height:680px)]:sm:bottom-3 sm:right-6 z-50 sm:w-[460px] h-[640px] max-h-[calc(100dvh-1rem)] sm:max-h-[92vh] bg-white rounded-3xl shadow-2xl border border-[#B8DFEB] flex flex-col overflow-hidden animate-scale-up"
         >
           {/* Header (responsive 2-row layout on mobile so Close button is never clipped) */}
-          <div className="p-3 sm:p-3.5 bg-gradient-to-r from-[#002633] via-[#003B4D] to-[#007C9E] text-white flex flex-col gap-2 shadow-md">
+          <div className="ai-dialog-header p-3 sm:p-3.5 bg-gradient-to-r from-[#002633] via-[#003B4D] to-[#007C9E] text-white flex flex-col gap-2 shadow-md shrink-0">
             <div className="flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="shrink-0">
@@ -589,7 +602,7 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
           </div>
 
           {/* Subheader: Voice Waveform & Speech Speed Controls */}
-          <div className="bg-slate-900 text-white border-b border-slate-800 px-4 py-2 flex items-center justify-between">
+          <div className="ai-dialog-sub bg-slate-900 text-white border-b border-slate-800 px-4 py-2 flex items-center justify-between shrink-0">
             <div className="flex items-center space-x-2">
               <VoiceWaveform state={currentWaveState} barCount={12} className="h-8 py-0 px-0" />
               <div className="text-[11px]">
@@ -645,7 +658,7 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
           )}
 
           {/* Quick Voice Question Strip */}
-          <div className="bg-slate-100 border-b border-slate-200 px-3 py-1.5 flex items-center space-x-1.5 overflow-x-auto scrollbar-none text-xs">
+          <div className="bg-slate-100 border-b border-slate-200 px-3 py-1.5 flex items-center space-x-1.5 overflow-x-auto scrollbar-none text-xs shrink-0">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider shrink-0 mr-0.5">
               {lang === 'mr' ? 'उदा.' : lang === 'hi' ? 'उदा.' : 'Ask:'}
             </span>
@@ -662,7 +675,7 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
           </div>
 
           {/* Messages Conversation Area */}
-          <div className="flex-1 p-3.5 overflow-y-auto space-y-3 bg-slate-50 text-xs sm:text-sm">
+          <div className="flex-1 min-h-0 p-3.5 overflow-y-auto space-y-3 bg-slate-50 text-xs sm:text-sm">
             {messages.map((m) => {
               const isUser = m.sender === 'user';
               const isEmergency = m.urgency === 'EMERGENCY' || m.intent === 'emergency';
@@ -720,7 +733,7 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
                     )}
 
                     {/* Message Text */}
-                    <div className="whitespace-pre-wrap">{m.text}</div>
+                    <div className="whitespace-pre-wrap">{renderMessageText(m)}</div>
 
                     {/* Interactive Structured Card: Token Status & Predictions */}
                     {m.structured_data?.type === 'token_status' && (
@@ -810,9 +823,9 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
                     )}
 
                     {/* Action Chips */}
-                    {m.actions && m.actions.length > 0 && (
+                    {getMessageActions(m) && getMessageActions(m).length > 0 && (
                       <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-slate-100">
-                        {m.actions.map((act, i) => (
+                        {getMessageActions(m).map((act, i) => (
                           <button
                             key={i}
                             type="button"
@@ -832,7 +845,7 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
                       {!isUser && (
                         <button
                           type="button"
-                          onClick={() => handleSpeak(m.spoken_text || m.text)}
+                          onClick={() => handleSpeak(m.spoken_text || renderMessageText(m))}
                           title="Listen again"
                           className="flex items-center space-x-0.5 text-blue-600 hover:text-blue-800 font-medium"
                         >
@@ -864,7 +877,7 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
                 <span className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce delay-100" />
                 <span className="w-2 h-2 bg-cyan-500 rounded-full animate-bounce delay-200" />
                 <span className="text-[11px] font-medium text-slate-600">
-                  Checking live hospital roster & queues...
+                  {t('aiCheckingHint') || 'Checking live hospital roster & queues...'}
                 </span>
               </div>
             )}
@@ -872,10 +885,14 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
           </div>
 
           {/* PRIMARY VOICE INTERFACE BAR (Phase 7.1 Large Microphone >= 64px) */}
-          <div className="p-3 bg-gradient-to-b from-slate-900 to-slate-950 text-white border-t border-slate-800 flex flex-col items-center space-y-2">
+          <div className="ai-dialog-footer p-3 bg-gradient-to-b from-slate-900 to-slate-950 text-white border-t border-slate-800 flex flex-col items-center space-y-2 shrink-0">
             <div className="flex items-center justify-between w-full px-2">
               <span className="text-[11px] text-slate-400">
-                {isListening ? 'Tap mic to send' : isSpeaking ? 'Playing answer' : 'Tap mic to speak'}
+                {isListening
+                  ? t('aiMicSendHint') || 'Tap mic to send'
+                  : isSpeaking
+                  ? t('aiPlayingHint') || 'Playing answer'
+                  : t('aiMicSpeakHint') || 'Tap mic to speak'}
               </span>
               <button
                 type="button"
@@ -903,7 +920,7 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
                 type="button"
                 onClick={toggleMic}
                 aria-label={isListening ? 'Stop listening' : 'Start voice assistant'}
-                className={`w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full flex items-center justify-center shadow-2xl transition-all transform active:scale-95 z-10 ${
+                className={`ai-dialog-mic w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full flex items-center justify-center shadow-2xl transition-all transform active:scale-95 z-10 ${
                   isListening
                     ? 'bg-rose-500 hover:bg-rose-600 text-white ring-4 ring-rose-300'
                     : isSpeaking
@@ -928,10 +945,12 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
               className="w-full flex items-center space-x-2 pt-1"
             >
               <input
+                id="ai-chat-input"
+                name="ai_chat_message"
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder="Or type your symptoms / question here..."
+                placeholder={t('aiInputPlaceholder') || 'Or type your symptoms / question here...'}
                 className="flex-1 text-xs bg-slate-800 text-white placeholder-slate-400 border border-slate-700 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
               />
               <button
@@ -940,7 +959,7 @@ export function AIHealthAssistant({ tokenId = null, secureHash = null, onSelectD
                 className="shrink-0 px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition flex items-center space-x-1"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Send</span>
+                <span>{t('aiSendBtn') || 'Send'}</span>
               </button>
             </form>
           </div>

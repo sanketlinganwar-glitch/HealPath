@@ -213,6 +213,30 @@
   animation: fadeInSlide 0.18s ease-out;
 }
 
+/* Keep AI assistant dialog comfortable on short laptop viewports (e.g. 1366x577) */
+@media (max-height: 680px) {
+  .ai-dialog-header {
+    padding: 0.55rem 0.75rem !important;
+    gap: 0.35rem !important;
+  }
+  .ai-dialog-sub {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+  .ai-dialog-footer {
+    padding: 0.45rem 0.65rem !important;
+    gap: 0.25rem !important;
+  }
+  .ai-dialog-mic {
+    width: 3rem !important;
+    height: 3rem !important;
+  }
+  .ai-dialog-mic svg {
+    width: 1.35rem !important;
+    height: 1.35rem !important;
+  }
+}
+
 .bg-campus-grid {
   background-color: #eef6f9;
   background-image:

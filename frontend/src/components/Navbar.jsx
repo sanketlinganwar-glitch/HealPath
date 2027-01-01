@@ -24,7 +24,6 @@ import {
   Calendar,
   Mic,
   Monitor,
-  Compass,
   FileSearch,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -58,12 +57,27 @@ export function Navbar({ onMobileMenuChange }) {
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
-  const [quickFindOpen, setQuickFindOpen] = useState(false);
+  const [fontScale, setFontScale] = useState(() => {
+    try {
+      return localStorage.getItem('healpath_font_scale') || 'md';
+    } catch {
+      return 'md';
+    }
+  });
   const [scrolled, setScrolled] = useState(false);
   const [showChangePwdModal, setShowChangePwdModal] = useState(false);
   const servicesMenuRef = useRef(null);
-  const quickFindRef = useRef(null);
   const isStaff = isAuthenticated && ['admin', 'receptionist', 'doctor'].includes(user?.role);
+
+  useEffect(() => {
+    const scaleMap = { sm: '93.75%', md: '100%', lg: '110%' };
+    document.documentElement.style.fontSize = scaleMap[fontScale] || '100%';
+    try {
+      localStorage.setItem('healpath_font_scale', fontScale);
+    } catch {
+      // Ignore storage failures
+    }
+  }, [fontScale]);
 
   useEffect(() => {
     onMobileMenuChange?.(mobileMenuOpen);
@@ -104,24 +118,19 @@ export function Navbar({ onMobileMenuChange }) {
   useEffect(() => {
     setMobileMenuOpen(false);
     setServicesOpen(false);
-    setQuickFindOpen(false);
   }, [location.pathname, location.search]);
 
-  // Close popovers on outside click or Escape key
+  // Close Services dropdown on outside click or Escape key
   useEffect(() => {
-    if (!servicesOpen && !quickFindOpen) return undefined;
+    if (!servicesOpen) return undefined;
     const handleClickOutside = (e) => {
-      if (servicesOpen && servicesMenuRef.current && !servicesMenuRef.current.contains(e.target)) {
+      if (servicesMenuRef.current && !servicesMenuRef.current.contains(e.target)) {
         setServicesOpen(false);
-      }
-      if (quickFindOpen && quickFindRef.current && !quickFindRef.current.contains(e.target)) {
-        setQuickFindOpen(false);
       }
     };
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setServicesOpen(false);
-        setQuickFindOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -130,7 +139,7 @@ export function Navbar({ onMobileMenuChange }) {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [servicesOpen, quickFindOpen]);
+  }, [servicesOpen]);
 
   const handleLogout = () => {
     logout();
@@ -220,27 +229,6 @@ export function Navbar({ onMobileMenuChange }) {
     },
   ];
 
-  const quickFindItems = [
-    {
-      path: '/doctors-info',
-      title: t('findDoctor') || 'Find My Doctor',
-      desc: t('navQuickFindDoctorDesc') || 'Browse 26+ consultants by specialty',
-      icon: Stethoscope,
-    },
-    {
-      path: '/patient/lookup',
-      title: t('navTrackOpd') || 'Track OPD',
-      desc: t('navQuickFindTokenDesc') || 'Check live OPD queue position',
-      icon: Search,
-    },
-    {
-      path: '/floor-map',
-      title: t('navFloorMap') || 'Floor Map & Rooms',
-      desc: t('navQuickFindRoomDesc') || '6-floor interactive room directions',
-      icon: Compass,
-    },
-  ];
-
   return (
     <>
     <header
@@ -323,6 +311,34 @@ export function Navbar({ onMobileMenuChange }) {
               <Ambulance className="w-3.5 h-3.5 text-[#7AC3D9] shrink-0" />
               <span>{t('navAmbulance') || 'Ambulance Dispatch'}</span>
             </Link>
+
+            <span className="hidden lg:inline-block w-px h-3 bg-white/15" aria-hidden="true" />
+            <div
+              className="hidden lg:inline-flex items-center gap-0.5 bg-white/[0.08] rounded-md p-0.5 border border-white/10"
+              role="group"
+              aria-label="Text size accessibility"
+            >
+              {[
+                { key: 'sm', label: 'A-', title: 'Smaller text' },
+                { key: 'md', label: 'A', title: 'Default text size' },
+                { key: 'lg', label: 'A+', title: 'Larger text for easier reading' },
+              ].map((sz) => (
+                <button
+                  key={sz.key}
+                  type="button"
+                  onClick={() => setFontScale(sz.key)}
+                  title={sz.title}
+                  aria-pressed={fontScale === sz.key}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
+                    fontScale === sz.key
+                      ? 'bg-white text-[#062330]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {sz.label}
+                </button>
+              ))}
+            </div>
 
             <span className="hidden md:inline-block w-px h-3 bg-white/15" aria-hidden="true" />
             <div
@@ -425,7 +441,6 @@ export function Navbar({ onMobileMenuChange }) {
             <button
               type="button"
               onClick={() => {
-                setQuickFindOpen(false);
                 setServicesOpen((prev) => !prev);
               }}
               aria-expanded={servicesOpen}
@@ -478,57 +493,19 @@ export function Navbar({ onMobileMenuChange }) {
 
           {/* Right: Dual-Intent Hospital Conversion Cluster (Quick Find + Patient Portal + Book Appointment) */}
           <div className="hidden lg:flex items-center gap-2 shrink-0">
-            {/* Quick Find Popover Trigger */}
-            <div className="relative" ref={quickFindRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setServicesOpen(false);
-                  setQuickFindOpen((prev) => !prev);
-                }}
-                aria-label={t('navQuickFind') || 'Quick Find'}
-                aria-expanded={quickFindOpen}
-                title={t('navQuickFind') || 'Quick Find'}
-                className={`w-9 h-9 rounded-full inline-flex items-center justify-center border transition cursor-pointer ${
-                  quickFindOpen
-                    ? 'bg-[#EBF6F9] text-[#006B88] border-[#B8DCE8]'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-[#062330]'
-                }`}
-              >
-                <Search className="w-4 h-4" />
-              </button>
-
-              {quickFindOpen && (
-                <div className="absolute right-0 top-full mt-3 w-[300px] bg-white rounded-2xl border border-slate-200 shadow-[0_20px_50px_-14px_rgba(6,35,48,0.22)] p-2 z-50 animate-fadeIn">
-                  <p className="px-3 pt-1.5 pb-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
-                    {t('navQuickFind') || 'Quick Find'}
-                  </p>
-                  <div className="space-y-0.5">
-                    {quickFindItems.map((qf) => {
-                      const Icon = qf.icon;
-                      return (
-                        <Link
-                          key={qf.path}
-                          to={qf.path}
-                          onClick={() => setQuickFindOpen(false)}
-                          className="group flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-[#F4F9FB] transition"
-                        >
-                          <span className="w-8 h-8 rounded-lg bg-[#EBF6F9] text-[#006B88] flex items-center justify-center shrink-0 mt-0.5">
-                            <Icon className="w-4 h-4" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-[#062330] group-hover:text-[#006B88]">
-                              {qf.title}
-                            </p>
-                            <p className="text-[11px] text-slate-500 leading-snug">{qf.desc}</p>
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+            {/* Global Smart Search Trigger (Ctrl/Cmd + K) */}
+            <button
+              type="button"
+              onClick={() => {
+                setServicesOpen(false);
+                window.dispatchEvent(new CustomEvent('healpath-open-search'));
+              }}
+              aria-label={t('navQuickFind') || 'Quick Find'}
+              title={`${t('navQuickFind') || 'Quick Find'} (Ctrl+K)`}
+              className="w-9 h-9 rounded-full inline-flex items-center justify-center border bg-slate-50 text-slate-600 border-slate-200 hover:bg-[#EBF6F9] hover:text-[#006B88] hover:border-[#B8DCE8] transition cursor-pointer"
+            >
+              <Search className="w-4 h-4" />
+            </button>
 
             {isAuthenticated ? (
               <div className="flex items-center gap-2">

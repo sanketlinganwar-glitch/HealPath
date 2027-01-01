@@ -7,6 +7,8 @@ import { Footer } from './components/Footer';
 import { OPDBroadcastBanner } from './components/OPDBroadcastBanner';
 import { ToastContainer } from './components/Toast';
 import { AIOrbLogo } from './components/AIOrbLogo';
+import { GlobalSearchModal } from './components/GlobalSearchModal';
+import { PWAUpdateBanner } from './components/PWAUpdateBanner';
 import { LandingPage } from './pages/LandingPage';
 
 /** Lazily load secondary route modules from named exports to keep initial homepage JS small. */
@@ -257,6 +259,8 @@ function AppLayout() {
           <AIOrbLauncher onClick={() => setAiMounted(true)} />
         )
       )}
+      <GlobalSearchModal />
+      <PWAUpdateBanner />
       <ToastContainer />
     </div>
   );
