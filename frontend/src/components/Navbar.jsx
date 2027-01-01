@@ -2,20 +2,15 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Activity,
-  LogIn,
+  ArrowRight,
   LogOut,
-  Monitor,
   UserCheck,
-  Stethoscope,
-  Calendar,
   WifiOff,
-  Mic,
   HeartPulse,
   PhoneCall,
   MapPin,
   Menu,
   X,
-  Clock,
   QrCode,
   KeyRound,
   Search,
@@ -25,8 +20,12 @@ import {
   Pill,
   ShieldCheck,
   Ambulance,
-  ArrowRight,
-  Layers,
+  Stethoscope,
+  Calendar,
+  Mic,
+  Monitor,
+  Compass,
+  FileSearch,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -34,7 +33,6 @@ import { ChangePasswordModal } from './ChangePasswordModal';
 
 const SERVICE_PATHS = [
   '/services',
-  '/floor-map',
   '/beds',
   '/book-lab',
   '/pharmacy',
@@ -45,6 +43,13 @@ const SERVICE_PATHS = [
   '/lab-analyzer',
 ];
 
+function getInitials(name = '') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function Navbar({ onMobileMenuChange }) {
   const { user, logout, isAuthenticated } = useAuth();
   const { lang, setLang, t } = useLanguage();
@@ -53,14 +58,24 @@ export function Navbar({ onMobileMenuChange }) {
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
+  const [quickFindOpen, setQuickFindOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [showChangePwdModal, setShowChangePwdModal] = useState(false);
   const servicesMenuRef = useRef(null);
+  const quickFindRef = useRef(null);
   const isStaff = isAuthenticated && ['admin', 'receptionist', 'doctor'].includes(user?.role);
 
   useEffect(() => {
     onMobileMenuChange?.(mobileMenuOpen);
     return () => onMobileMenuChange?.(false);
   }, [mobileMenuOpen, onMobileMenuChange]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 10);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     if (!isStaff) {
@@ -89,19 +104,24 @@ export function Navbar({ onMobileMenuChange }) {
   useEffect(() => {
     setMobileMenuOpen(false);
     setServicesOpen(false);
+    setQuickFindOpen(false);
   }, [location.pathname, location.search]);
 
-  // Close Services dropdown on outside click or Escape key
+  // Close popovers on outside click or Escape key
   useEffect(() => {
-    if (!servicesOpen) return undefined;
+    if (!servicesOpen && !quickFindOpen) return undefined;
     const handleClickOutside = (e) => {
-      if (servicesMenuRef.current && !servicesMenuRef.current.contains(e.target)) {
+      if (servicesOpen && servicesMenuRef.current && !servicesMenuRef.current.contains(e.target)) {
         setServicesOpen(false);
+      }
+      if (quickFindOpen && quickFindRef.current && !quickFindRef.current.contains(e.target)) {
+        setQuickFindOpen(false);
       }
     };
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setServicesOpen(false);
+        setQuickFindOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -110,7 +130,7 @@ export function Navbar({ onMobileMenuChange }) {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [servicesOpen]);
+  }, [servicesOpen, quickFindOpen]);
 
   const handleLogout = () => {
     logout();
@@ -124,434 +144,651 @@ export function Navbar({ onMobileMenuChange }) {
   const isServicesActive =
     SERVICE_PATHS.includes(location.pathname) || location.pathname.startsWith('/patient/track');
 
-  const hospitalServices = [
+  // Column 1: Care Access & Wayfinding
+  const wayfindingLinks = [
     {
       path: '/floor-map',
       label: t('navFloorMap') || 'Floor Map & Rooms',
       desc: t('navFloorMapDesc') || '6-floor cabins, ICU & lab directions',
       icon: MapPin,
-      badgeBg: 'bg-[#E8F6FA] text-[#006885] border-[#B8DFEB]',
-    },
-    {
-      path: '/beds',
-      label: t('navBedsIcu') || 'IPD Beds & ICU',
-      desc: t('navBedsIcuDesc') || 'Live ward, ventilator & O₂ counts',
-      icon: BedDouble,
-      badgeBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    },
-    {
-      path: '/book-lab',
-      label: t('navLabBooking') || 'Lab Test Booking',
-      desc: t('navLabBookingDesc') || 'Pathology, ECG, X-Ray & scans',
-      icon: FlaskConical,
-      badgeBg: 'bg-sky-50 text-sky-700 border-sky-200',
-    },
-    {
-      path: '/pharmacy',
-      label: t('navPharmacy') || 'Pharmacy Queue',
-      desc: t('navPharmacyDesc') || 'Live Rx pickup token board',
-      icon: Pill,
-      badgeBg: 'bg-amber-50 text-amber-700 border-amber-200',
-    },
-    {
-      path: '/insurance',
-      label: t('navInsurance') || 'Insurance & TPA',
-      desc: t('navInsuranceDesc') || 'MJPJAY, PM-JAY & cashless desk',
-      icon: ShieldCheck,
-      badgeBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    },
-    {
-      path: '/ambulance',
-      label: t('navAmbulance') || 'Ambulance Dispatch',
-      desc: t('navAmbulanceDesc') || '24/7 BLS, ALS & ICU-on-Wheels',
-      icon: Ambulance,
-      badgeBg: 'bg-rose-50 text-rose-700 border-rose-200',
+      tone: 'text-[#006B88] bg-[#EBF6F9]',
     },
     {
       path: '/checkin',
       label: t('navCheckIn') || 'QR Check-In',
       desc: t('navCheckInDesc') || 'Scan QR pass to join live queue',
       icon: QrCode,
-      badgeBg: 'bg-purple-50 text-purple-700 border-purple-200',
+      tone: 'text-[#0B5A70] bg-[#EEF4F7]',
     },
     {
       path: '/patient/lookup',
       label: t('navTrackOpd') || 'Track OPD',
       desc: t('navTrackOpdDesc') || 'Check live OPD token & wait time',
       icon: Search,
-      badgeBg: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+      tone: 'text-[#006B88] bg-[#EBF6F9]',
+    },
+    {
+      path: '/contact',
+      label: t('navContact') || 'Contact & Location',
+      desc: t('navContactDesc') || 'Hospital address, OPD hours & helpdesk',
+      icon: PhoneCall,
+      tone: 'text-[#1E4E68] bg-[#EDF3F7]',
     },
   ];
 
-  const desktopPrimaryLinks = [
-    { path: '/', label: t('navHome') || 'Home', icon: null, iconColor: '' },
-    { path: '/doctors-info', label: t('navDoctors') || 'Doctors', icon: Stethoscope, iconColor: 'text-teal-600' },
-    { path: '/book-appointment', label: t('navBook') || 'Book OPD', icon: Calendar, iconColor: 'text-emerald-600' },
+  // Column 2: Diagnostics, Wards & Support
+  const clinicalLinks = [
+    {
+      path: '/beds',
+      label: t('navBedsIcu') || 'IPD Beds & ICU',
+      desc: t('navBedsIcuDesc') || 'Live ward, ventilator & O₂ counts',
+      icon: BedDouble,
+      tone: 'text-[#117A54] bg-[#ECF8F3]',
+    },
+    {
+      path: '/book-lab',
+      label: t('navLabBooking') || 'Lab Test Booking',
+      desc: t('navLabBookingDesc') || 'Pathology, ECG, X-Ray & scans',
+      icon: FlaskConical,
+      tone: 'text-[#135F9E] bg-[#EDF5FC]',
+    },
+    {
+      path: '/pharmacy',
+      label: t('navPharmacy') || 'Pharmacy Queue',
+      desc: t('navPharmacyDesc') || 'Live Rx pickup token board',
+      icon: Pill,
+      tone: 'text-[#9F6110] bg-[#FDF6E9]',
+    },
+    {
+      path: '/insurance',
+      label: t('navInsurance') || 'Insurance & TPA',
+      desc: t('navInsuranceDesc') || 'MJPJAY, PM-JAY & cashless desk',
+      icon: ShieldCheck,
+      tone: 'text-[#3F4B9A] bg-[#F2F3FB]',
+    },
   ];
 
-  const desktopTrailingLinks = [
-    { path: '/voice', label: t('navVoice') || 'AI Voice', icon: Mic, iconColor: 'text-purple-600', activeClass: 'text-purple-700 bg-purple-50/90 border-purple-200 font-bold' },
-    { path: '/queue-tv-nordic', label: t('navBoard') || 'Queue TV', icon: Monitor, iconColor: 'text-slate-500' },
+  const mobileServiceTiles = [
+    ...wayfindingLinks.filter((l) => l.path !== '/contact'),
+    ...clinicalLinks,
+    {
+      path: '/ambulance',
+      label: t('navAmbulance') || 'Ambulance Dispatch',
+      desc: t('navAmbulanceDesc') || '24/7 BLS, ALS & ICU-on-Wheels',
+      icon: Ambulance,
+      tone: 'text-[#B83232] bg-[#FDF0F0]',
+    },
+  ];
+
+  const quickFindItems = [
+    {
+      path: '/doctors-info',
+      title: t('findDoctor') || 'Find My Doctor',
+      desc: t('navQuickFindDoctorDesc') || 'Browse 26+ consultants by specialty',
+      icon: Stethoscope,
+    },
+    {
+      path: '/patient/lookup',
+      title: t('navTrackOpd') || 'Track OPD',
+      desc: t('navQuickFindTokenDesc') || 'Check live OPD queue position',
+      icon: Search,
+    },
+    {
+      path: '/floor-map',
+      title: t('navFloorMap') || 'Floor Map & Rooms',
+      desc: t('navQuickFindRoomDesc') || '6-floor interactive room directions',
+      icon: Compass,
+    },
   ];
 
   return (
     <>
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <header
+      className={`sticky top-0 z-50 transition-all duration-300 ${
+        scrolled
+          ? 'bg-white/[0.97] backdrop-blur-xl shadow-[0_10px_30px_-16px_rgba(6,35,48,0.20)] border-b border-slate-200'
+          : 'bg-white border-b border-slate-200/85'
+      }`}
+    >
       {/* Offline Alert Strip */}
       {!isOnline && (
-        <div className="bg-amber-500 text-slate-900 px-4 py-1 text-xs font-semibold flex items-center justify-center space-x-2 animate-pulse">
+        <div className="bg-amber-400 text-[#1E2B2E] px-4 py-1 text-xs font-semibold flex items-center justify-center space-x-2">
           <WifiOff className="w-3.5 h-3.5" />
           <span>Offline Mode Active — changes are cached and will sync automatically.</span>
         </div>
       )}
 
-      {/* Top Clinical Utility Bar */}
-      <div className="bg-[#003344] text-slate-200 text-xs py-1.5 px-4 sm:px-6 lg:px-8 border-b border-[#004D66]">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="hidden xl:flex items-center space-x-1.5 text-slate-200 whitespace-nowrap">
-              <MapPin className="w-3.5 h-3.5 text-[#FDB931] shrink-0" />
-              <span>Ratanlal Plots, Yavatmal (445001) &bull; Multispecialty Care</span>
-            </span>
-            <a
-              href="tel:+919552625262"
-              className="flex items-center space-x-1.5 text-[#FEF6DF] hover:text-white font-semibold transition whitespace-nowrap"
+      {/* TIER 1: Institutional Audience & Urgent Access Bar (Mayo / Johns Hopkins pattern) */}
+      <div className="bg-[#062330] text-slate-300 h-9 px-4 sm:px-6 lg:px-8 border-b border-white/10">
+        <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-3 text-[11px]">
+          {/* Left: Audience Segregation */}
+          <div className="hidden md:flex items-center gap-5 h-full">
+            <Link
+              to="/"
+              className="h-full inline-flex items-center border-b-2 border-[#47B5CE] text-white font-semibold whitespace-nowrap transition"
             >
-              <PhoneCall className="w-3.5 h-3.5 text-[#FDB931] shrink-0" />
-              <span className="hidden sm:inline">24/7 Emergency &amp; Trauma: <strong className="text-[#FDB931]">+91 95526 25262</strong></span>
-              <span className="sm:hidden">Emergency: <strong className="text-[#FDB931]">+91 95526 25262</strong></span>
-            </a>
+              {t('navPatientsVisitors') || 'Patients & Visitors'}
+            </Link>
+            <Link
+              to="/login?tab=staff"
+              className="h-full inline-flex items-center border-b-2 border-transparent text-slate-300 hover:text-white font-medium whitespace-nowrap transition"
+            >
+              {t('navStaffLogin') || 'Staff'}
+            </Link>
+            <Link
+              to="/queue-tv-nordic"
+              className="h-full inline-flex items-center gap-1.5 border-b-2 border-transparent text-slate-300 hover:text-white font-medium whitespace-nowrap transition"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+              <span>{t('navBoard') || 'Queue TV'}</span>
+            </Link>
+            <span className="hidden xl:inline-block w-px h-3 bg-white/15" aria-hidden="true" />
+            <span className="hidden xl:inline-flex items-center gap-1 text-slate-300/80 whitespace-nowrap">
+              <MapPin className="w-3 h-3 text-[#7AC3D9] shrink-0" />
+              <span>Ratanlal Plots, Yavatmal</span>
+            </span>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            {/* OPD Timings */}
-            <span className="hidden md:flex items-center space-x-1 text-teal-200 whitespace-nowrap">
-              <Clock className="w-3.5 h-3.5 text-[#FDB931] shrink-0" />
-              <span>OPD: Mon–Sat 9:00 AM – 6:00 PM</span>
+          {/* Mobile left emergency quick-call */}
+          <a
+            href="tel:+919552625262"
+            className="md:hidden inline-flex items-center gap-1.5 text-white font-semibold whitespace-nowrap tabular-nums"
+          >
+            <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-rose-500" />
             </span>
+            <span>+91 95526 25262</span>
+          </a>
 
-            {/* Language Switcher */}
-            <div className="flex items-center bg-[#00222E] rounded-md p-0.5 border border-[#005A75]">
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                className={`px-2 py-0.5 rounded text-[11px] font-semibold transition ${
-                  lang === 'en' ? 'bg-[#007C9E] text-white' : 'text-slate-300 hover:text-white'
-                }`}
-                title="English"
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('hi')}
-                className={`px-2 py-0.5 rounded text-[11px] font-semibold transition ${
-                  lang === 'hi' ? 'bg-[#007C9E] text-white' : 'text-slate-300 hover:text-white'
-                }`}
-                title="Hindi"
-              >
-                हिंदी
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('mr')}
-                className={`px-2 py-0.5 rounded text-[11px] font-semibold transition ${
-                  lang === 'mr' ? 'bg-[#007C9E] text-white' : 'text-slate-300 hover:text-white'
-                }`}
-                title="Marathi"
-              >
-                मराठी
-              </button>
+          {/* Right: 24/7 Emergency Hotline + Ambulance + Language */}
+          <div className="flex items-center gap-3.5 shrink-0">
+            <a
+              href="tel:+919552625262"
+              className="hidden md:inline-flex items-center gap-1.5 text-white hover:text-[#7AC3D9] transition whitespace-nowrap"
+            >
+              <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-rose-500" />
+              </span>
+              <span className="text-slate-300 font-medium">24/7 ER</span>
+              <span className="font-bold tracking-wide text-white tabular-nums">+91 95526 25262</span>
+            </a>
+
+            <span className="hidden lg:inline-block w-px h-3 bg-white/15" aria-hidden="true" />
+            <Link
+              to="/ambulance"
+              className="hidden lg:inline-flex items-center gap-1.5 text-slate-200 hover:text-white font-medium whitespace-nowrap transition"
+            >
+              <Ambulance className="w-3.5 h-3.5 text-[#7AC3D9] shrink-0" />
+              <span>{t('navAmbulance') || 'Ambulance Dispatch'}</span>
+            </Link>
+
+            <span className="hidden md:inline-block w-px h-3 bg-white/15" aria-hidden="true" />
+            <div
+              className="inline-flex items-center gap-0.5 bg-white/[0.08] rounded-md p-0.5 border border-white/10"
+              role="group"
+              aria-label="Language switcher"
+            >
+              {[
+                { code: 'en', label: 'EN', title: 'English' },
+                { code: 'hi', label: 'हिंदी', title: 'Hindi' },
+                { code: 'mr', label: 'मराठी', title: 'Marathi' },
+              ].map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => setLang(item.code)}
+                  title={item.title}
+                  className={`px-2 py-0.5 rounded text-[10px] font-semibold transition cursor-pointer ${
+                    lang === item.code
+                      ? 'bg-white text-[#062330]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Main Navbar Navigation */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-3 h-[74px]">
-          {/* Hospital Logo & Identity */}
-          <Link to="/" className="flex items-center space-x-2.5 group shrink-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#006685] to-[#0088AE] flex items-center justify-center text-white shadow-md shadow-[#007C9E]/20 border border-[#7AC3D9]/30 group-hover:scale-105 transition-transform">
-              <Activity className="w-5 h-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-1.5 whitespace-nowrap">
-                <span className="text-lg xl:text-xl font-extrabold text-[#003344] tracking-tight">
-                  Heal<span className="text-[#007C9E]">Path</span>
+      {/* TIER 2: Editorial Hospital Brand, Clean Underline Nav & Dual-Intent CTAs */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative" ref={servicesMenuRef}>
+        <div
+          className={`flex items-center justify-between gap-4 transition-all duration-300 ${
+            scrolled ? 'h-[66px]' : 'h-[76px]'
+          }`}
+        >
+          {/* Left: Timeless Institutional Hospital Brand Lockup */}
+          <Link to="/" className="flex items-center gap-3 group shrink-0 focus:outline-none">
+            {/* Accredited Medical Cross / Pulse Emblem */}
+            <span className="relative w-10 h-10 rounded-lg bg-[#062330] text-white flex items-center justify-center shrink-0 shadow-sm ring-1 ring-inset ring-white/10 group-hover:bg-[#0B3D52] transition-colors">
+              <span className="absolute inset-x-0 bottom-0 h-[3px] rounded-b-lg bg-[#007C9E]" aria-hidden="true" />
+              <svg
+                viewBox="0 0 24 24"
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z" stroke="#FFFFFF" strokeWidth="1.5" strokeOpacity="0.62" fill="#FFFFFF" fillOpacity="0.14" />
+                <polyline points="5 12.5 8.5 12.5 10.5 8.5 13 15.5 15 11.5 19 11.5" stroke="#6CE0FA" strokeWidth="2.3" />
+              </svg>
+            </span>
+
+            <div className="flex items-center gap-3">
+              <div className="leading-none">
+                <span className="block text-[20px] xl:text-[22px] font-extrabold tracking-[-0.03em] text-[#062330] whitespace-nowrap">
+                  Heal<span className="text-[#006B88]">Path</span>
                 </span>
-                <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#E8F6FA] border border-[#B8DFEB] text-[11px] font-bold text-[#005C78]">
-                  Sanjeevan
+                <span className="block xl:hidden text-[9px] font-bold uppercase tracking-[0.13em] text-slate-500 mt-1 whitespace-nowrap">
+                  Sanjeevan Hospital
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-semibold tracking-tight -mt-0.5 hidden xl:block whitespace-nowrap">
-                Sanjeevan Multispecialty Hospital, Yavatmal
-              </p>
+
+              <span className="hidden xl:block w-px h-7 bg-slate-200" aria-hidden="true" />
+              <div className="hidden xl:block leading-tight">
+                <span className="block text-[11px] font-bold text-[#062330] tracking-tight whitespace-nowrap">
+                  Sanjeevan Multispecialty
+                </span>
+                <span className="block text-[9.5px] font-semibold uppercase tracking-[0.12em] text-slate-500 whitespace-nowrap">
+                  Hospital &amp; Research &bull; Yavatmal
+                </span>
+              </div>
             </div>
           </Link>
 
-          {/* Desktop Navigation Links (Single-line layout across all laptop viewports) */}
-          <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1" aria-label="Primary navigation">
-            {desktopPrimaryLinks.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.path);
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-2.5 xl:px-3 h-10 rounded-xl text-xs xl:text-[13px] font-semibold border transition-all ${
-                    active
-                      ? 'text-[#006885] bg-[#E8F6FA] border-[#B8DFEB] font-bold'
-                      : 'text-slate-700 border-transparent hover:text-[#007C9E] hover:bg-slate-50'
-                  }`}
-                >
-                  {Icon && <Icon className={`w-3.5 h-3.5 shrink-0 ${item.iconColor}`} />}
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+          {/* Center: Restrained 4-Item Editorial Underline Navigation (Cleveland / Mayo Clinic hallmark) */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden lg:flex items-center h-full gap-1 xl:gap-2"
+          >
+            <Link
+              to="/doctors-info"
+              className={`relative h-full inline-flex items-center px-3 text-[13.5px] whitespace-nowrap transition-colors ${
+                isActive('/doctors-info')
+                  ? 'text-[#006B88] font-bold'
+                  : 'text-[#193247] font-semibold hover:text-[#006B88]'
+              }`}
+            >
+              <span>{t('navDoctors') || 'Doctors'}</span>
+              {isActive('/doctors-info') && (
+                <span className="absolute inset-x-3 bottom-0 h-[2.5px] rounded-t-full bg-[#006B88]" aria-hidden="true" />
+              )}
+            </Link>
 
-            {/* Hospital Services Dropdown (exposes Floor Map, Beds, Lab, Pharmacy, TPA, Ambulance, QR Check-In, Token Track) */}
-            <div className="relative" ref={servicesMenuRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setQuickFindOpen(false);
+                setServicesOpen((prev) => !prev);
+              }}
+              aria-expanded={servicesOpen}
+              aria-controls="desktop-services-menu"
+              className={`relative h-full inline-flex items-center gap-1 px-3 text-[13.5px] whitespace-nowrap transition-colors cursor-pointer ${
+                isServicesActive || servicesOpen
+                  ? 'text-[#006B88] font-bold'
+                  : 'text-[#193247] font-semibold hover:text-[#006B88]'
+              }`}
+            >
+              <span>{t('navServices') || 'Services'}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  servicesOpen ? 'rotate-180 text-[#006B88]' : 'text-slate-400'
+                }`}
+              />
+              {(isServicesActive || servicesOpen) && (
+                <span className="absolute inset-x-3 bottom-0 h-[2.5px] rounded-t-full bg-[#006B88]" aria-hidden="true" />
+              )}
+            </button>
+
+            <Link
+              to="/floor-map"
+              className={`relative h-full inline-flex items-center px-3 text-[13.5px] whitespace-nowrap transition-colors ${
+                isActive('/floor-map')
+                  ? 'text-[#006B88] font-bold'
+                  : 'text-[#193247] font-semibold hover:text-[#006B88]'
+              }`}
+            >
+              <span>{t('navFloorMap') ? (lang === 'en' ? 'Floor Map' : t('navFloorMap')) : 'Floor Map'}</span>
+              {isActive('/floor-map') && (
+                <span className="absolute inset-x-3 bottom-0 h-[2.5px] rounded-t-full bg-[#006B88]" aria-hidden="true" />
+              )}
+            </Link>
+
+            <Link
+              to="/voice"
+              className={`relative h-full inline-flex items-center px-3 text-[13.5px] whitespace-nowrap transition-colors ${
+                isActive('/voice')
+                  ? 'text-[#006B88] font-bold'
+                  : 'text-[#193247] font-semibold hover:text-[#006B88]'
+              }`}
+            >
+              <span>{t('navVoice') || 'AI Voice'}</span>
+              {isActive('/voice') && (
+                <span className="absolute inset-x-3 bottom-0 h-[2.5px] rounded-t-full bg-[#006B88]" aria-hidden="true" />
+              )}
+            </Link>
+          </nav>
+
+          {/* Right: Dual-Intent Hospital Conversion Cluster (Quick Find + Patient Portal + Book Appointment) */}
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
+            {/* Quick Find Popover Trigger */}
+            <div className="relative" ref={quickFindRef}>
               <button
                 type="button"
-                onClick={() => setServicesOpen((prev) => !prev)}
-                aria-expanded={servicesOpen}
-                aria-controls="desktop-services-menu"
-                className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-2.5 xl:px-3 h-10 rounded-xl text-xs xl:text-[13px] font-semibold border transition-all cursor-pointer ${
-                  isServicesActive || servicesOpen
-                    ? 'text-[#006885] bg-[#E8F6FA] border-[#B8DFEB] font-bold'
-                    : 'text-slate-700 border-transparent hover:text-[#007C9E] hover:bg-slate-50'
+                onClick={() => {
+                  setServicesOpen(false);
+                  setQuickFindOpen((prev) => !prev);
+                }}
+                aria-label={t('navQuickFind') || 'Quick Find'}
+                aria-expanded={quickFindOpen}
+                title={t('navQuickFind') || 'Quick Find'}
+                className={`w-9 h-9 rounded-full inline-flex items-center justify-center border transition cursor-pointer ${
+                  quickFindOpen
+                    ? 'bg-[#EBF6F9] text-[#006B88] border-[#B8DCE8]'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-[#062330]'
                 }`}
               >
-                <Layers className="w-3.5 h-3.5 shrink-0 text-[#0B6E87]" />
-                <span>{t('navServices') || 'Services'}</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
-                    servicesOpen ? 'rotate-180 text-[#006885]' : 'text-slate-400'
-                  }`}
-                />
+                <Search className="w-4 h-4" />
               </button>
 
-              {servicesOpen && (
-                <div
-                  id="desktop-services-menu"
-                  className="absolute right-0 xl:right-auto xl:left-1/2 xl:-translate-x-1/2 top-full mt-2.5 w-[560px] max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-2xl shadow-slate-900/10 overflow-hidden z-50 animate-fadeIn"
-                >
-                  <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-100 flex items-center justify-between">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                      {t('navHospitalServicesGroup') || 'Hospital Services'}
-                    </span>
-                    <Link
-                      to="/services"
-                      onClick={() => setServicesOpen(false)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#007C9E] hover:text-[#005C78] transition"
-                    >
-                      <span>{t('navAllServices') || 'All Departments & Services'}</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  </div>
-
-                  <div className="p-2.5 grid grid-cols-2 gap-1.5">
-                    {hospitalServices.map((svc) => {
-                      const Icon = svc.icon;
-                      const active = isActive(svc.path);
+              {quickFindOpen && (
+                <div className="absolute right-0 top-full mt-3 w-[300px] bg-white rounded-2xl border border-slate-200 shadow-[0_20px_50px_-14px_rgba(6,35,48,0.22)] p-2 z-50 animate-fadeIn">
+                  <p className="px-3 pt-1.5 pb-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
+                    {t('navQuickFind') || 'Quick Find'}
+                  </p>
+                  <div className="space-y-0.5">
+                    {quickFindItems.map((qf) => {
+                      const Icon = qf.icon;
                       return (
                         <Link
-                          key={svc.path}
-                          to={svc.path}
-                          onClick={() => setServicesOpen(false)}
-                          className={`group flex items-start gap-2.5 p-2.5 rounded-xl border transition-all ${
-                            active
-                              ? 'bg-[#E8F6FA]/70 border-[#B8DFEB]'
-                              : 'border-transparent hover:bg-slate-50 hover:border-slate-200/70'
-                          }`}
+                          key={qf.path}
+                          to={qf.path}
+                          onClick={() => setQuickFindOpen(false)}
+                          className="group flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-[#F4F9FB] transition"
                         >
-                          <div
-                            className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 transition-transform group-hover:scale-105 ${svc.badgeBg}`}
-                          >
+                          <span className="w-8 h-8 rounded-lg bg-[#EBF6F9] text-[#006B88] flex items-center justify-center shrink-0 mt-0.5">
                             <Icon className="w-4 h-4" />
-                          </div>
+                          </span>
                           <div className="min-w-0">
-                            <p
-                              className={`text-xs font-bold leading-snug ${
-                                active ? 'text-[#005C78]' : 'text-slate-800 group-hover:text-[#007C9E]'
-                              }`}
-                            >
-                              {svc.label}
+                            <p className="text-xs font-bold text-[#062330] group-hover:text-[#006B88]">
+                              {qf.title}
                             </p>
-                            <p className="text-[11px] text-slate-500 leading-tight mt-0.5 line-clamp-1">
-                              {svc.desc}
-                            </p>
+                            <p className="text-[11px] text-slate-500 leading-snug">{qf.desc}</p>
                           </div>
                         </Link>
                       );
                     })}
                   </div>
-
-                  <div className="px-4 py-2.5 bg-[#F4F9FB] border-t border-[#DCEBF0] flex items-center justify-between gap-2 text-xs">
-                    <Link
-                      to="/lab-analyzer"
-                      onClick={() => setServicesOpen(false)}
-                      className="inline-flex items-center gap-1.5 font-semibold text-[#005C78] hover:text-[#003344] transition"
-                    >
-                      <FlaskConical className="w-3.5 h-3.5 text-[#007C9E]" />
-                      <span>{t('navLabAnalyzer') || 'AI Lab Report Analyzer'}</span>
-                    </Link>
-                    <a
-                      href="tel:+919552625262"
-                      className="inline-flex items-center gap-1.5 font-bold text-rose-600 hover:text-rose-700 transition whitespace-nowrap"
-                    >
-                      <PhoneCall className="w-3.5 h-3.5" />
-                      <span>+91 95526 25262</span>
-                    </a>
-                  </div>
                 </div>
               )}
             </div>
 
-            {desktopTrailingLinks.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.path);
-              const activeStyle = item.activeClass || 'text-[#006885] bg-[#E8F6FA] border-[#B8DFEB] font-bold';
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-2.5 xl:px-3 h-10 rounded-xl text-xs xl:text-[13px] font-semibold border transition-all ${
-                    active
-                      ? activeStyle
-                      : 'text-slate-700 border-transparent hover:text-[#007C9E] hover:bg-slate-50'
-                  }`}
-                >
-                  {Icon && <Icon className={`w-3.5 h-3.5 shrink-0 ${item.iconColor}`} />}
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Right Action: Auth / User Menu */}
-          <div className="hidden lg:flex items-center space-x-2 shrink-0">
             {isAuthenticated ? (
-              <div className="flex items-center space-x-2">
-                <div className="flex flex-col text-right max-w-[95px] xl:max-w-[130px]">
-                  <span className="text-xs font-bold text-slate-900 leading-tight truncate">
-                    {user?.name || 'Authenticated User'}
-                  </span>
-                  <span className="text-[10px] uppercase font-semibold text-teal-600 tracking-wider truncate">
-                    {user?.role === 'patient' ? `UHID: ${user?.uhid || 'Verified'}` : user?.role}
-                  </span>
-                </div>
-
+              <div className="flex items-center gap-2">
                 {user?.role === 'patient' ? (
                   <Link
                     to="/patient/dashboard"
-                    className={`whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl text-xs font-bold border transition ${
+                    className={`whitespace-nowrap inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-bold border transition ${
                       isActive('/patient/dashboard')
-                        ? 'bg-[#007C9E] text-white border-[#007C9E] shadow-sm'
-                        : 'bg-teal-50 hover:bg-teal-100 text-teal-800 border-teal-200'
+                        ? 'bg-[#062330] text-white border-[#062330]'
+                        : 'bg-white hover:bg-[#F4F9FB] text-[#062330] border-slate-200'
                     }`}
-                    title={t('healthWallet') || 'My Health Records'}
                   >
-                    <HeartPulse className="w-4 h-4 shrink-0" />
+                    <HeartPulse className="w-3.5 h-3.5 text-[#006B88]" />
                     <span className="hidden xl:inline">{t('navRecords') || 'My Records'}</span>
                   </Link>
                 ) : (
                   <Link
                     to={user?.role === 'doctor' ? '/doctor' : user?.role === 'admin' ? '/admin' : '/reception'}
-                    className="p-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 transition"
-                    title="Staff Portal"
+                    className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-bold bg-[#062330] text-white hover:bg-[#0B3D52] transition"
                   >
-                    <UserCheck className="w-5 h-5" />
+                    <UserCheck className="w-3.5 h-3.5" />
+                    <span className="capitalize">{user?.role}</span>
                   </Link>
                 )}
 
-                {isStaff && (
+                <div className="inline-flex items-center gap-1.5 pl-1 pr-1 py-1 rounded-lg bg-slate-50 border border-slate-200/90">
+                  <span
+                    className="w-7 h-7 rounded-md bg-[#062330] text-white text-[10px] font-bold flex items-center justify-center shrink-0"
+                    title={user?.name || 'User'}
+                  >
+                    {getInitials(user?.name)}
+                  </span>
+                  {isStaff && (
+                    <button
+                      type="button"
+                      onClick={() => setShowChangePwdModal(true)}
+                      className="p-1.5 rounded-md text-slate-500 hover:text-[#006B88] hover:bg-white transition cursor-pointer"
+                      title="Change Password"
+                      aria-label="Change Password"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setShowChangePwdModal(true)}
-                    className="p-2 rounded-xl text-slate-500 hover:text-teal-700 hover:bg-teal-50 border border-transparent hover:border-teal-200 transition cursor-pointer"
-                    title="Change Password"
-                    aria-label="Change Password"
+                    onClick={handleLogout}
+                    className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                    title="Logout"
+                    aria-label="Logout"
                   >
-                    <KeyRound className="w-4 h-4" />
+                    <LogOut className="w-3.5 h-3.5" />
                   </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                  title="Logout"
-                  aria-label="Logout"
-                >
-                  <LogOut className="w-5 h-5" />
-                </button>
+                </div>
               </div>
             ) : (
-              <div className="flex items-center space-x-1.5">
-                <Link
-                  to="/login"
-                  className="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 h-10 rounded-xl text-xs font-bold text-white bg-[#007C9E] hover:bg-[#00617D] shadow-sm shadow-[#007C9E]/25 transition"
-                >
-                  <LogIn className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('navPatientLogin') || 'Patient Login'}</span>
-                </Link>
-                <Link
-                  to="/login?tab=staff"
-                  className="whitespace-nowrap inline-flex items-center px-3 h-10 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#007C9E] hover:bg-slate-50 border border-slate-200 transition"
-                >
-                  <span>{t('navStaffLogin') || 'Staff'}</span>
-                </Link>
-              </div>
+              <Link
+                to="/login"
+                className="whitespace-nowrap inline-flex items-center px-3.5 h-9 rounded-lg text-[12.5px] font-semibold text-[#062330] bg-white hover:bg-slate-50 border border-slate-300/90 transition"
+              >
+                {t('navPatientPortal') || 'Patient Portal'}
+              </Link>
             )}
+
+            {/* Primary Hospital Action CTA — Persistent across every screen */}
+            <Link
+              to="/book-appointment"
+              className="group whitespace-nowrap inline-flex items-center gap-1.5 px-4 h-9 rounded-lg text-[12.5px] font-bold text-white bg-[#006B88] hover:bg-[#005268] shadow-[0_2px_8px_-2px_rgba(0,107,136,0.45)] transition-all"
+            >
+              <Calendar className="w-3.5 h-3.5 shrink-0 opacity-90" />
+              <span>{t('navBook') || 'Book OPD'}</span>
+            </Link>
           </div>
 
-          {/* Mobile Menu Hamburger Button */}
-          <div className="flex items-center space-x-2 lg:hidden">
+          {/* Mobile Right Cluster: Quick Book + Hamburger */}
+          <div className="flex items-center gap-2 lg:hidden shrink-0">
+            <Link
+              to="/book-appointment"
+              className="inline-flex items-center gap-1 px-3 h-9 rounded-lg bg-[#006B88] hover:bg-[#005268] text-white text-xs font-bold shadow-sm transition whitespace-nowrap"
+            >
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('navBook') || 'Book OPD'}</span>
+            </Link>
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition touch-target"
+              className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 text-[#062330] hover:bg-slate-100 transition inline-flex items-center justify-center touch-target"
               aria-label="Toggle menu"
               aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
+
+        {/* FULL-WIDTH ARCHITECTURAL 3-COLUMN HOSPITAL MEGA-MENU */}
+        {servicesOpen && (
+          <div
+            id="desktop-services-menu"
+            className="hidden lg:block absolute inset-x-4 xl:inset-x-8 top-full mt-0 bg-white rounded-b-2xl border border-t-0 border-slate-200 shadow-[0_28px_60px_-20px_rgba(6,35,48,0.24)] overflow-hidden z-50 animate-fadeIn"
+          >
+            <div className="grid grid-cols-12">
+              {/* Column 1: Care Access & Wayfinding */}
+              <div className="col-span-4 p-5 border-r border-slate-100">
+                <p className="px-2.5 pb-2.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#006B88]">
+                  {t('navWayfindingGroup') || 'Care Access & Wayfinding'}
+                </p>
+                <div className="space-y-1">
+                  {wayfindingLinks.map((svc) => {
+                    const Icon = svc.icon;
+                    const active = isActive(svc.path);
+                    return (
+                      <Link
+                        key={svc.path}
+                        to={svc.path}
+                        onClick={() => setServicesOpen(false)}
+                        className={`group flex items-start gap-3 p-2.5 rounded-xl transition ${
+                          active ? 'bg-[#EBF6F9]/80' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${svc.tone}`}>
+                          <Icon className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-bold text-[#062330] group-hover:text-[#006B88] leading-snug">
+                            {svc.label}
+                          </p>
+                          <p className="text-[11px] text-slate-500 leading-snug mt-0.5">{svc.desc}</p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Column 2: Diagnostics, Wards & Support */}
+              <div className="col-span-4 p-5 border-r border-slate-100">
+                <p className="px-2.5 pb-2.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#006B88]">
+                  {t('navClinicalGroup') || 'Diagnostics, Wards & Support'}
+                </p>
+                <div className="space-y-1">
+                  {clinicalLinks.map((svc) => {
+                    const Icon = svc.icon;
+                    const active = isActive(svc.path);
+                    return (
+                      <Link
+                        key={svc.path}
+                        to={svc.path}
+                        onClick={() => setServicesOpen(false)}
+                        className={`group flex items-start gap-3 p-2.5 rounded-xl transition ${
+                          active ? 'bg-[#EBF6F9]/80' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${svc.tone}`}>
+                          <Icon className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-bold text-[#062330] group-hover:text-[#006B88] leading-snug">
+                            {svc.label}
+                          </p>
+                          <p className="text-[11px] text-slate-500 leading-snug mt-0.5">{svc.desc}</p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Column 3: Featured 24/7 Emergency & Ambulance Spotlight Card */}
+              <div className="col-span-4 p-5 bg-[#F6FAFB] flex flex-col justify-between gap-3">
+                <div className="rounded-xl bg-[#062330] text-white p-4 space-y-3">
+                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold uppercase tracking-wider border border-rose-500/30">
+                    <Ambulance className="w-3 h-3" />
+                    <span>24/7 Casualty</span>
+                  </div>
+                  <div>
+                    <p className="text-[15px] font-extrabold leading-snug">
+                      {t('navEmergencyCardTitle') || '24/7 Emergency & Ambulance'}
+                    </p>
+                    <p className="text-[11.5px] text-slate-300 leading-relaxed mt-1">
+                      {t('navEmergencyCardDesc') || 'Rapid trauma response with BLS, ALS & ICU-on-Wheels across Yavatmal.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <Link
+                      to="/ambulance"
+                      onClick={() => setServicesOpen(false)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#007C9E] hover:bg-[#0092BA] text-white text-xs font-bold transition"
+                    >
+                      <span>{t('navRequestAmbulance') || 'Request Ambulance'}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                    <a
+                      href="tel:+919552625262"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold tabular-nums transition"
+                    >
+                      <PhoneCall className="w-3 h-3 text-rose-400" />
+                      <span>+91 95526 25262</span>
+                    </a>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Link
+                    to="/lab-analyzer"
+                    onClick={() => setServicesOpen(false)}
+                    className="group flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#006B88]/40 transition"
+                  >
+                    <span className="inline-flex items-center gap-2 text-xs font-bold text-[#062330] group-hover:text-[#006B88]">
+                      <FileSearch className="w-4 h-4 text-[#006B88]" />
+                      <span>{t('navLabAnalyzer') || 'AI Lab Report Analyzer'}</span>
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#006B88] transition" />
+                  </Link>
+                  <Link
+                    to="/services"
+                    onClick={() => setServicesOpen(false)}
+                    className="group flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#006B88]/40 transition"
+                  >
+                    <span className="text-xs font-bold text-[#062330] group-hover:text-[#006B88]">
+                      {t('navAllServices') || 'All Departments & Services'}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#006B88] transition" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 shadow-xl max-h-[calc(100dvh-110px)] overflow-y-auto animate-fadeIn">
+        <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 shadow-2xl max-h-[calc(100dvh-112px)] overflow-y-auto animate-fadeIn">
           <div className="space-y-1">
-            <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-              {t('navCoreGroup') || 'OPD & Care'}
+            <p className="px-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
+              {t('navPatientsVisitors') || 'Patients & Visitors'}
             </p>
             <nav className="flex flex-col space-y-0.5" aria-label="Primary mobile navigation">
               {[
-                { path: '/', label: t('home') || 'Home', icon: Activity, iconColor: 'text-teal-600' },
-                { path: '/doctors-info', label: t('findDoctor') || 'Find My Doctor', icon: Stethoscope, iconColor: 'text-teal-600' },
-                { path: '/book-appointment', label: t('bookAppointment') || 'Book Appointment', icon: Calendar, iconColor: 'text-emerald-600' },
-                { path: '/patient', label: t('patientModule') || 'OPD Token Registration', icon: Activity, iconColor: 'text-teal-600' },
-                { path: '/voice', label: t('voiceAssistantTitle') || 'Voice Assistant', icon: Mic, iconColor: 'text-purple-600', activeClass: 'bg-purple-50 text-purple-800 font-bold' },
-                { path: '/queue-tv-nordic', label: t('displayBoard') || 'Queue Board', icon: Monitor, iconColor: 'text-slate-500' },
+                { path: '/', label: t('home') || 'Home', icon: Activity },
+                { path: '/doctors-info', label: t('findDoctor') || 'Find My Doctor', icon: Stethoscope },
+                { path: '/book-appointment', label: t('bookAppointment') || 'Book Appointment', icon: Calendar },
+                { path: '/patient', label: t('patientModule') || 'OPD Token Registration', icon: Activity },
+                { path: '/voice', label: t('voiceAssistantTitle') || 'Voice Assistant', icon: Mic },
+                { path: '/queue-tv-nordic', label: t('displayBoard') || 'Queue Board', icon: Monitor },
               ].map((item) => {
                 const Icon = item.icon;
+                const active = isActive(item.path);
                 return (
                   <Link
                     key={item.path}
                     to={item.path}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`px-3 py-2.5 rounded-xl text-sm font-semibold flex items-center space-x-3 ${
-                      isActive(item.path)
-                        ? item.activeClass || 'bg-teal-50 text-teal-800 font-bold'
-                        : 'text-slate-700 hover:bg-slate-50'
+                    className={`px-3 py-2.5 rounded-lg text-sm flex items-center gap-3 transition ${
+                      active
+                        ? 'bg-[#EBF6F9] text-[#006B88] font-bold'
+                        : 'text-[#062330] font-medium hover:bg-slate-50'
                     }`}
                   >
-                    <Icon className={`w-[18px] h-[18px] shrink-0 ${item.iconColor}`} />
+                    <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-[#006B88]' : 'text-slate-400'}`} />
                     <span>{item.label}</span>
                   </Link>
                 );
@@ -559,21 +796,21 @@ export function Navbar({ onMobileMenuChange }) {
             </nav>
           </div>
 
-          <div className="space-y-1.5 pt-2 border-t border-slate-100">
+          <div className="space-y-2 pt-3 border-t border-slate-100">
             <div className="px-1 flex items-center justify-between">
-              <p className="px-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+              <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
                 {t('navHospitalServicesGroup') || 'Hospital Services'}
               </p>
               <Link
                 to="/services"
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-[11px] font-bold text-[#007C9E] hover:underline"
+                className="text-[11px] font-bold text-[#006B88] hover:underline"
               >
                 {t('navAllServices') || 'All Services'}
               </Link>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              {hospitalServices.map((svc) => {
+              {mobileServiceTiles.map((svc) => {
                 const Icon = svc.icon;
                 const active = isActive(svc.path);
                 return (
@@ -581,16 +818,16 @@ export function Navbar({ onMobileMenuChange }) {
                     key={svc.path}
                     to={svc.path}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`px-2.5 py-2.5 rounded-xl text-xs font-bold border flex items-center gap-2 transition ${
+                    className={`px-2 py-2.5 rounded-lg text-[11.5px] font-semibold border flex items-center gap-2 transition ${
                       active
-                        ? 'bg-[#E8F6FA] text-[#005C78] border-[#B8DFEB]'
-                        : 'bg-slate-50/70 text-slate-700 border-slate-200/70 hover:bg-slate-100'
+                        ? 'bg-[#EBF6F9] text-[#005B75] border-[#CCE6EE]'
+                        : 'bg-slate-50/75 text-[#062330] border-slate-200/80 hover:bg-slate-100'
                     }`}
                   >
-                    <span className={`w-6 h-6 rounded-md border flex items-center justify-center shrink-0 ${svc.badgeBg}`}>
+                    <span className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${svc.tone}`}>
                       <Icon className="w-3.5 h-3.5" />
                     </span>
-                    <span className="leading-tight truncate">{svc.label}</span>
+                    <span className="leading-tight">{svc.label}</span>
                   </Link>
                 );
               })}
@@ -599,17 +836,22 @@ export function Navbar({ onMobileMenuChange }) {
 
           <div className="pt-3 border-t border-slate-100 flex flex-col space-y-2">
             {isAuthenticated ? (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 truncate">{user?.name}</p>
-                  <p className="text-[10px] text-teal-600 font-semibold uppercase">{user?.role}</p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/90">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-md bg-[#062330] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                    {getInitials(user?.name)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#062330] truncate">{user?.name}</p>
+                    <p className="text-[10px] text-[#006B88] font-semibold uppercase">{user?.role}</p>
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {user?.role === 'patient' && (
                     <Link
                       to="/patient/dashboard"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition"
+                      className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg text-xs font-bold text-[#005B75] bg-[#EBF6F9] border border-[#CCE6EE] transition"
                     >
                       <HeartPulse className="w-3.5 h-3.5" />
                       <span>{t('navRecords') || 'My Records'}</span>
@@ -619,7 +861,7 @@ export function Navbar({ onMobileMenuChange }) {
                     <Link
                       to={user?.role === 'doctor' ? '/doctor' : user?.role === 'admin' ? '/admin' : '/reception'}
                       onClick={() => setMobileMenuOpen(false)}
-                      className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-[#007C9E] hover:bg-[#00617D] transition"
+                      className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-[#062330] transition"
                     >
                       <UserCheck className="w-3.5 h-3.5" />
                       <span>Portal</span>
@@ -632,7 +874,7 @@ export function Navbar({ onMobileMenuChange }) {
                         setMobileMenuOpen(false);
                         setShowChangePwdModal(true);
                       }}
-                      className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition"
+                      className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg text-xs font-bold text-[#005B75] bg-[#EBF6F9] border border-[#CCE6EE] transition"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
                       <span>Password</span>
@@ -652,16 +894,16 @@ export function Navbar({ onMobileMenuChange }) {
                 <Link
                   to="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full py-3 rounded-xl text-xs font-bold text-center text-white bg-teal-600 shadow-md touch-target"
+                  className="w-full py-3 rounded-lg text-xs font-bold text-center text-white bg-[#062330] shadow-sm touch-target"
                 >
-                  {t('navPatientLogin') || 'Patient Login'}
+                  {t('navPatientPortal') || 'Patient Portal'}
                 </Link>
                 <Link
                   to="/login?tab=staff"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full py-3 rounded-xl text-xs font-bold text-center text-slate-700 bg-slate-100 border border-slate-200 touch-target"
+                  className="w-full py-3 rounded-lg text-xs font-bold text-center text-[#062330] bg-slate-100 border border-slate-200 touch-target"
                 >
-                  {t('navStaffLogin') || 'Staff Login'}
+                  {t('navStaffLogin') || 'Staff'}
                 </Link>
               </div>
             )}
