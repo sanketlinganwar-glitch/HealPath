@@ -124,9 +124,9 @@ export function Footer() {
 
           {/* Col 2: Patient Care & Wayfinding */}
           <div className="lg:col-span-3">
-            <h4 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#6CE0FA] mb-4">
+            <h3 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#6CE0FA] mb-4">
               {t('footerCarePortals')}
-            </h4>
+            </h3>
             <ul className="space-y-2 text-xs">
               {[
                 { to: '/doctors-info', label: t('heroFindDoctor') },
@@ -155,9 +155,9 @@ export function Footer() {
 
           {/* Col 3: Centres of Excellence */}
           <div className="lg:col-span-2">
-            <h4 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#6CE0FA] mb-4">
+            <h3 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#6CE0FA] mb-4">
               {t('footerCentresTitle')}
-            </h4>
+            </h3>
             <ul className="space-y-2 text-xs text-slate-300">
               <li>General Medicine &amp; ICU</li>
               <li>Cardiology &amp; Echo Lab</li>
@@ -177,9 +177,9 @@ export function Footer() {
 
           {/* Col 4: Governance, Privacy & Disclaimer */}
           <div className="lg:col-span-3 space-y-3">
-            <h4 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#6CE0FA] mb-4">
+            <h3 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#6CE0FA] mb-4">
               {t('footerPrivacyTitle')}
-            </h4>
+            </h3>
             <div className="bg-white/[0.04] p-3.5 rounded-xl border border-white/10 space-y-1.5">
               <div className="flex items-center gap-1.5 text-[#6CE0FA] font-semibold text-xs">
                 <Lock className="w-3.5 h-3.5" />

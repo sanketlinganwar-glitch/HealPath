@@ -237,6 +237,37 @@
   }
 }
 
+/* Clean hospital letterhead printing (@media print) */
+@page {
+  size: auto;
+  margin: 12mm;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #062330 !important;
+  }
+  header,
+  footer,
+  nav[aria-label="Mobile quick actions"] {
+    display: none !important;
+  }
+  body.printing-sheet > *:not(#healpath-print-root) {
+    display: none !important;
+  }
+  body.printing-sheet > #healpath-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #ffffff !important;
+  }
+}
+
 .bg-campus-grid {
   background-color: #eef6f9;
   background-image:

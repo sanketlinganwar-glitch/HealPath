@@ -8,6 +8,7 @@ import {
   FlaskConical,
   Home,
   MapPin,
+  Printer,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -25,6 +26,7 @@ import {
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { PrintableLabReceipt, usePrintSheet } from '../components/PrintLetterhead';
 
 const COPY = {
   en: {
@@ -177,6 +179,7 @@ export function LabBookingPage() {
 
   const [myBookings, setMyBookings] = useState([]);
   const [cancellingId, setCancellingId] = useState(null);
+  const { triggerPrint, printPortal } = usePrintSheet();
 
   const loadCatalog = useCallback(async () => {
     setLoadingCatalog(true);
@@ -340,13 +343,23 @@ export function LabBookingPage() {
               </p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => setConfirmedBooking(null)}
-            className="px-3.5 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-900 text-xs font-bold shrink-0 self-start"
-          >
-            Dismiss
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+            <button
+              type="button"
+              onClick={() => triggerPrint(<PrintableLabReceipt booking={confirmedBooking} />)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#062330] hover:bg-[#0B3D52] text-white text-xs font-bold shrink-0 transition"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print Receipt</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmedBooking(null)}
+              className="px-3.5 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-900 text-xs font-bold shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
@@ -382,6 +395,7 @@ export function LabBookingPage() {
                 id="lab-search"
                 name="lab_search"
                 type="text"
+                aria-label={copy.searchPlaceholder || 'Search lab tests'}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={copy.searchPlaceholder}
@@ -666,16 +680,26 @@ export function LabBookingPage() {
                         {b.preferred_date} &bull; {b.slot_window} &bull; ₹{Number(b.total_amount).toLocaleString('en-IN')}
                       </p>
                     </div>
-                    {b.status === 'booked' && (
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        disabled={cancellingId === b.id}
-                        onClick={() => handleCancel(b.id)}
-                        className="px-3 py-1 rounded-lg bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-bold"
+                        onClick={() => triggerPrint(<PrintableLabReceipt booking={b} />)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[#062330] text-xs font-bold transition"
                       >
-                        {copy.cancelBtn}
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Print Receipt</span>
                       </button>
-                    )}
+                      {b.status === 'booked' && (
+                        <button
+                          type="button"
+                          disabled={cancellingId === b.id}
+                          onClick={() => handleCancel(b.id)}
+                          className="px-3 py-1 rounded-lg bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-bold"
+                        >
+                          {copy.cancelBtn}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {b.status !== 'cancelled' && (
@@ -696,6 +720,7 @@ export function LabBookingPage() {
           </div>
         </div>
       )}
+      {printPortal}
     </div>
   );
 }

@@ -160,34 +160,39 @@ export function DoctorsInfoPage() {
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-10">
-      {/* Page Header */}
-      <div className="text-center max-w-3xl mx-auto space-y-3">
-        <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-teal-50 text-teal-700 text-xs font-bold border border-teal-200">
-          <Award className="w-4 h-4 text-teal-600" />
-          <span>{t('docVerifiedFaculty')}</span>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
+      {/* Institutional Page Header */}
+      <div className="bg-[#062330] text-white rounded-3xl p-7 sm:p-10 border border-white/10 shadow-[0_20px_50px_-24px_rgba(6,35,48,0.45)] relative overflow-hidden">
+        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_right,rgba(0,124,158,0.28),transparent_70%)] pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-gradient-to-r from-[#006B88] via-[#47B5CE] to-transparent" aria-hidden="true" />
+        <div className="relative z-10 max-w-3xl space-y-2.5">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 text-[#6CE0FA] text-[11px] font-bold uppercase tracking-[0.14em]">
+            <Award className="w-3.5 h-3.5" />
+            <span>{t('docVerifiedFaculty')}</span>
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-[-0.025em] leading-tight">
+            {t('docDirectoryTitle')}
+          </h1>
+          <p className="text-sm sm:text-[15px] text-slate-300 leading-relaxed">
+            {t('docDirectorySub')}
+          </p>
         </div>
-        <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
-          {t('docDirectoryTitle')}
-        </h1>
-        <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-          {t('docDirectorySub')}
-        </p>
       </div>
 
       {/* Filter and Search Controller */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-md space-y-4">
+      <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm space-y-4">
         {/* Search Input Row */}
         <div className="relative">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
-            <Search className="w-5 h-5 text-teal-600" />
+            <Search className="w-5 h-5 text-[#006B88]" />
           </div>
           <input
             type="text"
+            aria-label={t('docSearchPlaceholder') || 'Search doctors'}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={t('docSearchPlaceholder')}
-            className="w-full pl-12 pr-4 py-3.5 text-sm bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-teal-500 focus:bg-white transition"
+            className="w-full pl-12 pr-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#006B88] focus:bg-white transition"
           />
         </div>
 
@@ -197,7 +202,7 @@ export function DoctorsInfoPage() {
             onClick={() => setSelectedDept('all')}
             className={`shrink-0 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition touch-target ${
               selectedDept === 'all'
-                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
+                ? 'bg-[#062330] text-white shadow-sm'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
@@ -211,7 +216,7 @@ export function DoctorsInfoPage() {
                 onClick={() => setSelectedDept(dept.id.toString())}
                 className={`shrink-0 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition touch-target ${
                   selectedDept === dept.id.toString()
-                    ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
+                    ? 'bg-[#062330] text-white shadow-sm'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
@@ -285,6 +290,7 @@ export function DoctorsInfoPage() {
       </div>
 
       {/* Doctors Grid */}
+      <h2 className="sr-only">Verified Medical Faculty</h2>
       {loading ? (
         <div className="py-20 text-center">
           <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
@@ -343,7 +349,7 @@ export function DoctorsInfoPage() {
                           <Stethoscope className="w-5 h-5 text-teal-600" />
                         </div>
                         <span className="text-xs font-black tracking-wider text-slate-700">{getDoctorInitials(doc.name)}</span>
-                        <span className="text-[9px] uppercase font-bold text-slate-400">Doctor</span>
+                        <span className="text-[9px] uppercase font-bold text-slate-600">Doctor</span>
                       </div>
                     )}
 
@@ -374,12 +380,12 @@ export function DoctorsInfoPage() {
                   {/* Credentials Strip */}
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between text-slate-600">
-                      <span className="text-[11px] font-medium text-slate-400">{t('docRegistration')}</span>
+                      <span className="text-[11px] font-medium text-slate-600">{t('docRegistration')}</span>
                       <span className="font-bold text-slate-800">{doc.registration_number || (statusCfg.isVerified ? 'MMC Verified' : 'Verification Pending')}</span>
                     </div>
 
                     <div className="flex items-center justify-between text-slate-600 gap-2">
-                      <span className="text-[11px] font-medium text-slate-400">{t('docRoom')}</span>
+                      <span className="text-[11px] font-medium text-slate-600">{t('docRoom')}</span>
                       <Link
                         to={`/floor-map?room=${encodeURIComponent(doc.room || '')}`}
                         className="font-bold text-teal-700 hover:text-[#003B4D] hover:underline flex items-center space-x-1 text-right"
@@ -391,9 +397,9 @@ export function DoctorsInfoPage() {
                     </div>
 
                     <div className="flex items-center justify-between text-slate-600">
-                      <span className="text-[11px] font-medium text-slate-400">{t('docTimings')}</span>
+                      <span className="text-[11px] font-medium text-slate-600">{t('docTimings')}</span>
                       <span className="font-semibold text-slate-700 flex items-center space-x-1">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                        <Clock className="w-3.5 h-3.5 text-slate-500" />
                         <span>{doc.shift_start || '09:00'} – {doc.shift_end || '17:00'}</span>
                       </span>
                     </div>

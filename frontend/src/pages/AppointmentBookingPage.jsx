@@ -132,7 +132,7 @@ export function AppointmentBookingPage() {
       .then((cfg) => {
         if (cfg && typeof cfg.enabled === 'boolean') setPaymentConfig(cfg);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -162,7 +162,7 @@ export function AppointmentBookingPage() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [isPatientLoggedIn, user?.patient_id, location.search]);
 
   const handleSelectBookingFor = (memberOrNull) => {
@@ -203,7 +203,7 @@ export function AppointmentBookingPage() {
   useEffect(() => {
     return () => {
       if (holdToken && !bookedAppt) {
-        releaseAppointmentSlotHold(holdToken).catch(() => {});
+        releaseAppointmentSlotHold(holdToken).catch(() => { });
       }
     };
   }, [holdToken, bookedAppt]);
@@ -214,7 +214,7 @@ export function AppointmentBookingPage() {
     setHoldingSlot(true);
     try {
       if (holdToken) {
-        await releaseAppointmentSlotHold(holdToken).catch(() => {});
+        await releaseAppointmentSlotHold(holdToken).catch(() => { });
       }
       const res = await holdAppointmentSlot({
         department_id: Number(selectedDept),
@@ -228,7 +228,7 @@ export function AppointmentBookingPage() {
       // Refresh slots on conflict
       getAppointmentSlots(selectedDoctor.id, selectedDate)
         .then((data) => setSlots(Array.isArray(data) ? data : []))
-        .catch(() => {});
+        .catch(() => { });
     } finally {
       setHoldingSlot(false);
     }
@@ -538,34 +538,38 @@ export function AppointmentBookingPage() {
   const selectedDeptObj = departments.find((d) => d.id === Number(selectedDept));
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-8">
-      {/* Page Header */}
-      <div className="text-center space-y-2">
-        <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-bold border border-teal-200">
-          <Calendar className="w-3.5 h-3.5" />
-          <span>{t('apptBadge')}</span>
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
+      {/* Institutional Booking Header */}
+      <div className="bg-[#062330] text-white rounded-3xl p-7 sm:p-9 border border-white/10 shadow-[0_20px_50px_-24px_rgba(6,35,48,0.45)] relative overflow-hidden">
+        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_right,rgba(0,124,158,0.28),transparent_70%)] pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-gradient-to-r from-[#006B88] via-[#47B5CE] to-transparent" aria-hidden="true" />
+        <div className="relative z-10 space-y-2 max-w-2xl">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 text-[#6CE0FA] text-[11px] font-bold uppercase tracking-[0.14em]">
+            <Calendar className="w-3.5 h-3.5" />
+            <span>{t('apptBadge')}</span>
+          </div>
+          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-[-0.025em] leading-tight">
+            {t('apptPageTitle')}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            {t('apptPageSub')}
+          </p>
         </div>
-        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-          {t('apptPageTitle')}
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
-          {t('apptPageSub')}
-        </p>
       </div>
 
-      {/* Progress Stepper (Apollo-Inspired Clean Flow) */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+      {/* Progress Stepper (Harmonized #062330 / #006B88 Clinical Flow) */}
+      <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-sm">
         <div className="grid grid-cols-4 gap-2 text-center text-xs">
-          <div className={`p-2 rounded-xl transition ${currentStep === 1 ? 'bg-teal-600 text-white font-bold' : currentStep > 1 ? 'text-teal-700 font-semibold bg-teal-50' : 'text-slate-400'}`}>
+          <div className={`p-2.5 rounded-xl transition ${currentStep === 1 ? 'bg-[#062330] text-white font-bold shadow-sm' : currentStep > 1 ? 'text-[#005B75] font-semibold bg-[#EBF6F9] border border-[#CCE6EE]' : 'text-slate-600'}`}>
             <span>{t('step1Short')}</span>
           </div>
-          <div className={`p-2 rounded-xl transition ${currentStep === 2 ? 'bg-teal-600 text-white font-bold' : currentStep > 2 ? 'text-teal-700 font-semibold bg-teal-50' : 'text-slate-400'}`}>
+          <div className={`p-2.5 rounded-xl transition ${currentStep === 2 ? 'bg-[#062330] text-white font-bold shadow-sm' : currentStep > 2 ? 'text-[#005B75] font-semibold bg-[#EBF6F9] border border-[#CCE6EE]' : 'text-slate-600'}`}>
             <span>{t('step2Short')}</span>
           </div>
-          <div className={`p-2 rounded-xl transition ${currentStep === 3 ? 'bg-teal-600 text-white font-bold' : currentStep > 3 ? 'text-teal-700 font-semibold bg-teal-50' : 'text-slate-400'}`}>
+          <div className={`p-2.5 rounded-xl transition ${currentStep === 3 ? 'bg-[#062330] text-white font-bold shadow-sm' : currentStep > 3 ? 'text-[#005B75] font-semibold bg-[#EBF6F9] border border-[#CCE6EE]' : 'text-slate-600'}`}>
             <span>{t('step3Short')}</span>
           </div>
-          <div className={`p-2 rounded-xl transition ${currentStep === 4 ? 'bg-teal-600 text-white font-bold' : 'text-slate-400'}`}>
+          <div className={`p-2.5 rounded-xl transition ${currentStep === 4 ? 'bg-[#062330] text-white font-bold shadow-sm' : 'text-slate-600'}`}>
             <span>{t('step4Short')}</span>
           </div>
         </div>
@@ -574,16 +578,16 @@ export function AppointmentBookingPage() {
       {/* STEP 1: CHOOSE DEPARTMENT & SPECIALIST */}
       {currentStep === 1 && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-md space-y-6 animate-fadeIn">
-          <div className="flex items-center space-x-2 text-slate-900 font-black text-lg">
-            <Building2 className="w-5 h-5 text-teal-600" />
-            <span>Step 1: Choose Medical Department & Doctor</span>
+          <div className="flex items-center space-x-2 text-[#062330] font-black text-lg">
+            <Building2 className="w-5 h-5 text-[#006B88]" />
+            <h2>Step 1: Choose Medical Department &amp; Doctor</h2>
           </div>
 
           <div className="space-y-4">
             {/* Department Selection */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                Select Department <span className="text-rose-500">*</span>
+                Select Department <span className="text-rose-700">*</span>
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {departments.map((d, idx) => (
@@ -591,13 +595,11 @@ export function AppointmentBookingPage() {
                     type="button"
                     key={d.id}
                     onClick={() => handleDepartmentChange(d.id)}
-                    className={`p-3.5 rounded-2xl text-left border text-xs font-bold transition flex items-center justify-between gap-2 touch-target ${
-                      departments.length % 2 === 1 && idx === departments.length - 1 ? 'col-span-2 sm:col-span-1' : ''
-                    } ${
-                      selectedDept === d.id
+                    className={`p-3.5 rounded-2xl text-left border text-xs font-bold transition flex items-center justify-between gap-2 touch-target ${departments.length % 2 === 1 && idx === departments.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                      } ${selectedDept === d.id
                         ? 'bg-teal-50 border-teal-600 text-teal-900 ring-2 ring-teal-500/20'
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
+                      }`}
                   >
                     <span className="leading-tight min-w-0">{d.name}</span>
                     {selectedDept === d.id && <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />}
@@ -610,7 +612,7 @@ export function AppointmentBookingPage() {
             {/* Doctor Selection */}
             <div className="space-y-2 pt-2">
               <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                Select Specialist Doctor <span className="text-rose-500">*</span>
+                Select Specialist Doctor <span className="text-rose-700">*</span>
               </label>
               {doctors.length === 0 ? (
                 <p className="text-xs text-slate-500 p-4 bg-slate-50 rounded-xl">
@@ -622,11 +624,10 @@ export function AppointmentBookingPage() {
                     <div
                       key={doc.id}
                       onClick={() => setSelectedDoctor(doc)}
-                      className={`p-4 rounded-2xl border cursor-pointer transition flex items-start justify-between space-x-3 ${
-                        selectedDoctor?.id === doc.id
+                      className={`p-4 rounded-2xl border cursor-pointer transition flex items-start justify-between space-x-3 ${selectedDoctor?.id === doc.id
                           ? 'bg-teal-50/80 border-teal-600 ring-2 ring-teal-500/20 shadow-sm'
                           : 'bg-white border-slate-200 hover:border-slate-300'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-start space-x-3">
                         {doc.image_url ? (
@@ -654,10 +655,10 @@ export function AppointmentBookingPage() {
                           </div>
                         )}
                         <div>
-                          <h4 className="text-sm font-bold text-slate-900">{doc.name}</h4>
+                          <h3 className="text-sm font-bold text-slate-900">{doc.name}</h3>
                           <p className="text-xs text-teal-700 font-semibold">{doc.specialization}</p>
-                          <p className="text-[11px] text-slate-500">{doc.qualification || 'MBBS, MD'} • {doc.room}</p>
-                          <p className="text-[10px] text-slate-400 mt-1">Shift: {doc.shift_start} - {doc.shift_end}</p>
+                          <p className="text-[11px] text-slate-600">{doc.qualification || 'MBBS, MD'} • {doc.room}</p>
+                          <p className="text-[10px] text-slate-600 mt-1">Shift: {doc.shift_start} - {doc.shift_end}</p>
                         </div>
                       </div>
                       {selectedDoctor?.id === doc.id && (
@@ -743,23 +744,22 @@ export function AppointmentBookingPage() {
                         slot.unavailable_reason === 'past'
                           ? 'Passed'
                           : slot.unavailable_reason === 'off_duty'
-                          ? 'Off Duty'
-                          : slot.unavailable_reason === 'held'
-                          ? 'Held'
-                          : 'Booked';
+                            ? 'Off Duty'
+                            : slot.unavailable_reason === 'held'
+                              ? 'Held'
+                              : 'Booked';
                       return (
                         <button
                           type="button"
                           key={idx}
                           disabled={!open || holdingSlot}
                           onClick={() => handleSelectSlot(slot)}
-                          className={`p-2.5 rounded-xl text-center text-xs font-bold transition flex flex-col items-center justify-center touch-target ${
-                            !open
+                          className={`p-2.5 rounded-xl text-center text-xs font-bold transition flex flex-col items-center justify-center touch-target ${!open
                               ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-60'
                               : selectedSlot?.time === slot.time
-                              ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30 ring-2 ring-teal-500'
-                              : 'bg-white text-slate-800 border border-slate-200 hover:border-teal-500 hover:bg-teal-50'
-                          }`}
+                                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30 ring-2 ring-teal-500'
+                                : 'bg-white text-slate-800 border border-slate-200 hover:border-teal-500 hover:bg-teal-50'
+                            }`}
                         >
                           <span>{slot.time}</span>
                           <span className="text-[9px] font-normal mt-0.5">
@@ -849,11 +849,10 @@ export function AppointmentBookingPage() {
                 <button
                   type="button"
                   onClick={() => handleSelectBookingFor(null)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                    selectedFamilyMemberId === null
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedFamilyMemberId === null
                       ? 'bg-[#072633] text-white border-[#072633]'
                       : 'bg-white text-slate-700 border-[#DCE5EA] hover:border-[#0B6E87]'
-                  }`}
+                    }`}
                 >
                   Self ({user?.name || 'Account'})
                 </button>
@@ -862,11 +861,10 @@ export function AppointmentBookingPage() {
                     key={member.id}
                     type="button"
                     onClick={() => handleSelectBookingFor(member)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                      selectedFamilyMemberId === member.id
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedFamilyMemberId === member.id
                         ? 'bg-[#072633] text-white border-[#072633]'
                         : 'bg-white text-slate-700 border-[#DCE5EA] hover:border-[#0B6E87]'
-                    }`}
+                      }`}
                   >
                     {member.name} ({member.relation})
                   </button>
@@ -1041,11 +1039,10 @@ export function AppointmentBookingPage() {
               <button
                 type="button"
                 onClick={() => setPaymentMethod('hospital')}
-                className={`p-3.5 rounded-2xl border text-left transition ${
-                  paymentMethod === 'hospital'
+                className={`p-3.5 rounded-2xl border text-left transition ${paymentMethod === 'hospital'
                     ? 'border-teal-600 bg-teal-50 text-teal-900 ring-2 ring-teal-500/20'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                }`}
+                  }`}
               >
                 <p className="font-extrabold">Pay at Hospital Reception</p>
                 <p className="text-[11px] text-slate-500 mt-0.5">Reserve slot now &bull; settle fee at OPD desk</p>
@@ -1054,13 +1051,12 @@ export function AppointmentBookingPage() {
                 type="button"
                 disabled={!paymentConfig.enabled || selectedFamilyMemberId !== null}
                 onClick={() => paymentConfig.enabled && selectedFamilyMemberId === null && setPaymentMethod('online')}
-                className={`p-3.5 rounded-2xl border text-left transition ${
-                  !paymentConfig.enabled || selectedFamilyMemberId !== null
+                className={`p-3.5 rounded-2xl border text-left transition ${!paymentConfig.enabled || selectedFamilyMemberId !== null
                     ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
                     : paymentMethod === 'online'
-                    ? 'border-teal-600 bg-teal-50 text-teal-900 ring-2 ring-teal-500/20'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                }`}
+                      ? 'border-teal-600 bg-teal-50 text-teal-900 ring-2 ring-teal-500/20'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                  }`}
               >
                 <p className="font-extrabold">
                   Online Payment (Razorpay {paymentConfig.enabled ? paymentConfig.mode.toUpperCase() : 'Unavailable'})
@@ -1069,8 +1065,8 @@ export function AppointmentBookingPage() {
                   {selectedFamilyMemberId !== null
                     ? 'Pay at hospital desk for dependent family profiles'
                     : paymentConfig.enabled
-                    ? `UPI / Card / NetBanking • INR ${selectedDoctor?.consultation_fee || 500}`
-                    : 'Gateway credentials not configured on server'}
+                      ? `UPI / Card / NetBanking • INR ${selectedDoctor?.consultation_fee || 500}`
+                      : 'Gateway credentials not configured on server'}
                 </p>
               </button>
             </div>

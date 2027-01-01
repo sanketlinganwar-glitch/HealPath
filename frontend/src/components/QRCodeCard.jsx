@@ -1,8 +1,9 @@
-﻿import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { Download, Printer, QrCode, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { buildAppHashUrl } from '../utils/assets';
+import { PrintableOPDPass, usePrintSheet } from './PrintLetterhead';
 
 export function QRCodeCard({
   value,
@@ -21,6 +22,7 @@ export function QRCodeCard({
 }) {
   const canvasRef = useRef(null);
   const { t } = useLanguage();
+  const { triggerPrint, printPortal } = usePrintSheet();
 
   const resolvedTokenNumber = tokenNumber || token?.token_number;
   const resolvedPatientName = patientName || token?.patient?.name;
@@ -67,7 +69,17 @@ export function QRCodeCard({
   };
 
   const handlePrint = () => {
-    window.print();
+    const qrDataUrl = canvasRef.current ? canvasRef.current.toDataURL('image/png') : '';
+    triggerPrint(
+      <PrintableOPDPass
+        isAppointment={isAppointment}
+        code={resolvedCode}
+        title={title}
+        subtitle={subtitle}
+        detailRows={detailRows}
+        qrDataUrl={qrDataUrl}
+      />
+    );
   };
 
   const detailRows =
@@ -144,6 +156,7 @@ export function QRCodeCard({
           <span>Print</span>
         </button>
       </div>
+      {printPortal}
     </div>
   );
 }

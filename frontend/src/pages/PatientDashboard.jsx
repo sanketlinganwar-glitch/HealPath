@@ -415,23 +415,24 @@ export function PatientDashboard() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* 1. TOP HEALTH IDENTITY BANNER (Apollo-Inspired Clinical Medical Blue Hero) */}
-      <section className="bg-gradient-to-r from-[#002633] via-[#003B4D] to-[#007C9E] text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden border border-[#38A1C2]/30">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-[radial-gradient(circle_at_right,rgba(253,185,49,0.22),transparent_70%)] pointer-events-none" />
+      {/* 1. TOP HEALTH IDENTITY BANNER (Harmonized #062330 Hospital Identity) */}
+      <section className="bg-[#062330] text-white rounded-3xl p-6 sm:p-8 shadow-[0_20px_50px_-24px_rgba(6,35,48,0.45)] relative overflow-hidden border border-white/10">
+        <div className="absolute right-0 top-0 bottom-0 w-1/2 bg-[radial-gradient(circle_at_right,rgba(0,124,158,0.30),transparent_70%)] pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-gradient-to-r from-[#006B88] via-[#47B5CE] to-transparent" aria-hidden="true" />
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start sm:items-center space-x-4">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-teal-500/20 backdrop-blur-md border border-teal-400/30 flex items-center justify-center text-teal-300 shrink-0 shadow-inner">
-              <HeartPulse className="w-10 h-10 text-teal-300 animate-pulse" />
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/[0.08] border border-white/15 flex items-center justify-center text-[#6CE0FA] shrink-0">
+              <HeartPulse className="w-9 h-9 text-[#6CE0FA]" />
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight">{patient.name}</h1>
-                <span className="px-3 py-1 rounded-full bg-teal-400/20 border border-teal-300/30 text-teal-200 font-mono text-xs font-bold">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.025em]">{patient.name}</h1>
+                <span className="px-3 py-1 rounded-full bg-[#006B88]/30 border border-[#47B5CE]/40 text-[#9CE5F6] font-mono text-xs font-bold">
                   UHID: {patient.uhid || `SH-445001-${patient.id}`}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-teal-100/90 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <p className="text-xs sm:text-sm text-slate-300 flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span>{patient.age} Yrs • {patient.gender?.toUpperCase()}</span>
                 <span>
                   {String(patient.phone || '').startsWith('00')
@@ -471,7 +472,7 @@ export function PatientDashboard() {
                 </button>
               )}
             </div>
-            <p className="text-[11px] text-teal-300 font-semibold">
+            <p className="text-[11px] text-[#6CE0FA] font-semibold tabular-nums">
               Casualty Helpline: +91 95526 25262
             </p>
           </div>
@@ -516,55 +517,55 @@ export function PatientDashboard() {
         <button
           onClick={() => switchTab('overview')}
           className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'overview'
-            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
         >
-          <Activity className="w-4 h-4 text-teal-600" />
+          <Activity className="w-4 h-4 text-[#006B88]" />
           <span>Overview</span>
         </button>
 
         <button
           onClick={() => switchTab('prescriptions')}
           className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'prescriptions'
-            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
         >
-          <FileText className="w-4 h-4 text-emerald-600" />
+          <FileText className="w-4 h-4 text-[#117A54]" />
           <span>Prescriptions ({prescriptions?.length || 0})</span>
         </button>
 
         <button
           onClick={() => switchTab('history')}
           className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'history'
-            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
         >
-          <Clock className="w-4 h-4 text-cyan-600" />
+          <Clock className="w-4 h-4 text-[#006B88]" />
           <span>Timeline ({total_visits || 0})</span>
         </button>
 
         <button
           onClick={() => switchTab('appointments')}
           className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'appointments'
-            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
         >
-          <Calendar className="w-4 h-4 text-teal-600" />
+          <Calendar className="w-4 h-4 text-[#006B88]" />
           <span>Appointments ({appointments?.length || 0})</span>
         </button>
 
         <button
           onClick={() => switchTab('reports')}
           className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reports'
-            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
         >
-          <FileText className="w-4 h-4 text-cyan-600" />
+          <FileText className="w-4 h-4 text-[#006B88]" />
           <span>{t('labReportsTab')} ({labStats.total})</span>
           {labStats.flagged > 0 && (
             <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-rose-100 text-rose-700 border border-rose-200">
@@ -576,8 +577,8 @@ export function PatientDashboard() {
         <button
           onClick={() => switchTab('reminders')}
           className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reminders'
-            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
         >
           <Pill className="w-4 h-4 text-amber-600" />
@@ -592,22 +593,22 @@ export function PatientDashboard() {
         <button
           onClick={() => switchTab('family')}
           className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'family'
-            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
         >
-          <Users className="w-4 h-4 text-[#0B6E87]" />
+          <Users className="w-4 h-4 text-[#006B88]" />
           <span>Family ({familyCount})</span>
         </button>
 
         <button
           onClick={() => switchTab('card')}
           className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'card'
-            ? 'border-teal-600 text-teal-800 bg-teal-50/60 font-extrabold'
-            : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
         >
-          <QrCode className="w-4 h-4 text-purple-600" />
+          <QrCode className="w-4 h-4 text-[#062330]" />
           <span>Health ID</span>
         </button>
       </div>
@@ -621,17 +622,17 @@ export function PatientDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
               <span className="text-xs text-slate-500 font-semibold">Total Consultations</span>
-              <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{total_visits || 0}</p>
-              <span className="text-[11px] text-teal-600 font-semibold">Sanjeevan OPD Records</span>
+              <p className="text-2xl sm:text-3xl font-black text-[#062330] mt-1 tabular-nums">{total_visits || 0}</p>
+              <span className="text-[11px] text-[#006B88] font-semibold">Sanjeevan OPD Records</span>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
               <span className="text-xs text-slate-500 font-semibold">Verified Prescriptions</span>
-              <p className="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">{prescriptions?.length || 0}</p>
+              <p className="text-2xl sm:text-3xl font-black text-[#117A54] mt-1 tabular-nums">{prescriptions?.length || 0}</p>
               <span className="text-[11px] text-slate-500 font-semibold">Digitally Signed & QR</span>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
               <span className="text-xs text-slate-500 font-semibold">Consultations Booked</span>
-              <p className="text-2xl sm:text-3xl font-black text-teal-700 mt-1">{appointments?.length || 0}</p>
+              <p className="text-2xl sm:text-3xl font-black text-[#006B88] mt-1 tabular-nums">{appointments?.length || 0}</p>
               <span className="text-[11px] text-slate-500 font-semibold">Guaranteed Slots</span>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
@@ -645,8 +646,8 @@ export function PatientDashboard() {
           <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Bell className="w-5 h-5 text-teal-600" />
-                <h3 className="text-base font-bold text-slate-900">Hospital Notification Center</h3>
+                <Bell className="w-5 h-5 text-[#006B88]" />
+                <h3 className="text-base font-bold text-[#062330]">Hospital Notification Center</h3>
               </div>
               <span className="text-xs font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">
                 Active Updates

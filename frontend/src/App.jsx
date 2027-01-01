@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useLayoutEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
@@ -159,11 +159,91 @@ function AIOrbLauncher({ onClick, loading = false, offsetForMobileBar = false })
   );
 }
 
+const BASE_TITLE = 'HealPath | Sanjeevan Multispecialty Hospital — Yavatmal';
+const ROUTE_META = {
+  '/': {
+    title: 'HealPath | Sanjeevan Multispecialty Hospital — Smart OPD & Clinical Portal',
+    desc: 'Book OPD appointments, track live queue tokens, verify prescriptions, and access 24/7 emergency care at Sanjeevan Multispecialty Hospital, Yavatmal.',
+  },
+  '/doctors-info': {
+    title: `Find a Specialist Doctor | ${BASE_TITLE}`,
+    desc: 'Browse verified doctors, specialties, consultation rooms, and live OPD duty status at Sanjeevan Multispecialty Hospital, Yavatmal.',
+  },
+  '/book-appointment': {
+    title: `Book OPD Appointment | ${BASE_TITLE}`,
+    desc: 'Schedule guaranteed OPD consultation slots online with instant QR arrival confirmation at Sanjeevan Multispecialty Hospital.',
+  },
+  '/about': {
+    title: `About Hospital | ${BASE_TITLE}`,
+    desc: 'Learn about Sanjeevan Multispecialty Hospital & Research Institute, Yavatmal — 24/7 emergency, ICU/NICU, diagnostics, and smart queue care.',
+  },
+  '/contact': {
+    title: `Contact & Location | ${BASE_TITLE}`,
+    desc: 'Hospital address (Ratanlal Plots, Yavatmal), OPD timings, and 24/7 critical emergency helpline +91 95526 25262.',
+  },
+  '/services': {
+    title: `Departments & Services | ${BASE_TITLE}`,
+    desc: 'Explore medical departments, ICU/NICU facilities, lab diagnostics, pharmacy, ambulance dispatch, and cashless TPA services.',
+  },
+  '/floor-map': {
+    title: `Interactive Floor Map | ${BASE_TITLE}`,
+    desc: 'Navigate all 6 floors, OPD rooms, diagnostics, pharmacy, and emergency wings at Sanjeevan Multispecialty Hospital.',
+  },
+  '/book-lab': {
+    title: `Book Lab Tests | ${BASE_TITLE}`,
+    desc: 'Book pathology, ECG, and imaging diagnostics with transparent fees, fasting alerts, and printable receipts.',
+  },
+  '/beds': {
+    title: `Live Bed & ICU Availability | ${BASE_TITLE}`,
+    desc: 'Check real-time ward, ICU, NICU, and emergency bed availability at Sanjeevan Multispecialty Hospital.',
+  },
+  '/pharmacy': {
+    title: `Pharmacy Queue | ${BASE_TITLE}`,
+    desc: 'Track live hospital pharmacy dispensing tokens with zero patient-name exposure.',
+  },
+  '/ambulance': {
+    title: `24/7 Ambulance Dispatch | ${BASE_TITLE}`,
+    desc: 'Request emergency ambulance pickup and track fleet readiness across Yavatmal.',
+  },
+  '/insurance': {
+    title: `Insurance, MJPJAY & TPA Desk | ${BASE_TITLE}`,
+    desc: 'Cashless pre-authorization and government health scheme guidance at Sanjeevan Multispecialty Hospital.',
+  },
+  '/patient/dashboard': {
+    title: `Patient Health Wallet | ${BASE_TITLE}`,
+    desc: 'Access digital prescriptions, family profiles, medicine reminders, lab reports, and booked appointments.',
+  },
+  '/patient/lookup': {
+    title: `Track OPD Token | ${BASE_TITLE}`,
+    desc: 'Check your live OPD queue token position and estimated consultation wait time.',
+  },
+  '/display': {
+    title: `Live OPD Queue Display | ${BASE_TITLE}`,
+    desc: 'Real-time hospital waiting room queue display board for Sanjeevan Multispecialty Hospital.',
+  },
+  '/queue-tv-nordic': {
+    title: `Nordic Queue TV | ${BASE_TITLE}`,
+    desc: 'Clean digital signage OPD queue display for Sanjeevan Multispecialty Hospital, Yavatmal.',
+  },
+  '/login': {
+    title: `Portal Sign In | ${BASE_TITLE}`,
+    desc: 'Sign in to your Patient Health Wallet or authorized staff dashboard at Sanjeevan Multispecialty Hospital.',
+  },
+};
+
 // Layout wrapper to conditionally show/hide Navbar and Footer (e.g. for TV Display Board)
 function AppLayout() {
   const location = useLocation();
   const [aiMounted, setAiMounted] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const meta = ROUTE_META[location.pathname] || ROUTE_META['/'];
+    document.title = meta.title;
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) descEl.setAttribute('content', meta.desc);
+  }, [location.pathname]);
+
   const isDisplayBoard =
     location.pathname.startsWith('/display') ||
     location.pathname.startsWith('/queue-tv-nordic');
@@ -171,7 +251,8 @@ function AppLayout() {
   const isVoicePage = location.pathname.startsWith('/voice');
   const isWorkspaceOrAuth =
     location.pathname.startsWith('/reception') ||
-    location.pathname.startsWith('/doctor') ||
+    location.pathname === '/doctor' ||
+    location.pathname.startsWith('/doctor/') ||
     location.pathname.startsWith('/admin') ||
     location.pathname.startsWith('/demo') ||
     location.pathname.startsWith('/patient/dashboard') ||
@@ -180,10 +261,24 @@ function AppLayout() {
 
   return (
     <div className={`min-h-screen flex flex-col bg-[#F7FAFC] text-[#1E2B2E] ${showMobileQuickBar ? 'pb-[72px] lg:pb-0' : ''}`}>
+      <a
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          const mainEl = document.getElementById('main-content');
+          if (mainEl) {
+            mainEl.focus();
+            mainEl.scrollIntoView({ behavior: 'smooth' });
+          }
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[120] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#062330] focus:text-white focus:text-sm focus:font-bold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#6CE0FA]"
+      >
+        Skip to main content
+      </a>
       {!isDisplayBoard && !isVoicePage && <Navbar onMobileMenuChange={setMobileMenuOpen} />}
       {!isDisplayBoard && !isVoicePage && <OPDBroadcastBanner />}
       
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         <RouteErrorBoundary>
         <Suspense fallback={<RouteFallback />}>
         <Routes>

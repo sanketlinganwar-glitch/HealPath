@@ -209,7 +209,7 @@ export function LoginPage() {
       client_id: googleClientId,
       callback: handleGoogleCredential,
     });
-    googleBtnRef.current.innerHTML = '';
+    googleBtnRef.current.replaceChildren();
     const containerWidth = Math.min(Math.max(googleBtnRef.current.offsetWidth || 320, 220), 400);
     window.google.accounts.id.renderButton(googleBtnRef.current, {
       type: 'standard',

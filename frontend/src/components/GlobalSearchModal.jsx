@@ -172,14 +172,16 @@ export function GlobalSearchModal() {
       });
 
     labTests
-      .filter((lt) => `${lt.name || ''} ${lt.code || ''} ${lt.category || ''}`.toLowerCase().includes(q))
+      .filter((lt) => `${lt.name || ''} ${lt.test_code || lt.code || ''} ${lt.category || ''}`.toLowerCase().includes(q))
       .slice(0, 5)
       .forEach((lt) => {
+        const code = lt.test_code || lt.code || '';
+        const price = lt.fee ?? lt.price_inr;
         items.push({
-          id: `lab-${lt.id || lt.code}`,
+          id: `lab-${lt.id || code}`,
           group: t('searchLabTests') || 'Lab Tests',
           title: lt.name,
-          sub: `${lt.code ? `${lt.code} • ` : ''}${lt.category || 'Diagnostic'}${lt.price_inr != null ? ` • ₹${lt.price_inr}` : ''}`,
+          sub: `${code ? `${code} • ` : ''}${lt.category || 'Diagnostic'}${price != null ? ` • ₹${price}` : ''}`,
           to: '/book-lab',
           icon: FlaskConical,
           tone: 'bg-[#EDF5FC] text-[#135F9E]',
