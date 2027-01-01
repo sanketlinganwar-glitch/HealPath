@@ -419,11 +419,25 @@ export function Navbar({ onMobileMenuChange }) {
             </div>
           </Link>
 
-          {/* Center: Restrained 4-Item Editorial Underline Navigation (Cleveland / Mayo Clinic hallmark) */}
+          {/* Center: Clean 5-Item Editorial Underline Navigation */}
           <nav
             aria-label="Primary navigation"
             className="hidden lg:flex items-center h-full gap-1 xl:gap-2"
           >
+            <Link
+              to="/"
+              className={`relative h-full inline-flex items-center px-3 text-[13.5px] whitespace-nowrap transition-colors ${
+                isActive('/')
+                  ? 'text-[#006B88] font-bold'
+                  : 'text-[#193247] font-semibold hover:text-[#006B88]'
+              }`}
+            >
+              <span>{t('navHome') || 'Home'}</span>
+              {isActive('/') && (
+                <span className="absolute inset-x-3 bottom-0 h-[2.5px] rounded-t-full bg-[#006B88]" aria-hidden="true" />
+              )}
+            </Link>
+
             <Link
               to="/doctors-info"
               className={`relative h-full inline-flex items-center px-3 text-[13.5px] whitespace-nowrap transition-colors ${
