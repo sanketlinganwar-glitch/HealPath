@@ -33,6 +33,7 @@ import { ChangePasswordModal } from './ChangePasswordModal';
 
 const SERVICE_PATHS = [
   '/services',
+  '/triage',
   '/beds',
   '/book-lab',
   '/pharmacy',
@@ -154,13 +155,20 @@ export function Navbar({ onMobileMenuChange }) {
   const isServicesActive =
     SERVICE_PATHS.includes(location.pathname) || location.pathname.startsWith('/patient/track');
 
-  // Column 1: Care Access & Wayfinding
+  // Column 1: Smart Tools & Visit (desktop menu avoids duplicating top-bar Floor Map)
   const wayfindingLinks = [
     {
-      path: '/floor-map',
-      label: t('navFloorMap') || 'Floor Map & Rooms',
-      desc: t('navFloorMapDesc') || '6-floor cabins, ICU & lab directions',
-      icon: MapPin,
+      path: '/triage',
+      label: t('navSymptomTriage') || 'Symptom Triage',
+      desc: t('navSymptomTriageDesc') || 'Red-flag check & right OPD (EN/HI/MR)',
+      icon: Stethoscope,
+      tone: 'text-[#117A54] bg-[#ECF8F3]',
+    },
+    {
+      path: '/lab-analyzer',
+      label: t('navLabAnalyzer') || 'AI Lab Report Analyzer',
+      desc: t('navLabAnalyzerDesc') || 'Upload & explain blood or scan reports',
+      icon: FileSearch,
       tone: 'text-[#006B88] bg-[#EBF6F9]',
     },
     {
@@ -175,13 +183,6 @@ export function Navbar({ onMobileMenuChange }) {
       label: t('navTrackOpd') || 'Track OPD',
       desc: t('navTrackOpdDesc') || 'Check live OPD token & wait time',
       icon: Search,
-      tone: 'text-[#006B88] bg-[#EBF6F9]',
-    },
-    {
-      path: '/contact',
-      label: t('navContact') || 'Contact & Location',
-      desc: t('navContactDesc') || 'Hospital address, OPD hours & helpdesk',
-      icon: PhoneCall,
       tone: 'text-[#1E4E68] bg-[#EDF3F7]',
     },
   ];
@@ -219,7 +220,14 @@ export function Navbar({ onMobileMenuChange }) {
   ];
 
   const mobileServiceTiles = [
-    ...wayfindingLinks.filter((l) => l.path !== '/contact'),
+    {
+      path: '/floor-map',
+      label: t('navFloorMap') || 'Floor Map & Rooms',
+      desc: t('navFloorMapDesc') || '6-floor cabins, ICU & lab directions',
+      icon: MapPin,
+      tone: 'text-[#006B88] bg-[#EBF6F9]',
+    },
+    ...wayfindingLinks,
     ...clinicalLinks,
     {
       path: '/ambulance',
@@ -615,19 +623,19 @@ export function Navbar({ onMobileMenuChange }) {
           </div>
         </div>
 
-        {/* FULL-WIDTH ARCHITECTURAL 3-COLUMN HOSPITAL MEGA-MENU */}
+        {/* COMPACT BALANCED 3-COLUMN SERVICES DROPDOWN */}
         {servicesOpen && (
           <div
             id="desktop-services-menu"
-            className="hidden lg:block absolute inset-x-4 xl:inset-x-8 top-full mt-0 bg-white rounded-b-2xl border border-t-0 border-slate-200 shadow-[0_28px_60px_-20px_rgba(6,35,48,0.24)] overflow-hidden z-50 animate-fadeIn"
+            className="hidden lg:block absolute inset-x-0 mx-auto top-full mt-0 w-[calc(100%-2rem)] max-w-[960px] bg-white rounded-b-2xl border border-t-0 border-slate-200/90 shadow-[0_24px_54px_-18px_rgba(6,35,48,0.22)] overflow-hidden z-50 animate-fadeIn"
           >
             <div className="grid grid-cols-12">
-              {/* Column 1: Care Access & Wayfinding */}
-              <div className="col-span-4 p-5 border-r border-slate-100">
-                <p className="px-2.5 pb-2.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#006B88]">
-                  {t('navWayfindingGroup') || 'Care Access & Wayfinding'}
+              {/* Column 1: Smart Tools & Visit */}
+              <div className="col-span-4 p-4 border-r border-slate-100">
+                <p className="px-2.5 pb-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#006B88]">
+                  {t('navSmartToolsGroup') || 'Smart Tools & Visit'}
                 </p>
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {wayfindingLinks.map((svc) => {
                     const Icon = svc.icon;
                     const active = isActive(svc.path);
@@ -636,11 +644,11 @@ export function Navbar({ onMobileMenuChange }) {
                         key={svc.path}
                         to={svc.path}
                         onClick={() => setServicesOpen(false)}
-                        className={`group flex items-start gap-3 p-2.5 rounded-xl transition ${
+                        className={`group flex items-start gap-2.5 px-2.5 py-2 rounded-xl transition ${
                           active ? 'bg-[#EBF6F9]/80' : 'hover:bg-slate-50'
                         }`}
                       >
-                        <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${svc.tone}`}>
+                        <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${svc.tone}`}>
                           <Icon className="w-4 h-4" />
                         </span>
                         <div className="min-w-0">
@@ -656,11 +664,11 @@ export function Navbar({ onMobileMenuChange }) {
               </div>
 
               {/* Column 2: Diagnostics, Wards & Support */}
-              <div className="col-span-4 p-5 border-r border-slate-100">
-                <p className="px-2.5 pb-2.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#006B88]">
-                  {t('navClinicalGroup') || 'Diagnostics, Wards & Support'}
+              <div className="col-span-4 p-4 border-r border-slate-100">
+                <p className="px-2.5 pb-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#006B88]">
+                  {t('navClinicalGroup') || 'Diagnostics & Wards'}
                 </p>
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {clinicalLinks.map((svc) => {
                     const Icon = svc.icon;
                     const active = isActive(svc.path);
@@ -669,11 +677,11 @@ export function Navbar({ onMobileMenuChange }) {
                         key={svc.path}
                         to={svc.path}
                         onClick={() => setServicesOpen(false)}
-                        className={`group flex items-start gap-3 p-2.5 rounded-xl transition ${
+                        className={`group flex items-start gap-2.5 px-2.5 py-2 rounded-xl transition ${
                           active ? 'bg-[#EBF6F9]/80' : 'hover:bg-slate-50'
                         }`}
                       >
-                        <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${svc.tone}`}>
+                        <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${svc.tone}`}>
                           <Icon className="w-4 h-4" />
                         </span>
                         <div className="min-w-0">
@@ -688,86 +696,87 @@ export function Navbar({ onMobileMenuChange }) {
                 </div>
               </div>
 
-              {/* Column 3: Featured 24/7 Emergency & Ambulance Spotlight Card */}
-              <div className="col-span-4 p-5 bg-[#F6FAFB] flex flex-col justify-between gap-3">
-                <div className="rounded-xl bg-[#062330] text-white p-4 space-y-3">
-                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold uppercase tracking-wider border border-rose-500/30">
-                    <Ambulance className="w-3 h-3" />
-                    <span>24/7 Casualty</span>
+              {/* Column 3: Compact 24/7 Emergency Spotlight */}
+              <div className="col-span-4 p-4 bg-[#F6FAFB] flex">
+                <div className="w-full rounded-xl bg-[#062330] text-white p-4 flex flex-col justify-between gap-4">
+                  <div className="space-y-2.5">
+                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold uppercase tracking-wider border border-rose-500/30">
+                      <Ambulance className="w-3 h-3" />
+                      <span>24/7 Casualty</span>
+                    </div>
+                    <div>
+                      <p className="text-[15px] font-extrabold leading-snug">
+                        {t('navEmergencyCardTitle') || 'Emergency & Ambulance'}
+                      </p>
+                      <p className="text-[11.5px] text-slate-300 leading-relaxed mt-1">
+                        {t('navEmergencyCardDesc') || 'Rapid BLS, ALS & ICU-on-Wheels dispatch across Yavatmal.'}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-[15px] font-extrabold leading-snug">
-                      {t('navEmergencyCardTitle') || '24/7 Emergency & Ambulance'}
-                    </p>
-                    <p className="text-[11.5px] text-slate-300 leading-relaxed mt-1">
-                      {t('navEmergencyCardDesc') || 'Rapid trauma response with BLS, ALS & ICU-on-Wheels across Yavatmal.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <div className="space-y-2">
                     <Link
                       to="/ambulance"
                       onClick={() => setServicesOpen(false)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#007C9E] hover:bg-[#0092BA] text-white text-xs font-bold transition"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#007C9E] hover:bg-[#0092BA] text-white text-xs font-bold transition"
                     >
                       <span>{t('navRequestAmbulance') || 'Request Ambulance'}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                     <a
                       href="tel:+919552625262"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold tabular-nums transition"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold tabular-nums transition"
                     >
-                      <PhoneCall className="w-3 h-3 text-rose-400" />
+                      <PhoneCall className="w-3.5 h-3.5 text-rose-400" />
                       <span>+91 95526 25262</span>
                     </a>
+                    <Link
+                      to="/floor-map"
+                      onClick={() => setServicesOpen(false)}
+                      className="pt-1 w-full inline-flex items-center justify-center gap-1 text-[11px] font-medium text-[#7AC3D9] hover:text-white transition"
+                    >
+                      <MapPin className="w-3 h-3" />
+                      <span>Ground Floor ER Map</span>
+                    </Link>
                   </div>
                 </div>
-
-                <div className="space-y-1.5">
-                  <Link
-                    to="/triage"
-                    onClick={() => setServicesOpen(false)}
-                    className="group flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#ECF8F3] border border-[#CBE8DB] hover:border-[#117A54]/50 transition"
-                  >
-                    <span className="inline-flex items-center gap-2 text-xs font-bold text-[#062330] group-hover:text-[#117A54]">
-                      <Stethoscope className="w-4 h-4 text-[#117A54]" />
-                      <span>Symptom Triage (EN/HI/MR)</span>
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#117A54] transition" />
-                  </Link>
-                  <Link
-                    to="/lab-analyzer"
-                    onClick={() => setServicesOpen(false)}
-                    className="group flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#006B88]/40 transition"
-                  >
-                    <span className="inline-flex items-center gap-2 text-xs font-bold text-[#062330] group-hover:text-[#006B88]">
-                      <FileSearch className="w-4 h-4 text-[#006B88]" />
-                      <span>{t('navLabAnalyzer') || 'AI Lab Report Analyzer'}</span>
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#006B88] transition" />
-                  </Link>
-                  <Link
-                    to="/services"
-                    onClick={() => setServicesOpen(false)}
-                    className="group flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#006B88]/40 transition"
-                  >
-                    <span className="text-xs font-bold text-[#062330] group-hover:text-[#006B88]">
-                      {t('navAllServices') || 'All Departments & Services'}
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#006B88] transition" />
-                  </Link>
-                  <Link
-                    to="/nordic-home"
-                    onClick={() => setServicesOpen(false)}
-                    className="group flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#F4F6F1] border border-[#D3DDD4] hover:border-[#1E5641]/50 transition"
-                  >
-                    <span className="inline-flex items-center gap-2 text-xs font-bold text-[#182620] group-hover:text-[#1E5641]">
-                      <LayoutTemplate className="w-4 h-4 text-[#1E5641]" />
-                      <span>Nordic Home Preview</span>
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#1E5641] transition" />
-                  </Link>
-                </div>
               </div>
+            </div>
+
+            {/* Slim Single-Line Footer Bar */}
+            <div className="px-5 py-2.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-4 text-xs">
+              <div className="flex items-center gap-4 flex-wrap">
+                <Link
+                  to="/services"
+                  onClick={() => setServicesOpen(false)}
+                  className="inline-flex items-center gap-1 font-bold text-[#006B88] hover:text-[#062330] transition"
+                >
+                  <span>{t('navAllServices') || 'All Departments & Services'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <span className="w-px h-3 bg-slate-300" aria-hidden="true" />
+                <Link
+                  to="/about"
+                  onClick={() => setServicesOpen(false)}
+                  className="font-medium text-slate-600 hover:text-[#062330] transition"
+                >
+                  {t('aboutLinkLabel') || 'About Hospital'}
+                </Link>
+                <Link
+                  to="/contact"
+                  onClick={() => setServicesOpen(false)}
+                  className="font-medium text-slate-600 hover:text-[#062330] transition"
+                >
+                  {t('navContact') || 'Contact & Location'}
+                </Link>
+              </div>
+              <Link
+                to="/nordic-home"
+                onClick={() => setServicesOpen(false)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F4F6F1] border border-[#D3DDD4] text-[11px] font-semibold text-[#182620] hover:border-[#1E5641]/50 hover:text-[#1E5641] transition whitespace-nowrap"
+              >
+                <LayoutTemplate className="w-3.5 h-3.5 text-[#1E5641]" />
+                <span>Nordic Home Preview</span>
+              </Link>
             </div>
           </div>
         )}
