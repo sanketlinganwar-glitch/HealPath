@@ -27,6 +27,8 @@ TABLES_MIGRATION_ORDER = [
     "insurance_preauth_requests",
     "lab_bookings",
     "users",
+    "patient_consents",
+    "discharge_summaries",
     "opd_broadcasts",
     "appointments",
     "tokens",
