@@ -17,6 +17,7 @@ import {
   PhoneCall,
   ArrowRight,
   Building2,
+  LayoutTemplate,
 } from 'lucide-react';
 import { getDoctors, getDepartments, fetchLabTests } from '../api/client';
 import { FLOORS } from '../data/hospitalFloorMapData';
@@ -35,6 +36,7 @@ const STATIC_SHORTCUTS = [
   { id: 'pg-checkin', title: 'QR Self Check-In', sub: 'Scan appointment QR pass at arrival', to: '/checkin', icon: QrCode, tone: 'bg-[#F4F6F8] text-[#1C4A5E]' },
   { id: 'pg-voice', title: 'Multilingual AI Voice Assistant', sub: 'Speak or type in EN / हिंदी / मराठी', to: '/voice', icon: Mic, tone: 'bg-[#EDF3F7] text-[#1E4E68]' },
   { id: 'pg-tv', title: 'Live OPD Queue TV Board', sub: 'Waiting room digital display', to: '/queue-tv-nordic', icon: Monitor, tone: 'bg-[#ECF8F3] text-[#117A54]' },
+  { id: 'pg-nordic', title: 'Nordic Home Preview', sub: 'Calm editorial live hospital desk home layout', to: '/nordic-home', icon: LayoutTemplate, tone: 'bg-[#F4F6F1] text-[#1E5641]' },
   { id: 'pg-contact', title: 'Contact & Hospital Location', sub: 'Ratanlal Plots, Yavatmal & OPD hours', to: '/contact', icon: PhoneCall, tone: 'bg-[#F4F6F8] text-[#1C4A5E]' },
 ];
 

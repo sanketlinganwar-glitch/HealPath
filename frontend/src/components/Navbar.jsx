@@ -25,6 +25,7 @@ import {
   Mic,
   Monitor,
   FileSearch,
+  LayoutTemplate,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -754,6 +755,17 @@ export function Navbar({ onMobileMenuChange }) {
                     </span>
                     <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#006B88] transition" />
                   </Link>
+                  <Link
+                    to="/nordic-home"
+                    onClick={() => setServicesOpen(false)}
+                    className="group flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#F4F6F1] border border-[#D3DDD4] hover:border-[#1E5641]/50 transition"
+                  >
+                    <span className="inline-flex items-center gap-2 text-xs font-bold text-[#182620] group-hover:text-[#1E5641]">
+                      <LayoutTemplate className="w-4 h-4 text-[#1E5641]" />
+                      <span>Nordic Home Preview</span>
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#1E5641] transition" />
+                  </Link>
                 </div>
               </div>
             </div>
@@ -776,6 +788,7 @@ export function Navbar({ onMobileMenuChange }) {
                 { path: '/patient', label: t('patientModule') || 'OPD Token Registration', icon: Activity },
                 { path: '/voice', label: t('voiceAssistantTitle') || 'Voice Assistant', icon: Mic },
                 { path: '/queue-tv-nordic', label: t('displayBoard') || 'Queue Board', icon: Monitor },
+                { path: '/nordic-home', label: 'Nordic Home Preview', icon: LayoutTemplate },
               ].map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.path);

@@ -232,6 +232,7 @@ export function Footer() {
             <Link to="/contact" className="hover:text-white transition">{t('contactLinkLabel')}</Link>
             <Link to="/privacy" className="hover:text-white transition">{t('privacyLinkLabel')}</Link>
             <Link to="/terms" className="hover:text-white transition">{t('termsLinkLabel')}</Link>
+            <Link to="/nordic-home" className="hover:text-white transition">Nordic Home</Link>
           </div>
           <a href="tel:+919552625262" className="text-slate-300 hover:text-white font-semibold tabular-nums transition">
             ER: +91 95526 25262
