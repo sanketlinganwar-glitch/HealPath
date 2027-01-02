@@ -33,6 +33,7 @@ import {
   IndianRupee
 } from 'lucide-react';
 import { openChangePasswordModal } from '../components/ChangePasswordModal';
+import { QueueSLADashboardPanel } from '../components/QueueSLADashboardPanel';
 import { AdminFinancePanel } from '../components/AdminFinancePanel';
 import { CommandCriticalAlertsPanel } from '../components/CommandCriticalAlertsPanel';
 import { BedsManagementPanel } from '../components/BedsManagementPanel';
@@ -549,6 +550,17 @@ export function AdminDashboard() {
           <span>{t('adminTabVelocity')}</span>
         </button>
         <button
+          onClick={() => setActiveTab('sla')}
+          className={`pb-3 border-b-2 transition whitespace-nowrap flex-shrink-0 flex items-center space-x-1.5 ${
+            activeTab === 'sla'
+              ? 'border-[#006B88] text-[#062330]'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <BarChart2 className="w-4 h-4 text-[#006B88]" />
+          <span>SLA &amp; Export</span>
+        </button>
+        <button
           onClick={() => setActiveTab('notifications')}
           className={`pb-3 border-b-2 transition whitespace-nowrap flex-shrink-0 flex items-center space-x-1.5 ${
             activeTab === 'notifications'
@@ -795,6 +807,9 @@ export function AdminDashboard() {
 
       {/* Tab: Revenue & Expenses Command Center */}
       {activeTab === 'finance' && <AdminFinancePanel />}
+
+      {/* Tab: Doctor Analytics & Queue SLA Dashboard */}
+      {activeTab === 'sla' && <QueueSLADashboardPanel />}
 
       {/* Tab 2: Department Bottleneck Heatmap (Stage 9) */}
       {activeTab === 'heatmap' && (

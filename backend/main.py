@@ -38,6 +38,7 @@ from backend.routers import (
     insurance,
     ambulance,
     payments,
+    ipd_docs,
     scheduler,
 )
 from backend.services.scheduler import scheduler_loop
@@ -301,6 +302,7 @@ app.include_router(pharmacy.router)
 app.include_router(insurance.router)
 app.include_router(ambulance.router)
 app.include_router(payments.router)
+app.include_router(ipd_docs.router)
 app.include_router(scheduler.router)
 
 if __name__ == "__main__":

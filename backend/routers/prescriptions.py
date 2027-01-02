@@ -23,6 +23,7 @@ from backend.auth import require_staff, require_clinical_staff, get_current_acto
 from backend.rate_limit import rate_limit, get_client_ip
 from backend.services.otp_service import OTPError, normalize_patient_phone_or_key
 from backend.services.prescription_pdf import generate_prescription_pdf
+from backend.services.abdm_fhir import build_fhir_prescription_bundle
 
 router = APIRouter(prefix="/api/prescriptions", tags=["prescriptions"])
 
@@ -727,6 +728,46 @@ def download_prescription_pdf(
     )
 
 
+@router.get("/{id}/fhir", dependencies=[Depends(rate_limit(scope="prescription_fhir", max_requests=30, window_seconds=60))])
+def export_prescription_fhir_bundle(
+    id: int,
+    request: Request,
+    actor: dict = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+):
+    """
+    Export an ABDM / NRCeS-aligned HL7 FHIR R4 Bundle (type: document) JSON
+    strictly to the owning patient or authorized clinician/admin.
+    """
+    client_ip = get_client_ip(request)
+    rx = db.query(Prescription).filter(Prescription.id == id).first()
+    if not rx:
+        raise HTTPException(status_code=404, detail="Prescription not found")
+
+    try:
+        _authorize_prescription_read(db, actor, rx)
+    except HTTPException:
+        _audit_actor(db, actor, "export_prescription_fhir", "prescription", str(id), client_ip, outcome="denied")
+        raise
+
+    rx_dict = format_prescription_response(rx)
+    bundle = build_fhir_prescription_bundle(rx_dict)
+    rx_num = rx.prescription_number or f"RX-{rx.id:04d}"
+    filename = f"HealPath_FHIR_Prescription_{rx_num}.json"
+
+    _audit_actor(db, actor, "export_prescription_fhir", "prescription", str(rx.id), client_ip)
+
+    return Response(
+        content=json.dumps(bundle, ensure_ascii=False, indent=2),
+        media_type="application/fhir+json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+        },
+    )
+
+
 def format_prescription_response(rx: Prescription) -> dict:
     try:
         meds_list = json.loads(rx.medicines) if rx.medicines else []
@@ -748,6 +789,8 @@ def format_prescription_response(rx: Prescription) -> dict:
             "age": rx.patient.age if rx.patient else 0,
             "gender": rx.patient.gender if rx.patient else "other",
             "uhid": patient_uhid,
+            "abha_number": rx.patient.abha_number if rx.patient else None,
+            "abha_address": rx.patient.abha_address if rx.patient else None,
             "blood_group": rx.patient.blood_group if rx.patient else None,
             "allergies": rx.patient.allergies if rx.patient else None,
             "medical_history": rx.patient.medical_history if rx.patient else None,

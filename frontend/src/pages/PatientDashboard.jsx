@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LabReportAnalyzerPanel } from '../components/LabReportAnalyzerPanel';
 import { FamilyProfilesPanel } from '../components/FamilyProfilesPanel';
 import { MedicineRemindersPanel } from '../components/MedicineRemindersPanel';
+import { ConsentsAndDischargePanel } from '../components/ConsentsAndDischargePanel';
 import {
   getMyLabReports,
   getMyBillingInvoices,
@@ -39,7 +40,8 @@ import {
   CalendarCheck,
   Users,
   Pill,
-  CalendarClock
+  CalendarClock,
+  ClipboardCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -47,6 +49,7 @@ import {
   getPatientWallet,
   updatePatientProfile,
   downloadPrescriptionPdf,
+  downloadPrescriptionFhir,
   cancelAppointment,
   rescheduleAppointment,
   getAppointmentSlots,
@@ -63,7 +66,7 @@ export function PatientDashboard() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const VALID_TABS = ['overview', 'prescriptions', 'history', 'appointments', 'reports', 'reminders', 'family', 'card'];
+  const VALID_TABS = ['overview', 'prescriptions', 'history', 'appointments', 'reports', 'reminders', 'family', 'ipd', 'card'];
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
     VALID_TABS.includes(initialTab)
@@ -153,10 +156,12 @@ export function PatientDashboard() {
   const [expandedQrApptId, setExpandedQrApptId] = useState(null);
   const idQrCanvasRef = useRef(null);
 
-  // Edit Profile Modal State (strict allowlist: Blood Group & Drug Allergies)
+  // Edit Profile Modal State (strict allowlist: Blood Group, Allergies & optional ABHA)
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [editBloodGroup, setEditBloodGroup] = useState('');
   const [editAllergies, setEditAllergies] = useState('');
+  const [editAbhaNumber, setEditAbhaNumber] = useState('');
+  const [editAbhaAddress, setEditAbhaAddress] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
 
   useEffect(() => {
@@ -200,6 +205,8 @@ export function PatientDashboard() {
       if (data.patient) {
         setEditBloodGroup(data.patient.blood_group || 'B+');
         setEditAllergies(data.patient.allergies || 'None reported');
+        setEditAbhaNumber(data.patient.abha_number || '');
+        setEditAbhaAddress(data.patient.abha_address || '');
         if (typeof data.patient.whatsapp_consent === 'boolean') {
           setNotifOptedOut(!data.patient.whatsapp_consent);
         }
@@ -218,6 +225,8 @@ export function PatientDashboard() {
       await updatePatientProfile({
         blood_group: editBloodGroup,
         allergies: editAllergies,
+        abha_number: editAbhaNumber.trim(),
+        abha_address: editAbhaAddress.trim(),
       });
       setIsEditingProfile(false);
       await fetchWallet();
@@ -331,6 +340,15 @@ export function PatientDashboard() {
       await downloadPrescriptionPdf(rxId, rxNumber);
     } catch (err) {
       showToast(err.response?.data?.detail || 'Unable to download authorized prescription PDF.', 'error');
+    }
+  };
+
+  const handleExportFhir = async (rxId, rxNumber) => {
+    try {
+      await downloadPrescriptionFhir(rxId, rxNumber);
+      showToast('FHIR R4 prescription JSON exported (ABDM sandbox-ready).', 'success');
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Unable to export FHIR R4 prescription JSON.', 'error');
     }
   };
 
@@ -448,6 +466,22 @@ export function PatientDashboard() {
                 <span className="px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-semibold">
                   Allergies: {patient.allergies || 'None reported'}
                 </span>
+                {patient.abha_number || patient.abha_address ? (
+                  <span
+                    className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-100 text-xs font-semibold font-mono"
+                    title="Self-declared ABDM/ABHA identifier (sandbox verification pending)"
+                  >
+                    ABHA: {patient.abha_number || patient.abha_address}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingProfile(true)}
+                    className="px-2.5 py-0.5 rounded-md bg-white/10 hover:bg-white/20 border border-white/20 text-[#9CE5F6] text-xs font-semibold transition"
+                  >
+                    + Add ABHA ID (Optional)
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -513,10 +547,10 @@ export function PatientDashboard() {
       )}
 
       {/* 3. NAVIGATION TABS */}
-      <div className="flex items-center space-x-1.5 border-b border-slate-200 overflow-x-auto pb-1 text-sm font-bold scrollbar-none">
+      <div className="flex items-center space-x-1 border-b border-slate-200 overflow-x-auto pb-1 text-xs sm:text-[13px] font-bold scrollbar-none">
         <button
           onClick={() => switchTab('overview')}
-          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'overview'
+          className={`shrink-0 px-2.5 py-2.5 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'overview'
             ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
@@ -527,7 +561,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('prescriptions')}
-          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'prescriptions'
+          className={`shrink-0 px-2.5 py-2.5 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'prescriptions'
             ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
@@ -538,7 +572,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('history')}
-          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'history'
+          className={`shrink-0 px-2.5 py-2.5 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'history'
             ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
@@ -549,7 +583,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('appointments')}
-          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'appointments'
+          className={`shrink-0 px-2.5 py-2.5 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'appointments'
             ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
@@ -560,7 +594,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('reports')}
-          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reports'
+          className={`shrink-0 px-2.5 py-2.5 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reports'
             ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
@@ -576,7 +610,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('reminders')}
-          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reminders'
+          className={`shrink-0 px-2.5 py-2.5 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'reminders'
             ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
@@ -592,7 +626,7 @@ export function PatientDashboard() {
 
         <button
           onClick={() => switchTab('family')}
-          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'family'
+          className={`shrink-0 px-2.5 py-2.5 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'family'
             ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
@@ -602,8 +636,19 @@ export function PatientDashboard() {
         </button>
 
         <button
+          onClick={() => switchTab('ipd')}
+          className={`shrink-0 px-2.5 py-2.5 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'ipd'
+            ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
+            : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
+            }`}
+        >
+          <ClipboardCheck className="w-4 h-4 text-[#006B88]" />
+          <span>Consents &amp; IPD</span>
+        </button>
+
+        <button
           onClick={() => switchTab('card')}
-          className={`shrink-0 px-3 py-3 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'card'
+          className={`shrink-0 px-2.5 py-2.5 rounded-t-xl transition-all flex items-center space-x-1.5 border-b-2 whitespace-nowrap touch-target ${activeTab === 'card'
             ? 'border-[#006B88] text-[#062330] bg-[#EBF6F9]/70 font-extrabold'
             : 'border-transparent text-slate-600 hover:text-[#062330] hover:bg-slate-50'
             }`}
@@ -919,12 +964,21 @@ export function PatientDashboard() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => setSelectedRx(prescriptions[0])}
                     className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-bold rounded-xl transition"
                   >
                     View Details
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleExportFhir(prescriptions[0].id, prescriptions[0].prescription_number)}
+                    className="px-3.5 py-2 bg-[#EBF6F9] border border-[#BFDDE6] hover:bg-[#D8EDF3] text-[#062330] text-xs font-bold rounded-xl transition flex items-center space-x-1.5"
+                    title="Export ABDM / NRCeS-aligned HL7 FHIR R4 Bundle JSON"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-[#006B88]" />
+                    <span>FHIR JSON</span>
                   </button>
                   <button
                     onClick={() => handleDownloadPdf(prescriptions[0].id, prescriptions[0].prescription_number)}
@@ -1017,6 +1071,15 @@ export function PatientDashboard() {
                       >
                         <Pill className="w-3.5 h-3.5 text-[#0B6E87]" />
                         <span>{creatingFromRxId === rx.id ? 'Creating...' : 'Set Reminders'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleExportFhir(rx.id, rx.prescription_number)}
+                        className="px-3 py-2 rounded-xl text-xs font-bold text-[#062330] bg-[#EBF6F9] hover:bg-[#D8EDF3] border border-[#BFDDE6] flex items-center space-x-1 transition"
+                        title="Export HL7 FHIR R4 Prescription Bundle (ABDM Sandbox)"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[#006B88]" />
+                        <span>FHIR</span>
                       </button>
                       <button
                         onClick={() => handleDownloadPdf(rx.id, rx.prescription_number)}
@@ -1273,6 +1336,15 @@ export function PatientDashboard() {
                   <span className="text-[10px] text-teal-300 font-bold uppercase">Emergency:</span>
                   <p className="font-bold">+91 95526 25262</p>
                 </div>
+                {(patient.abha_number || patient.abha_address) && (
+                  <div className="col-span-2 pt-1.5 border-t border-white/10">
+                    <span className="text-[10px] text-emerald-300 font-bold uppercase">ABHA ID (Self-Declared • Sandbox Ready):</span>
+                    <p className="font-mono font-bold text-emerald-100">
+                      {patient.abha_number || '—'}
+                      {patient.abha_address ? ` • ${patient.abha_address}` : ''}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1293,6 +1365,11 @@ export function PatientDashboard() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* --- TAB: DIGITAL CONSENTS & IPD DISCHARGE SUMMARIES --- */}
+      {activeTab === 'ipd' && (
+        <ConsentsAndDischargePanel patientName={patient.name || ''} />
       )}
 
       {/* --- TAB 6: AI MEDICAL REPORT ANALYZER --- */}
@@ -1347,14 +1424,49 @@ export function PatientDashboard() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700">Known Drug Allergies</label>
+                <label htmlFor="edit-allergies" className="text-xs font-bold text-slate-700">Known Drug Allergies</label>
                 <input
+                  id="edit-allergies"
                   type="text"
                   value={editAllergies}
                   onChange={(e) => setEditAllergies(e.target.value)}
                   placeholder="e.g. Penicillin, Sulfa drugs, None"
                   className="w-full mt-1 px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl"
                 />
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#062330]">ABDM / ABHA ID (Optional)</span>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EBF6F9] text-[#005B75] border border-[#BFDDE6]">
+                    Sandbox Ready
+                  </span>
+                </div>
+                <div>
+                  <label htmlFor="edit-abha-number" className="text-xs font-semibold text-slate-700">14-Digit ABHA Number</label>
+                  <input
+                    id="edit-abha-number"
+                    type="text"
+                    value={editAbhaNumber}
+                    onChange={(e) => setEditAbhaNumber(e.target.value)}
+                    placeholder="XX-XXXX-XXXX-XXXX"
+                    className="w-full mt-1 px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-abha-address" className="text-xs font-semibold text-slate-700">ABHA Address (PHR Handle)</label>
+                  <input
+                    id="edit-abha-address"
+                    type="text"
+                    value={editAbhaAddress}
+                    onChange={(e) => setEditAbhaAddress(e.target.value)}
+                    placeholder="yourname@sbx or yourname@abdm"
+                    className="w-full mt-1 px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Self-declared for HL7 FHIR R4 prescription exports. Live NHA/ABDM gateway verification is not yet enabled.
+                </p>
               </div>
 
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600">
@@ -1544,6 +1656,14 @@ export function PatientDashboard() {
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Official PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExportFhir(selectedRx.id, selectedRx.prescription_number)}
+                  className="px-4 py-2 bg-[#EBF6F9] hover:bg-[#D8EDF3] text-[#062330] border border-[#BFDDE6] text-xs font-bold rounded-xl flex items-center space-x-1.5"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[#006B88]" />
+                  <span>Export FHIR R4 JSON</span>
                 </button>
                 <button
                   type="button"

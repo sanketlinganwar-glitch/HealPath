@@ -27,6 +27,8 @@ const DoctorConsole = lazyPage(() => import('./pages/DoctorConsole'), 'DoctorCon
 const AdminDashboard = lazyPage(() => import('./pages/AdminDashboard'), 'AdminDashboard');
 const DisplayBoard = lazyPage(() => import('./pages/DisplayBoard'), 'DisplayBoard');
 const NordicQueueTV = lazyPage(() => import('./pages/NordicQueueTV'), 'NordicQueueTV');
+const NordicHomePage = lazyPage(() => import('./pages/NordicHomePage'), 'NordicHomePage');
+const SymptomTriagePage = lazyPage(() => import('./pages/SymptomTriagePage'), 'SymptomTriagePage');
 const LabAnalyzerPage = lazyPage(() => import('./pages/LabAnalyzerPage'), 'LabAnalyzerPage');
 const DoctorsInfoPage = lazyPage(() => import('./pages/DoctorsInfoPage'), 'DoctorsInfoPage');
 const DemoControlsPage = lazyPage(() => import('./pages/DemoControlsPage'), 'DemoControlsPage');
@@ -225,6 +227,14 @@ const ROUTE_META = {
     title: `Nordic Queue TV | ${BASE_TITLE}`,
     desc: 'Clean digital signage OPD queue display for Sanjeevan Multispecialty Hospital, Yavatmal.',
   },
+  '/nordic-home': {
+    title: `Nordic Civic Preview | ${BASE_TITLE}`,
+    desc: 'Calm Scandinavian-style hospital utility preview with all live HealPath OPD, queue, lab, pharmacy, bed, and emergency features.',
+  },
+  '/triage': {
+    title: `Smart Symptom Triage | ${BASE_TITLE}`,
+    desc: 'EN/HI/MR structured symptom triage with instant red-flag emergency detection and direct OPD doctor slot prefill.',
+  },
   '/login': {
     title: `Portal Sign In | ${BASE_TITLE}`,
     desc: 'Sign in to your Patient Health Wallet or authorized staff dashboard at Sanjeevan Multispecialty Hospital.',
@@ -247,6 +257,7 @@ function AppLayout() {
   const isDisplayBoard =
     location.pathname.startsWith('/display') ||
     location.pathname.startsWith('/queue-tv-nordic');
+  const isNordicHome = location.pathname === '/nordic-home';
   const isPatientTrack = location.pathname.startsWith('/patient/track');
   const isVoicePage = location.pathname.startsWith('/voice');
   const isWorkspaceOrAuth =
@@ -260,7 +271,7 @@ function AppLayout() {
   const showMobileQuickBar = !isDisplayBoard && !isVoicePage && !isWorkspaceOrAuth && !mobileMenuOpen;
 
   return (
-    <div className={`min-h-screen flex flex-col bg-[#F7FAFC] text-[#1E2B2E] ${showMobileQuickBar ? 'pb-[72px] lg:pb-0' : ''}`}>
+    <div className={`min-h-screen flex flex-col ${isNordicHome ? 'bg-[#F7F8F3] text-[#182620]' : 'bg-[#F7FAFC] text-[#1E2B2E]'} ${showMobileQuickBar ? 'pb-[72px] lg:pb-0' : ''}`}>
       <a
         href="#main-content"
         onClick={(e) => {
@@ -275,7 +286,7 @@ function AppLayout() {
       >
         Skip to main content
       </a>
-      {!isDisplayBoard && !isVoicePage && <Navbar onMobileMenuChange={setMobileMenuOpen} />}
+      {!isDisplayBoard && !isVoicePage && !isNordicHome && <Navbar onMobileMenuChange={setMobileMenuOpen} />}
       {!isDisplayBoard && !isVoicePage && <OPDBroadcastBanner />}
       
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
@@ -284,6 +295,8 @@ function AppLayout() {
         <Routes>
           {/* Public Pages */}
           <Route path="/" element={<LandingPage />} />
+          <Route path="/nordic-home" element={<NordicHomePage />} />
+          <Route path="/triage" element={<SymptomTriagePage />} />
           <Route path="/voice" element={<VoiceAssistantPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/patient" element={<PatientRegisterPage />} />
@@ -357,7 +370,7 @@ function AppLayout() {
         </RouteErrorBoundary>
       </main>
 
-      {!isDisplayBoard && !isVoicePage && <Footer />}
+      {!isDisplayBoard && !isVoicePage && !isNordicHome && <Footer />}
       {!isDisplayBoard && !isPatientTrack && !isVoicePage && !mobileMenuOpen && (
         aiMounted ? (
           <Suspense fallback={<AIOrbLauncher loading={true} offsetForMobileBar={showMobileQuickBar} />}>

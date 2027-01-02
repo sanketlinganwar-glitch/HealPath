@@ -724,4 +724,70 @@ class NotificationService:
             db, patient.phone, patient.name, "whatsapp", "appointment_cancelled", body, "appointment", appointment.id, language=lang
         )
 
+    def build_turn_alert_template_payload(
+        self,
+        *,
+        to_phone: str = "91XXXXXXXXXX",
+        token_number: str = "C-014",
+        people_ahead: int = 2,
+        est_wait_min: int = 12,
+        room_label: str = "Room 201",
+        department_name: str = "Cardiology",
+        lang: str = "en",
+    ) -> dict:
+        """Build a Meta WhatsApp Cloud API `template` payload for turn-approaching alerts.
+
+        Template name (`healpath_turn_approaching`) is structured for submission/approval
+        in Meta Business Manager; when credentials are unset, HealPath falls back to safe
+        simulation logging without claiming live delivery.
+        """
+        lang_code = lang if lang in ("en", "hi", "mr") else "en"
+        meta_lang = {"en": "en_US", "hi": "hi", "mr": "mr"}[lang_code]
+
+        if lang_code == "hi":
+            preview = (
+                f"संजीवन हॉस्पिटल: टोकन {token_number} ({department_name}) — आपके आगे {people_ahead} मरीज हैं "
+                f"(~{est_wait_min} मिनट)। कृपया {room_label} के पास पहुँचें।"
+            )
+        elif lang_code == "mr":
+            preview = (
+                f"संजीवन रुग्णालय: टोकन {token_number} ({department_name}) — तुमच्यापुढे {people_ahead} रुग्ण आहेत "
+                f"(~{est_wait_min} मिनिटे). कृपया {room_label} जवळ या."
+            )
+        else:
+            preview = (
+                f"Sanjeevan Hospital: Token {token_number} ({department_name}) — {people_ahead} patient(s) ahead "
+                f"(~{est_wait_min} min). Please proceed near {room_label}."
+            )
+
+        clean_to = re.sub(r"[^0-9]", "", str(to_phone or "")) or "91XXXXXXXXXX"
+        return {
+            "template_name": "healpath_turn_approaching",
+            "language": lang_code,
+            "preview_text": preview,
+            "meta_webhook_payload": {
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": clean_to,
+                "type": "template",
+                "template": {
+                    "name": "healpath_turn_approaching",
+                    "language": {"code": meta_lang},
+                    "components": [
+                        {
+                            "type": "body",
+                            "parameters": [
+                                {"type": "text", "text": str(token_number)},
+                                {"type": "text", "text": str(people_ahead)},
+                                {"type": "text", "text": str(est_wait_min)},
+                                {"type": "text", "text": str(room_label)},
+                                {"type": "text", "text": str(department_name)},
+                            ],
+                        }
+                    ],
+                },
+            },
+        }
+
+
 notification_service = NotificationService()

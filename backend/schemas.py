@@ -20,6 +20,8 @@ class PatientResponse(PatientBase):
     id: int
     uhid: Optional[str] = None
     uhid_checkin_url: Optional[str] = None
+    abha_number: Optional[str] = None
+    abha_address: Optional[str] = None
     blood_group: Optional[str] = None
     allergies: Optional[str] = None
     medical_history: Optional[str] = None
@@ -665,6 +667,20 @@ class PatientProfileUpdateRequest(BaseModel):
     name: Optional[str] = Field(default=None, min_length=2, max_length=100)
     blood_group: Optional[Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]] = None
     allergies: Optional[str] = Field(default=None, max_length=200)
+    abha_number: Optional[str] = Field(default=None, max_length=32)
+    abha_address: Optional[str] = Field(default=None, max_length=80)
+
+    @field_validator("abha_number")
+    @classmethod
+    def validate_abha_number(cls, v: Optional[str]) -> Optional[str]:
+        from backend.services.abdm_fhir import normalize_abha_number
+        return normalize_abha_number(v)
+
+    @field_validator("abha_address")
+    @classmethod
+    def validate_abha_address(cls, v: Optional[str]) -> Optional[str]:
+        from backend.services.abdm_fhir import normalize_abha_address
+        return normalize_abha_address(v)
 
 
 class FamilyMemberCreate(BaseModel):

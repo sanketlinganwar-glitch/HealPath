@@ -24,6 +24,7 @@ import { useLanguage } from '../context/LanguageContext';
 
 const STATIC_SHORTCUTS = [
   { id: 'pg-book', title: 'Book OPD Appointment', sub: 'Schedule specialist consultation slot', to: '/book-appointment', icon: Calendar, tone: 'bg-[#EBF6F9] text-[#006B88]' },
+  { id: 'pg-triage', title: 'Smart Symptom → Right Department Triage', sub: 'Red-flag ER check + OPD prefill (EN/HI/MR)', to: '/triage', icon: Stethoscope, tone: 'bg-[#ECF8F3] text-[#117A54]' },
   { id: 'pg-map', title: 'Interactive Floor Map & Rooms', sub: '6-floor cabins, ICU & lab directions', to: '/floor-map', icon: MapPin, tone: 'bg-[#EBF6F9] text-[#006B88]' },
   { id: 'pg-beds', title: 'IPD Bed & ICU Availability', sub: 'Live ward, ventilator & O₂ status', to: '/beds', icon: BedDouble, tone: 'bg-[#ECF8F3] text-[#117A54]' },
   { id: 'pg-lab', title: 'Book Lab Tests & Scans', sub: 'Pathology, ECG, X-Ray & diagnostics', to: '/book-lab', icon: FlaskConical, tone: 'bg-[#EDF5FC] text-[#135F9E]' },

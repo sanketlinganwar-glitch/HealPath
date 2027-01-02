@@ -136,6 +136,8 @@ def migrate_db(eng):
                 ("opted_out_at", "opted_out_at DATETIME", "IF NOT EXISTS opted_out_at TIMESTAMP"),
                 ("session_version", "session_version INTEGER DEFAULT 1 NOT NULL", "IF NOT EXISTS session_version INTEGER DEFAULT 1 NOT NULL"),
                 ("is_active", "is_active BOOLEAN DEFAULT 1 NOT NULL", "IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE NOT NULL"),
+                ("abha_number", "abha_number VARCHAR(20)", "IF NOT EXISTS abha_number VARCHAR(20)"),
+                ("abha_address", "abha_address VARCHAR(80)", "IF NOT EXISTS abha_address VARCHAR(80)"),
             ],
         )
 

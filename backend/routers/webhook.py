@@ -197,6 +197,18 @@ class PhoneRequest(BaseModel):
     reason: Optional[str] = Field(default="User requested opt-out", max_length=200)
 
 
+@notifications_router.get("/templates")
+def list_whatsapp_turn_templates():
+    """Return read-only EN/HI/MR WhatsApp turn-alert webhook template previews (zero secrets)."""
+    return {
+        "gateway_mode": "live_meta_cloud_api" if notification_service.is_live_whatsapp() else "simulation_fallback",
+        "templates": [
+            notification_service.build_turn_alert_template_payload(lang=code)
+            for code in ("en", "hi", "mr")
+        ],
+    }
+
+
 @notifications_router.get("/status")
 def get_notifications_status(
     current_user: User = Depends(require_admin),

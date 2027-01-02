@@ -723,6 +723,17 @@ export function Navbar({ onMobileMenuChange }) {
 
                 <div className="space-y-1.5">
                   <Link
+                    to="/triage"
+                    onClick={() => setServicesOpen(false)}
+                    className="group flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#ECF8F3] border border-[#CBE8DB] hover:border-[#117A54]/50 transition"
+                  >
+                    <span className="inline-flex items-center gap-2 text-xs font-bold text-[#062330] group-hover:text-[#117A54]">
+                      <Stethoscope className="w-4 h-4 text-[#117A54]" />
+                      <span>Symptom Triage (EN/HI/MR)</span>
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#117A54] transition" />
+                  </Link>
+                  <Link
                     to="/lab-analyzer"
                     onClick={() => setServicesOpen(false)}
                     className="group flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#006B88]/40 transition"

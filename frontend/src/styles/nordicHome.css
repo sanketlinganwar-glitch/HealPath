@@ -1,0 +1,173 @@
+/* ==========================================================================
+   HEALPATH — NORDIC CIVIC HEALTHCARE HOME (LOCAL PREVIEW: /#/nordic-home)
+   Completely isolated under .nh-root. Zero impact on LandingPage.jsx or #062330 theme.
+   Shares visual DNA with /#/queue-tv-nordic (Warm Ivory, Forest Slate, Soft Sage).
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+
+.nh-root {
+  --nh-ivory: #f7f8f3;
+  --nh-ivory-deep: #eff1ea;
+  --nh-surface: #ffffff;
+  --nh-sage: #dce8dc;
+  --nh-sage-soft: #e9f1e9;
+  --nh-sage-border: #bfd0bf;
+  --nh-sage-ink: #1e4d38;
+  --nh-forest: #182620;
+  --nh-forest-soft: #26352d;
+  --nh-forest-muted: #4a5d52;
+  --nh-muted: #5c6c63;
+  --nh-sand: #e8e4d9;
+  --nh-sand-border: #d5cfc1;
+  --nh-amber: #c27803;
+  --nh-amber-soft: #f7eedf;
+  --nh-amber-ink: #7a4b02;
+  --nh-danger: #9f3e34;
+  --nh-danger-soft: #f6e7e5;
+  --nh-danger-border: #e3c2be;
+
+  --nh-font-sans: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --nh-font-display: 'Manrope', 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+
+  font-family: var(--nh-font-sans);
+  background-color: var(--nh-ivory);
+  color: var(--nh-forest);
+  min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.nh-display {
+  font-family: var(--nh-font-display);
+  letter-spacing: -0.03em;
+}
+
+.nh-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.nh-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(38, 53, 45, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(38, 53, 45, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.nh-hairline {
+  border-color: var(--nh-sand-border);
+}
+
+.nh-pulse-dot {
+  animation: nhPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes nhPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+}
+
+.nh-btn-primary {
+  background-color: var(--nh-forest);
+  color: #f7f8f3;
+  border: 1px solid var(--nh-forest);
+  transition: background-color 180ms ease, transform 160ms ease;
+}
+
+.nh-btn-primary:hover {
+  background-color: #263d33;
+}
+
+.nh-btn-secondary {
+  background-color: var(--nh-surface);
+  color: var(--nh-forest);
+  border: 1px solid var(--nh-sand-border);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.nh-btn-secondary:hover {
+  background-color: var(--nh-ivory-deep);
+  border-color: var(--nh-forest-muted);
+}
+
+.nh-btn-danger {
+  background-color: var(--nh-danger-soft);
+  color: var(--nh-danger);
+  border: 1px solid var(--nh-danger-border);
+  transition: background-color 180ms ease;
+}
+
+.nh-btn-danger:hover {
+  background-color: #efd7d4;
+}
+
+.nh-nav-link {
+  position: relative;
+  color: var(--nh-forest-muted);
+  transition: color 150ms ease;
+}
+
+.nh-nav-link:hover,
+.nh-nav-link[aria-expanded='true'] {
+  color: var(--nh-forest);
+}
+
+.nh-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 1.5px;
+  background-color: var(--nh-forest);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 180ms ease;
+}
+
+.nh-nav-link:hover::after,
+.nh-nav-link[aria-expanded='true']::after {
+  transform: scaleX(1);
+}
+
+.nh-sheet {
+  background-color: var(--nh-surface);
+  border: 1px solid var(--nh-sand-border);
+  box-shadow: 0 1px 2px rgba(24, 38, 32, 0.04), 0 16px 36px -24px rgba(24, 38, 32, 0.22);
+}
+
+.nh-service-row {
+  border-top: 1px solid var(--nh-sand-border);
+  transition: background-color 160ms ease, padding-left 160ms ease;
+}
+
+.nh-service-row:hover {
+  background-color: var(--nh-sage-soft);
+}
+
+.nh-footer-link {
+  color: #cbd6cf;
+  transition: color 150ms ease;
+}
+
+.nh-footer-link:hover {
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nh-pulse-dot {
+    animation: none;
+  }
+  .nh-root *,
+  .nh-root *::before,
+  .nh-root *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

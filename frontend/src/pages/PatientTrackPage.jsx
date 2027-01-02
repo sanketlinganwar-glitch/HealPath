@@ -17,9 +17,11 @@ import {
   QrCode,
   ShieldAlert,
   Sparkles,
-  Info
+  Info,
+  BellRing
 } from 'lucide-react';
 import { getToken, rescheduleToken, getTokenMessages, submitFeedback, getQueuePrediction, showToast, getStoredTokenCapability, saveTokenCapability } from '../api/client';
+import { evaluateTurnAlert, playGentleChime, showBrowserTurnNotification } from '../utils/turnAlerts';
 import { usePolling } from '../hooks/usePolling';
 import { useLanguage } from '../context/LanguageContext';
 import { ChatWidget } from '../components/ChatWidget';
@@ -56,7 +58,100 @@ export function PatientTrackPage() {
   const [feedbackComment, setFeedbackComment] = useState('');
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+
+  // Turn Alerts (Browser Notification API / PWA SW + Gentle Web Audio Chime)
+  const [alertsEnabled, setAlertsEnabled] = useState(() => {
+    try {
+      return localStorage.getItem('healpath_turn_alerts_enabled') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [alertThreshold, setAlertThreshold] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('healpath_turn_alert_threshold'));
+      return [1, 2, 3, 5].includes(saved) ? saved : 2;
+    } catch {
+      return 2;
+    }
+  });
+  const [notifPerm, setNotifPerm] = useState(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  );
+
+  const toggleTurnAlerts = async () => {
+    if (alertsEnabled) {
+      setAlertsEnabled(false);
+      try { localStorage.setItem('healpath_turn_alerts_enabled', '0'); } catch {}
+      showToast('Turn alerts paused for this browser.', 'info');
+      return;
+    }
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      showToast('Browser notifications are not supported on this device.', 'warning');
+      return;
+    }
+    let perm = Notification.permission;
+    if (perm === 'default') {
+      perm = await Notification.requestPermission().catch(() => 'denied');
+    }
+    setNotifPerm(perm);
+    if (perm !== 'granted') {
+      showToast('Please allow notifications in your browser settings to receive turn alerts.', 'warning');
+      return;
+    }
+    setAlertsEnabled(true);
+    try { localStorage.setItem('healpath_turn_alerts_enabled', '1'); } catch {}
+    playGentleChime();
+    showToast(`Turn alerts ON — we will ping you at ${alertThreshold} patient(s) ahead.`, 'success');
+  };
+
+  const handleThresholdChange = (val) => {
+    setAlertThreshold(val);
+    try { localStorage.setItem('healpath_turn_alert_threshold', String(val)); } catch {}
+  };
+
+  const handleTestTurnAlert = async () => {
+    playGentleChime();
+    const res = await showBrowserTurnNotification({
+      title: `Test Alert — Token ${tokenData?.token_number || 'C-014'}`,
+      body: `You will be notified when ${alertThreshold} patient(s) remain ahead (${tokenData?.room || 'OPD Cabin'}).`,
+      tag: 'healpath-turn-test',
+    });
+    if (res.ok) {
+      showToast('Test notification sent! (Also works while waiting in canteen/car.)', 'success');
+    } else if (res.reason === 'default' || res.reason === 'denied') {
+      showToast('Enable browser notifications first to preview push alert.', 'info');
+    } else {
+      showToast('Chime played (notifications unsupported on this browser).', 'info');
+    }
+  };
+
+  useEffect(() => {
+    if (!alertsEnabled || !tokenData) return;
+    let sentKeys = new Set();
+    try {
+      const raw = sessionStorage.getItem('healpath_turn_alerts_sent');
+      if (raw) sentKeys = new Set(JSON.parse(raw));
+    } catch {}
+    const alert = evaluateTurnAlert({
+      tokenId: tokenData.id,
+      tokenNumber: tokenData.token_number,
+      status: tokenData.status,
+      peopleAhead: tokenData.people_ahead,
+      estWaitMin: predictionData?.estimated_wait_min ?? tokenData.est_wait_min ?? 0,
+      room: tokenData.room,
+      threshold: alertThreshold,
+      lang,
+      sentKeys,
+    });
+    if (!alert) return;
+    sentKeys.add(alert.key);
+    try { sessionStorage.setItem('healpath_turn_alerts_sent', JSON.stringify([...sentKeys])); } catch {}
+    playGentleChime();
+    showBrowserTurnNotification({ title: alert.title, body: alert.body, tag: alert.key });
+    showToast(`${alert.title} — ${alert.body}`, alert.type === 'now_called' ? 'success' : 'info');
+  }, [alertsEnabled, alertThreshold, lang, tokenData, predictionData]);
 
   const handleFeedbackSubmit = async (e) => {
     e.preventDefault();
@@ -419,6 +514,86 @@ export function PatientTrackPage() {
               <RefreshCw className="w-2.5 h-2.5" />
               <span>Refresh</span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Turn Alerts: PWA Browser Push + Gentle Chime (Canteen / Car Ready) */}
+      {(isWaiting || tokenData.status === 'in_progress') && (
+        <div className="p-5 bg-white rounded-2xl border border-[#BFDDE6] shadow-sm space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#EBF6F9] text-[#006B88] flex items-center justify-center shrink-0">
+                <BellRing className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="text-sm font-extrabold text-[#062330]">Turn Alerts (Browser Push + Chime)</h4>
+                  <span
+                    className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
+                      alertsEnabled && notifPerm === 'granted'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : notifPerm === 'denied'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    {alertsEnabled && notifPerm === 'granted'
+                      ? 'Active'
+                      : notifPerm === 'denied'
+                      ? 'Blocked in Browser'
+                      : 'Off'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Ping automatically when your turn approaches (while waiting in the canteen or car). Also triggers when your token is called.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={toggleTurnAlerts}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+                  alertsEnabled && notifPerm === 'granted'
+                    ? 'bg-slate-100 hover:bg-slate-200 text-[#062330]'
+                    : 'bg-[#062330] hover:bg-[#0D384B] text-white'
+                }`}
+              >
+                {alertsEnabled && notifPerm === 'granted' ? 'Pause Alerts' : 'Enable Alerts'}
+              </button>
+              <button
+                type="button"
+                onClick={handleTestTurnAlert}
+                className="px-3.5 py-2 rounded-xl bg-[#EBF6F9] hover:bg-[#D8EDF3] border border-[#BFDDE6] text-[#062330] text-xs font-bold transition"
+              >
+                Test Alert
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-slate-600 font-semibold mr-1">Notify when:</span>
+              {[1, 2, 3, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => handleThresholdChange(n)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                    alertThreshold === n
+                      ? 'bg-[#006B88] border-[#006B88] text-white'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-[#EBF6F9]'
+                  }`}
+                >
+                  {n} ahead
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] text-slate-500">
+              WhatsApp template ready (<code className="font-mono">healpath_turn_approaching</code>)
+            </span>
           </div>
         </div>
       )}

@@ -353,12 +353,85 @@ export const downloadPrescriptionPdf = async (id, rxNumber = null) => {
   document.body.removeChild(link);
   setTimeout(() => window.URL.revokeObjectURL(blobUrl), 15000);
 };
+export const downloadPrescriptionFhir = async (id, rxNumber = null) => {
+  const response = await api.get(`/api/prescriptions/${id}/fhir`, { responseType: 'blob' });
+  const blob = new Blob([response.data], { type: 'application/fhir+json' });
+  const blobUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = `HealPath_FHIR_Prescription_${rxNumber || id}.json`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => window.URL.revokeObjectURL(blobUrl), 15000);
+};
 export const verifyPrescriptionToken = (token) => api.get(`/api/prescriptions/verify/${token}`).then(r => r.data);
+
+// --- Digital Consent Forms & IPD Discharge Summary APIs ---
+export const getConsentTemplates = () => api.get('/api/ipd-docs/consent-templates').then(r => r.data);
+export const getMyConsents = () => api.get('/api/ipd-docs/consents/my').then(r => r.data);
+export const signDigitalConsent = (data) => api.post('/api/ipd-docs/consents', data).then(r => r.data);
+export const downloadConsentPdf = async (id, code = null) => {
+  const response = await api.get(`/api/ipd-docs/consents/${id}/pdf`, { responseType: 'blob' });
+  const blob = new Blob([response.data], { type: 'application/pdf' });
+  const blobUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = `HealPath_Consent_${code || id}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => window.URL.revokeObjectURL(blobUrl), 15000);
+};
+export const getMyDischargeSummaries = () => api.get('/api/ipd-docs/discharge-summaries/my').then(r => r.data);
+export const downloadDischargeSummaryPdf = async (id, code = null) => {
+  const response = await api.get(`/api/ipd-docs/discharge-summaries/${id}/pdf`, { responseType: 'blob' });
+  const blob = new Blob([response.data], { type: 'application/pdf' });
+  const blobUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = `HealPath_Discharge_${code || id}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => window.URL.revokeObjectURL(blobUrl), 15000);
+};
 
 // --- Stage 9: Advanced Analytics & Omnichannel WhatsApp / Hardware Calling APIs ---
 export const getDepartmentHeatmap = (params = {}) => api.get('/api/analytics/department-heatmap', { params }).then(r => r.data);
 export const getConsultationVelocity = (params = {}) => api.get('/api/analytics/consultation-velocity', { params }).then(r => r.data);
 export const getAnalyticsSummary = (range = 'today') => api.get('/api/analytics/summary', { params: { range } }).then(r => r.data);
+export const getQueueSLADashboard = (params = {}) => api.get('/api/analytics/sla-dashboard', { params }).then(r => r.data);
+export const downloadSLACsv = async (range = 'today', targetSlaMin = 15) => {
+  const response = await api.get('/api/analytics/sla-export/csv', {
+    params: { range, target_sla_min: targetSlaMin },
+    responseType: 'blob',
+  });
+  const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8;' });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `HealPath_SLA_Summary_${range}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => window.URL.revokeObjectURL(url), 15000);
+};
+export const downloadSLAPdf = async (range = 'today', targetSlaMin = 15) => {
+  const response = await api.get('/api/analytics/sla-export/pdf', {
+    params: { range, target_sla_min: targetSlaMin },
+    responseType: 'blob',
+  });
+  const blob = new Blob([response.data], { type: 'application/pdf' });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `HealPath_SLA_Summary_${range}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => window.URL.revokeObjectURL(url), 15000);
+};
 export const getNotificationStatus = () => api.get('/api/notifications/status').then(r => r.data);
 export const optOutNotification = (phone, reason) => api.post('/api/notifications/opt-out', { phone, reason }).then(r => r.data);
 export const optInNotification = (phone) => api.post('/api/notifications/opt-in', { phone }).then(r => r.data);

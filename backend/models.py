@@ -74,6 +74,8 @@ class Patient(Base):
     age = Column(Integer, nullable=False)
     gender = Column(String(20), nullable=False)  # "male" | "female" | "other"
     uhid = Column(String(30), unique=True, index=True, nullable=True)  # e.g. "SH-445001-0042"
+    abha_number = Column(String(20), nullable=True)  # Optional ABDM 14-digit XX-XXXX-XXXX-XXXX (self-declared)
+    abha_address = Column(String(80), nullable=True)  # Optional PHR handle e.g. name@abdm or name@sbx
     blood_group = Column(String(10), nullable=True)
     allergies = Column(String(200), nullable=True)
     medical_history = Column(Text, nullable=True)
@@ -727,3 +729,59 @@ class AmbulanceDispatch(Base):
 
     assigned_ambulance = relationship("Ambulance")
     patient = relationship("Patient")
+
+
+class PatientConsent(Base):
+    __tablename__ = "patient_consents"
+    __table_args__ = (
+        UniqueConstraint("consent_code", name="uq_patient_consents_consent_code"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    consent_code = Column(String(24), nullable=False)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    consent_type = Column(String(32), nullable=False, index=True)  # admission | ot_procedure | anesthesia | blood_transfusion | dpdp_data
+    procedure_or_ward = Column(String(160), nullable=True)
+    acknowledged_items = Column(Text, nullable=False)  # JSON array of { key, label }
+    signer_name = Column(String(100), nullable=False)
+    signer_relation = Column(String(24), nullable=False, default="self")
+    witness_name = Column(String(100), nullable=True)
+    signature_text = Column(String(120), nullable=False)
+    content_sha256 = Column(String(64), nullable=False)
+    signed_ip = Column(String(64), nullable=True)
+    signed_at = Column(DateTime, default=get_hospital_now, nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+    patient = relationship("Patient")
+
+
+class DischargeSummary(Base):
+    __tablename__ = "discharge_summaries"
+    __table_args__ = (
+        UniqueConstraint("summary_code", name="uq_discharge_summaries_summary_code"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    summary_code = Column(String(24), nullable=False)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=True, index=True)
+    ward_name = Column(String(80), nullable=True)
+    admission_date = Column(Date, nullable=False)
+    discharge_date = Column(Date, nullable=False)
+    discharge_status = Column(String(24), nullable=False, default="improved")  # recovered | improved | stable | referred | dama
+    admission_diagnosis = Column(String(240), nullable=False)
+    final_diagnosis = Column(String(240), nullable=False)
+    hospital_course = Column(Text, nullable=False)
+    procedures_performed = Column(Text, nullable=True)
+    discharge_medicines = Column(Text, nullable=False)  # JSON list of medicine dicts
+    investigations_summary = Column(Text, nullable=True)
+    diet_and_activity = Column(Text, nullable=True)
+    warning_signs = Column(Text, nullable=True)
+    follow_up_date = Column(Date, nullable=True)
+    follow_up_instructions = Column(Text, nullable=True)
+    issued_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    signature_hash = Column(String(64), nullable=False)
+    created_at = Column(DateTime, default=get_hospital_now, nullable=False)
+
+    patient = relationship("Patient")
+    doctor = relationship("Doctor")

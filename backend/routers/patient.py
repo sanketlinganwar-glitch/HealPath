@@ -462,6 +462,8 @@ def get_patient_profile(
         "gender": current_patient.gender,
         "uhid": current_patient.uhid,
         "uhid_checkin_url": build_signed_uhid_checkin_path(current_patient.uhid),
+        "abha_number": current_patient.abha_number,
+        "abha_address": current_patient.abha_address,
         "blood_group": current_patient.blood_group,
         "allergies": current_patient.allergies,
         "medical_history": current_patient.medical_history,
@@ -486,6 +488,10 @@ def update_patient_profile(
         current_patient.blood_group = payload.blood_group
     if payload.allergies is not None:
         current_patient.allergies = payload.allergies.strip()
+    if "abha_number" in payload.model_fields_set:
+        current_patient.abha_number = payload.abha_number
+    if "abha_address" in payload.model_fields_set:
+        current_patient.abha_address = payload.abha_address
 
     db.commit()
     db.refresh(current_patient)
@@ -510,6 +516,8 @@ def update_patient_profile(
         "gender": current_patient.gender,
         "uhid": current_patient.uhid,
         "uhid_checkin_url": build_signed_uhid_checkin_path(current_patient.uhid),
+        "abha_number": current_patient.abha_number,
+        "abha_address": current_patient.abha_address,
         "blood_group": current_patient.blood_group,
         "allergies": current_patient.allergies,
         "medical_history": current_patient.medical_history,
@@ -674,6 +682,8 @@ def get_patient_digital_wallet(
             "gender": current_patient.gender,
             "uhid": current_patient.uhid,
             "uhid_checkin_url": build_signed_uhid_checkin_path(current_patient.uhid),
+            "abha_number": current_patient.abha_number,
+            "abha_address": current_patient.abha_address,
             "blood_group": current_patient.blood_group,
             "allergies": current_patient.allergies,
             "medical_history": current_patient.medical_history,

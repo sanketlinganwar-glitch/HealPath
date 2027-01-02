@@ -239,6 +239,10 @@ export function AppointmentBookingPage() {
     const params = new URLSearchParams(location.search);
     const deptParam = params.get('dept_id') || params.get('dept');
     const docParam = params.get('doctor_id') || params.get('doctor');
+    const symptomParam = params.get('symptom');
+    if (symptomParam) {
+      setNotes((prev) => prev || symptomParam.slice(0, 200));
+    }
 
     getDepartments()
       .then((data) => {
