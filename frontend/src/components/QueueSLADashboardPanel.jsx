@@ -63,10 +63,10 @@ export function QueueSLADashboardPanel() {
   return (
     <div className="space-y-6">
       {/* Controls Header */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
+      <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="min-w-0">
           <h3 className="text-lg font-extrabold text-[#062330] flex items-center gap-2">
-            <Target className="w-5 h-5 text-[#006B88]" />
+            <Target className="w-5 h-5 text-[#006B88] shrink-0" />
             <span>Doctor Analytics &amp; Queue SLA Dashboard</span>
           </h3>
           <p className="text-xs text-slate-600 mt-0.5">
@@ -74,8 +74,8 @@ export function QueueSLADashboardPanel() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs font-bold">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs font-bold shrink-0">
             {[
               { key: 'today', label: 'Today' },
               { key: '7d', label: '7D' },
@@ -85,7 +85,7 @@ export function QueueSLADashboardPanel() {
                 key={r.key}
                 type="button"
                 onClick={() => setRange(r.key)}
-                className={`px-3 py-1.5 rounded-lg transition ${
+                className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition ${
                   range === r.key ? 'bg-[#062330] text-white' : 'text-slate-600 hover:text-[#062330]'
                 }`}
               >
@@ -98,7 +98,7 @@ export function QueueSLADashboardPanel() {
             aria-label="Target SLA minutes"
             value={targetSla}
             onChange={(e) => setTargetSla(Number(e.target.value))}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-[#062330]"
+            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-[#062330] shrink-0 whitespace-nowrap"
           >
             <option value={10}>SLA: 10 min</option>
             <option value={15}>SLA: 15 min</option>
@@ -109,7 +109,7 @@ export function QueueSLADashboardPanel() {
           <button
             type="button"
             onClick={loadData}
-            className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700"
+            className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 shrink-0"
             title="Refresh SLA Metrics"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -119,18 +119,18 @@ export function QueueSLADashboardPanel() {
             type="button"
             disabled={exporting !== null}
             onClick={handleCsv}
-            className="px-3.5 py-2 rounded-xl bg-[#EBF6F9] hover:bg-[#D8EDF3] border border-[#BFDDE6] text-[#062330] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl bg-[#EBF6F9] hover:bg-[#D8EDF3] border border-[#BFDDE6] text-[#062330] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap disabled:opacity-50"
           >
-            <Download className="w-3.5 h-3.5 text-[#006B88]" />
+            <Download className="w-3.5 h-3.5 text-[#006B88] shrink-0" />
             <span>{exporting === 'csv' ? 'Exporting...' : 'CSV'}</span>
           </button>
           <button
             type="button"
             disabled={exporting !== null}
             onClick={handlePdf}
-            className="px-3.5 py-2 rounded-xl bg-[#006B88] hover:bg-[#005268] text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl bg-[#006B88] hover:bg-[#005268] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap disabled:opacity-50"
           >
-            <FileText className="w-3.5 h-3.5" />
+            <FileText className="w-3.5 h-3.5 shrink-0" />
             <span>{exporting === 'pdf' ? 'Exporting...' : 'PDF'}</span>
           </button>
         </div>
